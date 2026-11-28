@@ -251,9 +251,9 @@ class SearchScreenTest {
     @Test fun `a recent search brings back its filters and its words`() {
         runBlocking { searches.recordSearch("category:receipt lisbon") }
         open()
-        awaitText("category:receipt lisbon")
+        awaitText("lisbon")
 
-        compose.onNodeWithText("category:receipt lisbon").performClick()
+        compose.onNodeWithText("lisbon").performClick()
         await { searched.isNotEmpty() }
 
         assertEquals("category:receipt lisbon", searched.last().parameters["q"])
@@ -411,15 +411,25 @@ class SearchScreenTest {
         compose.onNodeWithText("Oct 2026").assertDoesNotExist()
     }
 
-    @Test fun `a recent search shows without its read markers`() {
-        runBlocking { searches.recordSearch("""kuitit type:receipt read:"type:receipt kuitit"""") }
+    @Test fun `a recent search read from words shows them, and brings back its read pills`() {
+        val stored = "kuitit viime kuussa type:receipt date:2026-10-01..2026-10-31 " +
+            """read:"type:receipt kuitit" read:"date:2026-10-01..2026-10-31 viime kuussa""""
+        runBlocking { searches.recordSearch(stored) }
         open()
 
-        awaitText("kuitit type:receipt")
-        compose.onNodeWithText("kuitit type:receipt").performClick()
+        awaitText("kuitit viime kuussa")
+        compose.onNodeWithText("kuitit viime kuussa").performClick()
         await { searched.isNotEmpty() }
 
-        assertEquals("""kuitit type:receipt read:"type:receipt kuitit"""", searched.last().parameters["q"])
+        assertEquals(stored, searched.last().parameters["q"])
+        compose.onAllNodesWithContentDescription("Read from your words", useUnmergedTree = true).assertCountEquals(2)
+    }
+
+    @Test fun `a recent search of filters only shows them`() {
+        runBlocking { searches.recordSearch("category:receipt tag:lisbon-trip") }
+        open()
+
+        awaitText("category:receipt tag:lisbon-trip")
     }
 
     @Test fun `the row under the results searches harder and shows what that found`() {

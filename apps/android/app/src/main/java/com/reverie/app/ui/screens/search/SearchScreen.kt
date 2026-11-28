@@ -98,11 +98,11 @@ private fun FilterSheet(sheet: SearchSheet, state: SearchUiState, viewModel: Sea
         )
         SearchSheet.More -> MoreFiltersSheet(
             state = state,
-            hasTextMode = viewModel.currentHasTextMode(),
+            hasTextMode = toHasTextMode(state.query),
             onOpenFacet = { onOpenSheet(SearchSheet.Facet(it)) },
             onRemoveFolder = { viewModel.replaceFilter(FilterKey.FOLDER, null) },
             onSetHasText = viewModel::setHasText,
-            onSetSize = viewModel::setSize,
+            onSetSize = { viewModel.replaceFilter(FilterKey.SIZE, it) },
             onDismiss = onDismiss,
         )
     }

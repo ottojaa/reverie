@@ -1,5 +1,6 @@
 package com.reverie.app.ui.screens.search
 
+import androidx.lifecycle.SavedStateHandle
 import com.reverie.app.data.api.model.CollectionSearchResult
 import com.reverie.app.data.api.model.DocumentKind
 import com.reverie.app.data.api.model.DocumentSearchResult
@@ -24,10 +25,20 @@ import java.util.Locale
 
 enum class ViewMode { LIST, GRID }
 
-enum class HasTextMode { ANY, HAS, NONE }
-
 /** One search as it is sent: a query looked for in a scope. */
 data class SearchAsk(val query: String = "", val scope: SearchScope = SearchScope.Library)
+
+/** The search the screen was opened with: a query, in a folder, among one kind of file or in the whole library. */
+internal fun toOpeningAsk(savedState: SavedStateHandle): SearchAsk {
+    val folderId = savedState.get<String>("folder")
+    val kind = DocumentKind.ofWire(savedState.get<String>("kind"))
+    val scope = when {
+        folderId != null -> SearchScope.Folder(folderId)
+        kind != null -> SearchScope.Kind(kind)
+        else -> SearchScope.Library
+    }
+    return SearchAsk(savedState.get<String>("q").orEmpty(), scope)
+}
 
 /**
  * What to search for, and what the search field last held. The query is rebuilt from its tokens, which loses
@@ -62,6 +73,8 @@ data class SearchUiState(
     val error: String? = null,
     val hasMore: Boolean = false,
     val isOffline: Boolean = false,
+    /** Whether a submitted search is still being read, and so may yet rewrite this query. */
+    val isReading: Boolean = false,
     val harder: HarderRun = HarderRun.Idle,
 ) {
     val hasQuery: Boolean get() = query.isNotBlank()
@@ -75,7 +88,8 @@ data class SearchUiState(
 
     /** Whether "Search harder" is offered under the plain results: after the last of them, or in place of none. */
     val canSearchHarder: Boolean
-        get() = !isHarderAnswer && !isSearching && !hasMore && !isOffline && error == null && hasSearchedWords
+        get() = !isHarderAnswer && !isReading && !isSearching && !hasMore && !isOffline && error == null &&
+            hasSearchedWords
 
     fun activeValues(key: FilterKey): List<String> =
         getFilterTokens(tokenizeQuery(query), key).map { it.value }
@@ -155,8 +169,17 @@ internal data class SearchControl(
     // In-flight guard for pagination: unlike [isLoading] (offset-0 only), this serializes load-more
     // so concurrent scroll triggers can't refetch and re-append the same page.
     val isLoadingMore: Boolean = false,
+    // The submitted queries the server is still reading, one entry for each read on its way.
+    val reading: List<String> = emptyList(),
     val error: String? = null,
-)
+) {
+    /** Ordered by [by]; choosing the order already in use turns it round. */
+    fun sortedBy(by: SortBy): SearchControl {
+        if (sortBy != by) return copy(sortBy = by, sortOrder = SortOrder.DESC)
+
+        return copy(sortOrder = if (sortOrder == SortOrder.DESC) SortOrder.ASC else SortOrder.DESC)
+    }
+}
 
 /** Stable identity for de-duping merged pages; must match the LazyColumn/LazyGrid item keys. */
 internal val SearchHit.dedupeKey: String
