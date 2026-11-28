@@ -158,6 +158,67 @@ class SearchViewModelTest {
         assertEquals(listOf(READ), recents())
     }
 
+    @Test fun `a result opened while the read is under way leaves one recent, which brings the read filters back`() {
+        val gate = CompletableDeferred<Unit>()
+        server.readGate = gate
+        open()
+        type(TYPED)
+        viewModel.submit()
+        await { server.asked("/search/read").isNotEmpty() }
+        viewModel.rememberOpened()
+        await { recents() == listOf(TYPED) }
+
+        gate.complete(Unit)
+        await { state.query == READ }
+
+        assertEquals(listOf(READ), recents())
+        type("lisbon")
+        viewModel.setQuery(recents().single())
+        await { state.readKeys == setOf(FilterKey.TYPE, FilterKey.DATE) }
+        assertEquals(TYPED, state.freeText)
+    }
+
+    @Test fun `a result opened before the read query's results arrive records no second recent`() {
+        open()
+        type(TYPED)
+        viewModel.submit()
+        await { state.query == READ }
+        // The results on show are still those of the sentence as typed.
+        assertTrue(state.isSearching)
+
+        viewModel.rememberOpened()
+        settle()
+
+        assertEquals(listOf(READ), recents())
+    }
+
+    @Test fun `reading a sentence replaces the recent it left unread`() {
+        open()
+        type(TYPED)
+        viewModel.rememberOpened()
+        await { recents() == listOf(TYPED) }
+
+        viewModel.submit()
+        await { state.query == READ }
+
+        assertEquals(listOf(READ), recents())
+    }
+
+    @Test fun `reading replaces the unread recent however its words were spaced`() {
+        val spaced = TYPED.replace(" ", "  ")
+        open()
+        viewModel.setQuery(spaced)
+        await { state.query == spaced && !state.isSearching }
+        viewModel.rememberOpened()
+        await { recents() == listOf(spaced) }
+
+        viewModel.setQuery(TYPED)
+        viewModel.submit()
+        await { state.query == READ }
+
+        assertEquals(listOf(READ), recents())
+    }
+
     @Test fun `a read answered after more was typed is left alone`() {
         val gate = CompletableDeferred<Unit>()
         server.readGate = gate

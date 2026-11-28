@@ -69,6 +69,19 @@ fun getReadKeys(tokens: List<QueryToken>): Set<FilterKey> =
         .toSet()
 
 /**
+ * `query` as it was typed or picked: without its read markers and the filters that still hold what was read
+ * from the words.
+ */
+fun toUnreadQuery(query: String): String {
+    val tokens = tokenizeQuery(query)
+    val readKeys = getReadKeys(tokens)
+
+    return serializeQuery(tokens.filterNot { toReadMarker(it) != null || FilterKey.fromKey(it.key) in readKeys })
+}
+
+fun hasReadMarkers(query: String): Boolean = tokenizeQuery(query).any { toReadMarker(it) != null }
+
+/**
  * The tokens search runs on. Markers go, and so do the words of each marker whose key has a filter,
  * whatever its value now. With no filter of that key left the marker is orphaned: its words are searched.
  */

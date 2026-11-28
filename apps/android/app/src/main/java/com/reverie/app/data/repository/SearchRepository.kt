@@ -9,11 +9,15 @@ import com.reverie.app.data.local.dao.SearchHistoryDao
 import com.reverie.app.data.local.entity.SearchHistoryEntity
 import com.reverie.app.di.IoDispatcher
 import com.reverie.app.domain.search.SearchScope
+import com.reverie.app.domain.search.hasReadMarkers
+import com.reverie.app.domain.search.toUnreadQuery
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import javax.inject.Inject
@@ -25,6 +29,8 @@ class SearchRepository @Inject constructor(
     private val searchHistoryDao: SearchHistoryDao,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) {
+    private val recording = Mutex()
+
     fun observeRecent(): Flow<List<String>> =
         searchHistoryDao.observeRecent().map { rows -> rows.map { it.query } }
 
@@ -81,11 +87,30 @@ class SearchRepository @Inject constructor(
     /** The ready-made searches that find something, with their counts. */
     suspend fun fetchQuickFilters(): List<QuickFilter> = withContext(io) { searchApi.quickFilters() }
 
+    /**
+     * Keeps [query] among the recent searches. A query and the same one read into filters are one recent, kept
+     * in its read form, which brings the read filters back.
+     */
     suspend fun recordSearch(query: String) = withContext(io) {
         val trimmed = query.trim()
         if (trimmed.isBlank()) return@withContext
-        val count = (searchHistoryDao.useCountOf(trimmed) ?: 0) + 1
-        searchHistoryDao.upsert(SearchHistoryEntity(trimmed, System.currentTimeMillis(), count))
+        // One at a time: a read and an opened result can record the two forms at once.
+        recording.withLock {
+            val kept = toKeptRecent(trimmed)
+            val count = (searchHistoryDao.useCountOf(kept) ?: 0) + 1
+            searchHistoryDao.upsert(SearchHistoryEntity(kept, System.currentTimeMillis(), count))
+        }
+    }
+
+    /** The form to keep [query] in. A read one takes the place of its unread recents, which are removed. */
+    private suspend fun toKeptRecent(query: String): String {
+        val unread = toUnreadQuery(query)
+        val (read, plain) = searchHistoryDao.queries()
+            .filter { toUnreadQuery(it) == unread }
+            .partition(::hasReadMarkers)
+        if (!hasReadMarkers(query)) return read.firstOrNull() ?: query
+        plain.forEach { searchHistoryDao.delete(it) }
+        return query
     }
 
     suspend fun removeRecent(query: String) = withContext(io) { searchHistoryDao.delete(query) }

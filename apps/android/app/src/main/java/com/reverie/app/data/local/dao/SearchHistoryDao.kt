@@ -12,6 +12,10 @@ interface SearchHistoryDao {
     @Query("SELECT * FROM search_history ORDER BY lastUsedAt DESC LIMIT :limit")
     fun observeRecent(limit: Int = 10): Flow<List<SearchHistoryEntity>>
 
+    /** Every stored query, the latest first. */
+    @Query("SELECT query FROM search_history ORDER BY lastUsedAt DESC")
+    suspend fun queries(): List<String>
+
     @Upsert
     suspend fun upsert(entry: SearchHistoryEntity)
 
