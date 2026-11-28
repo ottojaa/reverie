@@ -3,13 +3,19 @@ package com.reverie.app.data.api
 import com.reverie.app.data.api.model.DocumentKind
 import com.reverie.app.data.api.model.FacetsResponse
 import com.reverie.app.data.api.model.QuickFilter
+import com.reverie.app.data.api.model.ReadResponse
 import com.reverie.app.data.api.model.SearchFacets
+import com.reverie.app.data.api.model.SearchHarderRequest
 import com.reverie.app.data.api.model.SearchHelp
 import com.reverie.app.data.api.model.SearchResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -38,6 +44,18 @@ class SearchApi @Inject constructor(
         parameter("sort_order", sortOrder)
         parameter("include_facets", includeFacets)
         narrowedTo(folderId, kind)
+    }.decode()
+
+    /** [q] with the file type and date read from its words as filters; relative dates count from [today]. */
+    suspend fun read(q: String, today: String): ReadResponse = client.get("search/read") {
+        parameter("q", q)
+        parameter("today", today)
+    }.decode()
+
+    /** A paid run: the server has a language model plan more searches from the words in the query. */
+    suspend fun searchHarder(request: SearchHarderRequest): SearchResponse = client.post("search/harder") {
+        contentType(ContentType.Application.Json)
+        setBody(request)
     }.decode()
 
     suspend fun facets(q: String, folderId: String? = null, kind: DocumentKind? = null): SearchFacets =

@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.reverie.app.data.api.model.FacetItem
 import com.reverie.app.domain.search.FilterKey
+import com.reverie.app.domain.search.formatDateRange
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,7 +82,14 @@ private val DATE_PRESETS = listOf(
     DatePreset("Last year", "last-year"),
 )
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+/** The presets, then the value in force when it is none of them, so that it shows as chosen. */
+private fun dateChoices(current: String?): List<DatePreset> {
+    if (current == null || DATE_PRESETS.any { it.value == current }) return DATE_PRESETS
+
+    return DATE_PRESETS + DatePreset(formatDateRange(current), current)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DateFilterSheet(
     uploadedValue: String?,
@@ -90,25 +98,39 @@ fun DateFilterSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var field by remember { mutableStateOf(FilterKey.UPLOADED) }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+        DateFilterContent(uploadedValue, dateValue, onSet, Modifier.navigationBarsPadding())
+    }
+}
+
+/** What the date sheet holds: which of the two dates, and what it is narrowed to. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+internal fun DateFilterContent(
+    uploadedValue: String?,
+    dateValue: String?,
+    onSet: (FilterKey, String?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // Opens on the date that is filtered on.
+    val opensOn = if (dateValue != null && uploadedValue == null) FilterKey.DATE else FilterKey.UPLOADED
+    var field by remember { mutableStateOf(opensOn) }
     val current = if (field == FilterKey.UPLOADED) uploadedValue else dateValue
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Date", style = MaterialTheme.typography.titleMedium)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SegmentedButton(selected = field == FilterKey.UPLOADED, onClick = { field = FilterKey.UPLOADED }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Uploaded") }
-                SegmentedButton(selected = field == FilterKey.DATE, onClick = { field = FilterKey.DATE }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Document date") }
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DATE_PRESETS.forEach { preset ->
-                    FilterChip(
-                        selected = current == preset.value,
-                        shape = CircleShape,
-                        onClick = { onSet(field, preset.value) },
-                        label = { Text(preset.label) },
-                    )
-                }
+    Column(modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Date", style = MaterialTheme.typography.titleMedium)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            SegmentedButton(selected = field == FilterKey.UPLOADED, onClick = { field = FilterKey.UPLOADED }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Uploaded") }
+            SegmentedButton(selected = field == FilterKey.DATE, onClick = { field = FilterKey.DATE }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Document date") }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            dateChoices(current).forEach { choice ->
+                FilterChip(
+                    selected = current == choice.value,
+                    shape = CircleShape,
+                    onClick = { onSet(field, choice.value) },
+                    label = { Text(choice.label) },
+                )
             }
         }
     }

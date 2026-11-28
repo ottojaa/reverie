@@ -38,20 +38,22 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.reverie.app.data.api.model.CollectionSearchResult
 import com.reverie.app.data.api.model.DocumentSearchResult
+import com.reverie.app.data.api.model.SearchHit
 import com.reverie.app.data.api.model.SortBy
 import com.reverie.app.domain.CachedFolders
 import com.reverie.app.domain.folderMeta
 import com.reverie.app.domain.search.SearchScope
+import com.reverie.app.domain.search.withoutReadMarkers
 import com.reverie.app.ui.components.DateBucketHeader
 import com.reverie.app.ui.components.FolderRow
 import com.reverie.app.ui.components.PhotoResultTile
 import com.reverie.app.ui.components.QuickFilterChips
 import com.reverie.app.ui.components.SearchResultRow
 import com.reverie.app.ui.navigation.navigationBarInset
-import com.reverie.app.util.dateBucket
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 private const val WHOLE_LIBRARY_KEY = "whole-library"
+private const val SEARCH_HARDER_KEY = "search-harder"
 
 /** How the offer to widen a scoped search reads. */
 internal fun wholeLibraryLabel(offer: String): String = "Search “$offer” in the whole library"
@@ -61,36 +63,19 @@ internal fun ResultsList(state: SearchUiState, actions: SearchActions, listState
     LoadMoreNearEnd(state.results.size, state.hasMore, actions.onLoadMore) {
         listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
     }
-    val showBuckets = state.sortBy == SortBy.UPLOADED || state.sortBy == SortBy.DATE
+    // A "Search harder" answer comes best matches first, whatever the order chosen.
+    val order = if (state.isHarderAnswer) SortBy.RELEVANCE else state.sortBy
 
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = topInset, bottom = navigationBarInset()),
     ) {
-        var lastBucket: String? = null
-        state.results.forEach { hit ->
-            when (hit) {
-                is DocumentSearchResult -> {
-                    if (showBuckets) {
-                        val bucket = dateBucket(hit.extracted_date ?: hit.uploaded_at)
-                        if (bucket != lastBucket) {
-                            lastBucket = bucket
-                            item(key = "bucket-$bucket") { DateBucketHeader(bucket) }
-                        }
-                    }
-                    item(key = hit.document_id) {
-                        val id = hit.document_id
-                        SearchResultRow(
-                            hit = hit,
-                            onClick = { actions.selection.tap(id) { actions.onOpenDocument(id) } },
-                            selected = id in actions.selection,
-                            onLongClick = { actions.selection.toggle(id) },
-                        )
-                    }
-                }
-                is CollectionSearchResult -> item(key = "col-${hit.id}") {
-                    FolderHitRow(hit, state.folders, actions)
+        toResultEntries(state.results, order).forEach { entry ->
+            item(key = entry.key) {
+                when (entry) {
+                    is ResultEntry.Header -> DateBucketHeader(entry.label)
+                    is ResultEntry.Hit -> HitRow(entry.hit, state.folders, actions)
                 }
             }
         }
@@ -98,6 +83,25 @@ internal fun ResultsList(state: SearchUiState, actions: SearchActions, listState
         if (offer != null && state.results.isNotEmpty() && !state.hasMore) {
             item(key = WHOLE_LIBRARY_KEY) { WholeLibraryRow(offer, actions.onRemoveScope) }
         }
+        if (state.canSearchHarder) {
+            item(key = SEARCH_HARDER_KEY) { SearchHarderRow(state.harder, actions.onSearchHarder) }
+        }
+    }
+}
+
+@Composable
+private fun HitRow(hit: SearchHit, folders: CachedFolders, actions: SearchActions) {
+    when (hit) {
+        is DocumentSearchResult -> {
+            val id = hit.document_id
+            SearchResultRow(
+                hit = hit,
+                onClick = { actions.selection.tap(id) { actions.onOpenDocument(id) } },
+                selected = id in actions.selection,
+                onLongClick = { actions.selection.toggle(id) },
+            )
+        }
+        is CollectionSearchResult -> FolderHitRow(hit, folders, actions)
     }
 }
 
@@ -131,6 +135,11 @@ internal fun ResultsGrid(state: SearchUiState, actions: SearchActions, gridState
         if (offer != null && documents.isNotEmpty() && !state.hasMore) {
             item(key = WHOLE_LIBRARY_KEY, span = { GridItemSpan(maxLineSpan) }) {
                 WholeLibraryRow(offer, actions.onRemoveScope)
+            }
+        }
+        if (state.canSearchHarder) {
+            item(key = SEARCH_HARDER_KEY, span = { GridItemSpan(maxLineSpan) }) {
+                SearchHarderRow(state.harder, actions.onSearchHarder)
             }
         }
     }
@@ -211,7 +220,7 @@ internal fun IdleState(state: SearchUiState, actions: SearchActions, topInset: D
 private fun RecentSearch(recent: String, actions: SearchActions) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         TextButton(onClick = { actions.onApplyQuery(recent) }, modifier = Modifier.weight(1f)) {
-            Text(recent, modifier = Modifier.fillMaxWidth())
+            Text(withoutReadMarkers(recent), modifier = Modifier.fillMaxWidth())
         }
         IconButton(onClick = { actions.onRemoveRecent(recent) }) {
             Icon(Icons.Outlined.Clear, contentDescription = "Remove", modifier = Modifier.size(18.dp))

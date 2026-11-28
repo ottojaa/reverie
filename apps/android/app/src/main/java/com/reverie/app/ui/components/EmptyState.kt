@@ -26,7 +26,7 @@ import com.reverie.app.ui.theme.ReverieTheme
 
 /**
  * Centered empty state: an icon inside a tonal disc, a title, supporting text, and an
- * optional call-to-action. Used by the list screens when there is nothing to show.
+ * optional call-to-action, with [footer] under them. Used by the list screens when there is nothing to show.
  */
 @Composable
 fun EmptyState(
@@ -37,6 +37,7 @@ fun EmptyState(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(32.dp),
+    footer: @Composable () -> Unit = {},
 ) {
     Column(
         modifier = modifier
@@ -83,6 +84,7 @@ fun EmptyState(
                 Text(actionLabel)
             }
         }
+        footer()
     }
 }
 

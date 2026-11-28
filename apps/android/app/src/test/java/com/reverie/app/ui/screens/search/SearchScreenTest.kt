@@ -4,8 +4,6 @@ import com.reverie.app.data.api.model.CollectionSearchResult
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.os.Looper
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
@@ -37,29 +35,14 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import com.reverie.app.data.api.ApiJson
-import com.reverie.app.data.api.SearchApi
-import com.reverie.app.data.api.model.DocumentSearchResult
-import com.reverie.app.data.api.model.SearchResponse
 import com.reverie.app.data.connectivity.ConnectivityMonitor
 import com.reverie.app.data.local.ReverieDatabase
-import com.reverie.app.data.repository.SearchRepository
 import com.reverie.app.domain.search.FilterKey
 import com.reverie.app.ui.screens.destination.node
 import com.reverie.app.ui.screens.favourites.FavouriteWorld
 import com.reverie.app.ui.theme.ReverieTheme
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.mock.MockEngine
-import io.ktor.client.engine.mock.respond
-import io.ktor.client.engine.mock.respondError
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.plugins.defaultRequest
-import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
-import io.ktor.http.headersOf
-import io.ktor.http.takeFrom
-import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -77,12 +60,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowNetworkCapabilities
 import java.time.Duration
-import java.util.concurrent.CopyOnWriteArrayList
-
-private const val FACETS =
-    """{"facets":{"categories":[{"name":"receipt","count":3}],"tags":[{"name":"lisbon-trip","count":1}]}}"""
 
 /** The search screen over its real view model: what it asks the server for, and what it remembers. */
 @RunWith(RobolectricTestRunner::class)
@@ -95,47 +73,17 @@ class SearchScreenTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private val database = Room.inMemoryDatabaseBuilder(context, ReverieDatabase::class.java).allowMainThreadQueries().build()
     private val world = FavouriteWorld()
-    private val requests = CopyOnWriteArrayList<Url>()
     private val calls = mutableListOf<String>()
     private lateinit var viewModel: SearchViewModel
     private var back: OnBackPressedDispatcher? = null
-    /** How many results the server says there are; it answers every page with [hit]. */
-    private var total = 1
-    /** The folders it lists above the results. */
-    private var folderHits = emptyList<CollectionSearchResult>()
+    private val server = SearchServer()
+    private val requests: List<Url> get() = server.requests.map { it.url }
 
-    private val hit = DocumentSearchResult(
-        document_id = "tram", display_name = "Tram 28 in Lisbon", filename = "tram.pdf",
-        uploaded_at = "2026-11-21T10:00:00.000Z", mime_type = "application/pdf", format = "pdf",
-        has_text = false, size_bytes = 1,
-    )
-
-    private val client = HttpClient(MockEngine { request ->
-        requests += request.url
-        val body = when (request.url.encodedPath) {
-            "/search" -> ApiJson.encodeToString(SearchResponse.serializer(), SearchResponse(total, folderHits + hit, timing_ms = 1.0))
-            "/search/facets" -> FACETS
-            else -> return@MockEngine respondError(HttpStatusCode.NotFound)
-        }
-        respond(body, headers = headersOf(HttpHeaders.ContentType, "application/json"))
-    }) {
-        expectSuccess = false
-        install(ContentNegotiation) { json(ApiJson) }
-        defaultRequest { url.takeFrom("http://localhost/") }
-    }
-
-    private val searches = SearchRepository(SearchApi(client), database.searchHistoryDao(), Dispatchers.Unconfined)
-
-    /** A phone with a connection, without which a search without a query only says it needs one. */
-    private fun connect() {
-        val network = context.getSystemService(ConnectivityManager::class.java)
-        val capabilities = ShadowNetworkCapabilities.newInstance()
-        shadowOf(capabilities).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-        shadowOf(network).setNetworkCapabilities(network.activeNetwork, capabilities)
-    }
+    private val hit = TRAM
+    private val searches = server.repository(database)
 
     @Before fun setUp() {
-        connect()
+        connectPhone(context)
         world.tree = listOf(node("Portugal – 2025"))
         runBlocking { world.folders.refresh() }
     }
@@ -215,7 +163,7 @@ class SearchScreenTest {
 
     /** Searches a scope with a second page of results, removes the chip and checks [scoped] is sent no more. */
     private fun removingTheChipDrops(scoped: String, removeChip: () -> Unit) {
-        total = 2
+        server.total = 2
         // A photo search shows its results as tiles, so there is no name to wait for.
         type("lisbon")
         await { laterPages.isNotEmpty() && facetsAsked.isNotEmpty() }
@@ -435,9 +383,92 @@ class SearchScreenTest {
         assertTrue("""DELETE documents {"ids":["tram"]}""" in world.requests)
     }
 
+    @Test fun `the keyboard's search key fills in the pills and leaves the field as typed`() {
+        val read = """lisbon receipts type:receipt date:2026-10-01..2026-10-31 read:"type:receipt receipts" read:"date:2026-10-01..2026-10-31 lisbon""""
+        server.reads = mapOf("lisbon receipts" to read)
+        open()
+        search("lisbon receipts")
+
+        compose.onNode(hasSetTextAction()).performImeAction()
+        awaitText("Type: Receipts")
+
+        compose.onNodeWithText("Doc date: Oct 2026").assertIsSelected()
+        compose.onAllNodesWithContentDescription("Read from your words", useUnmergedTree = true).assertCountEquals(2)
+        compose.onNode(hasSetTextAction()).assertTextContains("lisbon receipts")
+    }
+
+    @Test fun `the date sheet opens on the document date and shows its value as chosen`() {
+        open("q" to "date:2026-10-01..2026-10-31 lisbon")
+        awaitText("Doc date: Oct 2026")
+
+        compose.onNodeWithText("Doc date: Oct 2026").performClick()
+        awaitText("Oct 2026")
+
+        compose.onNodeWithText("Document date").assertIsSelected()
+        compose.onNodeWithText("Oct 2026").assertIsSelected()
+        pressInSheet(compose.onNodeWithText("Any"))
+        await { searched.lastOrNull()?.parameters?.get("q") == "lisbon" }
+        compose.onNodeWithText("Oct 2026").assertDoesNotExist()
+    }
+
+    @Test fun `a recent search shows without its read markers`() {
+        runBlocking { searches.recordSearch("""kuitit type:receipt read:"type:receipt kuitit"""") }
+        open()
+
+        awaitText("kuitit type:receipt")
+        compose.onNodeWithText("kuitit type:receipt").performClick()
+        await { searched.isNotEmpty() }
+
+        assertEquals("""kuitit type:receipt read:"type:receipt kuitit"""", searched.last().parameters["q"])
+    }
+
+    @Test fun `the row under the results searches harder and shows what that found`() {
+        server.harderHits = listOf(hit.copy(document_id = "ferry", display_name = "Ferry to Cacilhas"))
+        open()
+        search("lisbon")
+        compose.onNodeWithText("Can't find it?").assertIsDisplayed()
+        compose.onNodeWithText("Relevance", substring = true).assertIsDisplayed()
+
+        compose.onNodeWithText("Search harder").performClick()
+        awaitText("Ferry to Cacilhas")
+
+        compose.onNodeWithText("✦ Search harder · 1 result").assertIsDisplayed()
+        compose.onNodeWithText(hit.display_name).assertDoesNotExist()
+        compose.onNodeWithText("Can't find it?").assertDoesNotExist()
+        compose.onNodeWithText("Relevance", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun `with no results the offer is there, and a server with no model says so`() {
+        server.results = emptyList()
+        server.total = 0
+        server.harderRefusal = HttpStatusCode.ServiceUnavailable to "LLM_UNAVAILABLE"
+        open()
+        type("lisbon")
+        awaitText("Can't find it?")
+
+        compose.onNodeWithText("Search harder").performClick()
+        awaitText("Search harder needs a language model, and none is set up on this server.")
+
+        compose.onNodeWithText("No results").assertIsDisplayed()
+        compose.onNodeWithText("Search harder").assertDoesNotExist()
+    }
+
+    @Test fun `an empty harder answer says so`() {
+        server.results = emptyList()
+        server.total = 0
+        server.harderHits = emptyList()
+        open()
+        type("lisbon")
+        awaitText("Can't find it?")
+
+        compose.onNodeWithText("Search harder").performClick()
+
+        awaitText("Search harder found nothing for “lisbon” either. Try describing it with other words.")
+        compose.onNodeWithText("Can't find it?").assertDoesNotExist()
+    }
 
     @Test fun `a folder among the results wears the folder badge`() {
-        folderHits = listOf(CollectionSearchResult(id = "alfama", name = "Alfama", path = "/Alfama"))
+        server.results = listOf(CollectionSearchResult(id = "alfama", name = "Alfama", path = "/Alfama"), hit)
         open()
         search("lisbon")
 

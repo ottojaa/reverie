@@ -20,9 +20,10 @@ import com.reverie.app.domain.search.FilterKey
 import com.reverie.app.domain.search.SearchScope
 import com.reverie.app.domain.search.addFilter
 import com.reverie.app.domain.search.getFilterTokens
-import com.reverie.app.domain.search.getFreeText
+import com.reverie.app.domain.search.isKnownFilter
 import com.reverie.app.domain.search.removeFilter
 import com.reverie.app.domain.search.replaceFilter
+import com.reverie.app.domain.search.serializeQuery
 import com.reverie.app.domain.search.setFreeText
 import com.reverie.app.domain.search.tokenizeQuery
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -33,6 +34,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -63,6 +66,9 @@ class SearchViewModel @Inject constructor(
 
     /** Changing what is selected. */
     val manage = ManageController(deps.folders, deps.documents, deps.vault, favourites, viewModelScope)
+
+    /** The paid search offered under the plain results. */
+    private val harder = SearchHarderController(searchRepository, viewModelScope)
 
     /** Starts as the scope the screen was opened with, and its query (a smart view's, say; usually none). */
     private val input = MutableStateFlow(SearchInput(openedWith(savedState)))
@@ -105,7 +111,8 @@ class SearchViewModel @Inject constructor(
             hasMore = ctrl.offset < ctrl.total,
             isOffline = !online,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), openingState(input.value))
+    }.combine(harder.run) { plain, run -> plain.withHarder(run) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), openingState(input.value))
 
     init {
         viewModelScope.launch {
@@ -122,8 +129,21 @@ class SearchViewModel @Inject constructor(
         }
         // Another search lists other things, so what was selected is no longer on show.
         viewModelScope.launch { input.map { it.ask }.distinctUntilChanged().collect { selection.clear() } }
-        // A move or a delete changes what is found.
-        viewModelScope.launch { deps.documents.contentChanges.collect { searchAgain() } }
+        // A move or a delete changes what is found. The paid search is not run again by itself.
+        viewModelScope.launch {
+            deps.documents.contentChanges.collect {
+                harder.drop()
+                searchAgain()
+            }
+        }
+        // A "Search harder" answer belongs to one query, scope and order.
+        viewModelScope.launch {
+            val asks = input.map { it.ask }.distinctUntilChanged()
+            val sorts = control.map { it.sortBy to it.sortOrder }.distinctUntilChanged()
+            combine(asks, sorts) { ask, sort -> ask to sort }.drop(1).collect { harder.drop() }
+        }
+        // Its answer takes the plain results' place, so what was selected among those is gone.
+        viewModelScope.launch { harder.run.filterIsInstance<HarderRun.Answered>().collect { selection.clear() } }
         favourites.load()
     }
 
@@ -195,6 +215,8 @@ class SearchViewModel @Inject constructor(
         input.update { SearchInput(it.ask.copy(query = raw)) }
     }
 
+    fun searchHarder() = harder.start(input.value.ask)
+
     private fun changeQuery(change: (String) -> String) = setQuery(change(input.value.ask.query))
 
     fun toggleFilter(key: FilterKey, value: String) = changeQuery { current ->
@@ -209,7 +231,8 @@ class SearchViewModel @Inject constructor(
         if (value == null) removeFilter(it, key) else replaceFilter(it, key, value)
     }
 
-    fun clearFilters() = changeQuery { getFreeText(tokenizeQuery(it)) }
+    /** Drops the filters. Read markers stay, so the words they came from are not read into filters again. */
+    fun clearFilters() = changeQuery { serializeQuery(tokenizeQuery(it).filterNot(::isKnownFilter)) }
 
     fun currentHasTextMode(): HasTextMode {
         val hasTokens = getFilterTokens(tokenizeQuery(input.value.ask.query), FilterKey.HAS).filter { it.value.equals("text", ignoreCase = true) }
@@ -233,8 +256,19 @@ class SearchViewModel @Inject constructor(
         replaceFilter(FilterKey.SIZE, preset)
     }
 
-    /** Keeps what is typed among the recent searches: it was submitted. */
-    fun rememberSubmitted() = record(input.value.ask.query)
+    /**
+     * The search key: reads the query's file type and date into filters, the field keeping what was typed. A
+     * query changed while the server was reading is left alone.
+     */
+    fun submit() {
+        val submitted = input.value.ask.query
+        if (submitted.isBlank()) return
+        viewModelScope.launch {
+            searchRepository.submitSearch(submitted) { read ->
+                input.update { if (it.ask.query == submitted) it.copy(ask = it.ask.copy(query = read)) else it }
+            }
+        }
+    }
 
     /**
      * Keeps the query of the results on show among the recent searches: one of them was opened. More may
@@ -279,6 +313,8 @@ class SearchViewModel @Inject constructor(
     }
 
     fun loadMore() {
+        // A "Search harder" answer is one page.
+        if (harder.run.value is HarderRun.Answered) return
         val ctrl = control.value
         val ask = input.value.ask
         // Results of an earlier search are still on show while this one is on its way: nothing to add to them.

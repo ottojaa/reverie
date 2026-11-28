@@ -59,7 +59,9 @@ internal fun SearchHeader(state: SearchUiState, actions: SearchActions, modifier
         }
         FilterPillBar(
             typeValues = state.activeValues(FilterKey.TYPE),
-            dateActive = state.isDateActive,
+            uploadedValue = state.activeValues(FilterKey.UPLOADED).firstOrNull(),
+            dateValue = state.activeValues(FilterKey.DATE).firstOrNull(),
+            readKeys = state.readKeys,
             moreValues = state.moreValues,
             isMoreActive = state.isMoreActive,
             hasAnyActive = state.hasFilters,
@@ -131,12 +133,14 @@ private fun MetaRow(state: SearchUiState, actions: SearchActions) {
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val count = "${state.total} ${if (state.total == 1) "result" else "results"}"
         Text(
-            "${state.total} ${if (state.total == 1) "result" else "results"}",
+            if (state.isHarderAnswer) "✦ Search harder · $count" else count,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.weight(1f),
         )
-        SortButton(state.sortBy, state.sortOrder, actions.onSort)
+        // A "Search harder" answer comes best matches first and is not reordered.
+        if (!state.isHarderAnswer) SortButton(state.sortBy, state.sortOrder, actions.onSort)
         val isGrid = state.viewMode == ViewMode.GRID
         IconButton(onClick = { actions.onViewMode(if (isGrid) ViewMode.LIST else ViewMode.GRID) }) {
             Icon(if (isGrid) Icons.Outlined.ViewList else Icons.Outlined.GridView, contentDescription = "Toggle view")

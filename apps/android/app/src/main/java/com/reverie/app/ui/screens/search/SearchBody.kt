@@ -3,14 +3,18 @@ package com.reverie.app.ui.screens.search
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.WifiOff
@@ -31,6 +35,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import com.reverie.app.ui.components.EmptyState
+import com.reverie.app.ui.navigation.navigationBarInset
 
 /** Where the results are scrolled to, one position for each way of laying them out. */
 class SearchScroll(val list: LazyListState, val grid: LazyGridState)
@@ -51,6 +56,7 @@ fun SearchBody(
     scroll: SearchScroll = rememberSearchScroll(),
 ) {
     val isHeaderShown = rememberHeaderShown(state, scroll)
+    ShowHarderAnswerFromTop(state, scroll)
     Box(modifier = modifier.fillMaxSize().statusBarsPadding()) {
         val density = LocalDensity.current
         // The header is drawn as an OVERLAY on top of the results, not stacked above them, so showing or
@@ -85,7 +91,6 @@ fun SearchBody(
 
 @Composable
 private fun SearchContent(state: SearchUiState, actions: SearchActions, scroll: SearchScroll, topInset: Dp) {
-    val offer = state.wholeLibraryOffer
     val belowHeader = Modifier.padding(top = topInset)
     when {
         state.isOffline && !state.hasQuery ->
@@ -95,16 +100,43 @@ private fun SearchContent(state: SearchUiState, actions: SearchActions, scroll: 
             EmptyState(icon = Icons.Outlined.Search, title = "Search failed", modifier = belowHeader, description = state.error)
         // Only "No results" once the search for the current query has actually returned —
         // during the debounce, stale results stay visible under the progress bar instead.
-        state.results.isEmpty() && !state.isSearching -> EmptyState(
-            icon = Icons.Outlined.Search,
-            title = "No results",
-            modifier = belowHeader,
-            description = "Try different keywords or clear some filters.",
-            actionLabel = offer?.let(::wholeLibraryLabel),
-            onAction = actions.onRemoveScope,
-        )
+        state.results.isEmpty() && !state.isSearching -> NoResults(state, actions, belowHeader)
         state.viewMode == ViewMode.GRID -> ResultsGrid(state, actions, scroll.grid, topInset)
         else -> ResultsList(state, actions, scroll.list, topInset)
+    }
+}
+
+/** The empty state, scrolling where its offers don't fit: on a phone held sideways, say. */
+@Composable
+private fun NoResults(state: SearchUiState, actions: SearchActions, modifier: Modifier = Modifier) {
+    val description = if (state.isHarderAnswer) {
+        "Search harder found nothing for “${state.freeText.trim()}” either. Try describing it with other words."
+    } else {
+        "Try different keywords or clear some filters."
+    }
+    BoxWithConstraints(modifier.fillMaxSize().padding(bottom = navigationBarInset())) {
+        EmptyState(
+            icon = Icons.Outlined.Search,
+            title = "No results",
+            modifier = Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
+            description = description,
+            actionLabel = state.wholeLibraryOffer?.let(::wholeLibraryLabel),
+            onAction = actions.onRemoveScope,
+            footer = { if (state.canSearchHarder) SearchHarderRow(state.harder, actions.onSearchHarder) },
+        )
+    }
+}
+
+/** Scrolls to the top once when a "Search harder" answer takes the plain results' place. */
+@Composable
+private fun ShowHarderAnswerFromTop(state: SearchUiState, scroll: SearchScroll) {
+    // Saveable so that coming back from a document keeps the place in the answer.
+    var wasAnswer by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.isHarderAnswer) {
+        if (state.isHarderAnswer == wasAnswer) return@LaunchedEffect
+        wasAnswer = state.isHarderAnswer
+        if (!wasAnswer) return@LaunchedEffect
+        if (state.viewMode == ViewMode.GRID) scroll.grid.scrollToItem(0) else scroll.list.scrollToItem(0)
     }
 }
 
