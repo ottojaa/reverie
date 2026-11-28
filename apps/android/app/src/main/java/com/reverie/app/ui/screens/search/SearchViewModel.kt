@@ -234,11 +234,13 @@ class SearchViewModel @Inject constructor(
 
     /**
      * The search key: reads the query's file type and date into filters, the field keeping what was typed. A
-     * query changed while the server was reading is left alone.
+     * query changed while the server was reading is left alone. Does nothing while a "Search harder" run is
+     * under way.
      */
     fun submit() {
         val submitted = input.value.ask.query
-        if (submitted.isBlank()) return
+        // A read may rewrite the query, which would throw away a run already paid for.
+        if (submitted.isBlank() || harder.isRunning) return
         control.update { it.copy(reading = it.reading + submitted) }
         viewModelScope.launch {
             val read = searchRepository.submit(submitted)

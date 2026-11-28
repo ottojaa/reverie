@@ -251,9 +251,9 @@ class SearchScreenTest {
     @Test fun `a recent search brings back its filters and its words`() {
         runBlocking { searches.recordSearch("category:receipt lisbon") }
         open()
-        awaitText("lisbon")
+        awaitText("category:receipt lisbon")
 
-        compose.onNodeWithText("lisbon").performClick()
+        compose.onNodeWithText("category:receipt lisbon").performClick()
         await { searched.isNotEmpty() }
 
         assertEquals("category:receipt lisbon", searched.last().parameters["q"])

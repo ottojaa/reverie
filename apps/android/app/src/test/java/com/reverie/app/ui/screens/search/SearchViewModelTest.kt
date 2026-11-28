@@ -336,6 +336,30 @@ class SearchViewModelTest {
         assertFalse(state.canSearchHarder)
     }
 
+    @Test fun `the search key during a harder run sends no read and keeps the run, and reads once it is over`() {
+        val gate = CompletableDeferred<Unit>()
+        server.harderGate = gate
+        server.harderHits = listOf(found)
+        open()
+        type(TYPED)
+        viewModel.searchHarder()
+        await { server.asked("/search/harder").isNotEmpty() }
+
+        viewModel.submit()
+        settle()
+
+        assertEquals(emptyList<Any>(), server.asked("/search/read"))
+        assertEquals(TYPED, state.query)
+        assertEquals(HarderRun.Running, state.harder)
+
+        gate.complete(Unit)
+        await { state.isHarderAnswer }
+        viewModel.submit()
+
+        await { state.query == READ }
+        assertEquals(1, server.asked("/search/read").size)
+    }
+
     @Test fun `search harder works on the whole query, and its answer takes the results' place`() {
         val gate = CompletableDeferred<Unit>()
         server.harderGate = gate

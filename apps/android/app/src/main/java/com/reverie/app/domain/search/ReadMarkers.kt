@@ -84,10 +84,6 @@ fun toSearchedTokens(tokens: List<QueryToken>): List<QueryToken> {
     return unmarked.filterIndexed { index, _ -> index !in read }
 }
 
-/** `query` as it is shown to the user: without its read markers. */
-fun withoutReadMarkers(query: String): String =
-    serializeQuery(tokenizeQuery(query).filter { toReadMarker(it) == null })
-
 /**
  * `tokens` without the markers whose words are no longer in `text`, and without the filters still holding
  * what those words said. A filter whose value was changed since stays.
