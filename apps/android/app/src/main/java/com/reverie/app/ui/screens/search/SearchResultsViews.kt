@@ -42,10 +42,12 @@ import com.reverie.app.data.api.model.SearchHit
 import com.reverie.app.data.api.model.SortBy
 import com.reverie.app.domain.CachedFolders
 import com.reverie.app.domain.folderMeta
+import com.reverie.app.domain.search.FilterKey
 import com.reverie.app.domain.search.SearchScope
-import com.reverie.app.domain.search.getFreeText
+import com.reverie.app.domain.search.getReadKeys
+import com.reverie.app.domain.search.serializeQuery
+import com.reverie.app.domain.search.toReadMarker
 import com.reverie.app.domain.search.tokenizeQuery
-import com.reverie.app.domain.search.withoutReadMarkers
 import com.reverie.app.ui.components.DateBucketHeader
 import com.reverie.app.ui.components.FolderRow
 import com.reverie.app.ui.components.PhotoResultTile
@@ -60,9 +62,16 @@ private const val SEARCH_HARDER_KEY = "search-harder"
 /** How the offer to widen a scoped search reads. */
 internal fun wholeLibraryLabel(offer: String): String = "Search “$offer” in the whole library"
 
-/** How a recent search reads: the words typed, or its filters where it has no words. */
-internal fun toRecentLabel(recent: String): String =
-    getFreeText(tokenizeQuery(recent)).ifEmpty { withoutReadMarkers(recent) }
+/**
+ * How a recent search reads: what was typed or picked, without the read markers and the filters that still
+ * hold what was read from the words.
+ */
+internal fun toRecentLabel(recent: String): String {
+    val tokens = tokenizeQuery(recent)
+    val readKeys = getReadKeys(tokens)
+
+    return serializeQuery(tokens.filterNot { toReadMarker(it) != null || FilterKey.fromKey(it.key) in readKeys })
+}
 
 @Composable
 internal fun ResultsList(state: SearchUiState, actions: SearchActions, listState: LazyListState, topInset: Dp) {

@@ -69,11 +69,19 @@ class SearchSentenceScreenshotTest {
 
     @Test fun noResults() = snapshot("noResults", searched(TYPED).copy(results = emptyList(), total = 0))
 
-    /** A search read from words and a long one read the same way, then two that are filters only. */
+    /**
+     * A search read from words, the same one with its read month changed since, words with and without a picked
+     * filter, a long read one, and one of filters only.
+     */
     @Test fun recents() {
+        val monthChanged = """$TYPED type:receipt read:"type:receipt kuitit" """ +
+            """read:"date:2026-10-01..2026-10-31 viime kuussa" date:2026-09-01..2026-09-30"""
         val long = "photos of the dog running on the beach at Yyteri in summer 2024 type:photo " +
             """date:2024-06-01..2024-08-31 read:"type:photo photos" read:"date:2024-06-01..2024-08-31 summer 2024""""
-        val recents = listOf(READ, long, "type:photo date:2024", "category:receipt tag:household -has:text size:>10MB")
+        val recents = listOf(
+            READ, monthChanged, "lisbon", "lisbon type:photo", long,
+            "category:receipt tag:household -has:text size:>10MB",
+        )
 
         snapshot("recents", SearchUiState(recents = recents))
     }

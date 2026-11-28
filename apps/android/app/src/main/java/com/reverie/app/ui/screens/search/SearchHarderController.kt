@@ -43,9 +43,12 @@ class SearchHarderController(
 
     private var job: Job? = null
 
+    /** Whether a run is under way. */
+    val isRunning: Boolean get() = _run.value == HarderRun.Running
+
     /** Runs one for [ask]; does nothing while one is already under way. */
     fun start(ask: SearchAsk) {
-        if (_run.value == HarderRun.Running) return
+        if (isRunning) return
         _run.value = HarderRun.Running
         job = scope.launch { _run.value = fetchRun(ask) }
     }
