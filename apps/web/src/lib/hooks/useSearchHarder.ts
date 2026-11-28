@@ -3,7 +3,7 @@ import { SEARCH_HARDER_MARK_KEY, searchApi } from '@/lib/api/search';
 import { useScrollContainer } from '@/lib/ScrollContainerContext';
 import type { SearchSortBy, SearchSortOrder } from '@/routes/search';
 import type { SearchHit } from '@reverie/shared';
-import { notifyManager, useMutation, useMutationState, useQueryClient, type MutationState } from '@tanstack/react-query';
+import { notifyManager, useMutation, useMutationState, useQueryClient, type MutationState, type QueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 
@@ -31,6 +31,13 @@ export interface SearchHarderState {
     /** The server has no language model, so asking again is pointless. */
     isUnavailable: boolean;
     run: () => void;
+}
+
+/** Whether a run for `q` is still on its way. */
+export function isSearchingHarder(queryClient: QueryClient, q: string): boolean {
+    const isForQuery = (variables: unknown) => (variables as RunVariables | undefined)?.q === q;
+
+    return queryClient.isMutating({ mutationKey: MUTATION_KEY, predicate: (mutation) => isForQuery(mutation.state.variables) }) > 0;
 }
 
 /** A run is started from under the results: bring its answer, which replaces them, into view. */

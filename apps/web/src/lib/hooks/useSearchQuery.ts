@@ -1,4 +1,5 @@
 import { fetchReadQuery } from '@/lib/api/search';
+import { isSearchingHarder } from '@/lib/hooks/useSearchHarder';
 import type { SearchResultView, SearchSortBy, SearchSortOrder } from '@/routes/search';
 import {
     addFilter,
@@ -13,6 +14,7 @@ import {
     type FilterKey,
     type QueryToken,
 } from '@reverie/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
@@ -30,7 +32,10 @@ export interface SearchQueryState {
     sortOrder: SearchSortOrder;
     view: SearchResultView | undefined;
     commitFreeText: (text: string) => void;
-    /** Commits the text, then has the server read a file type and a date out of it into filters. */
+    /**
+     * Commits the text, then has the server read a file type and a date out of it into filters. Does nothing while
+     * a search harder run is under way for the words on show.
+     */
     submit: (text: string) => Promise<void>;
     /** Drops the answer to a submit still on its way: the user is typing again. */
     cancelRead: () => void;
@@ -56,6 +61,7 @@ export interface SearchQueryState {
 export function useSearchQuery(): SearchQueryState {
     const { q, folder_id, sort_by, sort_order, view } = useSearch({ from: '/search' });
     const navigate = useNavigate();
+    const queryClient = useQueryClient();
 
     const qRef = useRef(q);
     qRef.current = q;
@@ -122,7 +128,13 @@ export function useSearchQuery(): SearchQueryState {
             cancelRead();
 
             const readId = readIdRef.current;
-            const committed = setFreeText(qRef.current, text);
+            const shown = qRef.current;
+            const committed = setFreeText(shown, text);
+            const isSameWords = committed === setFreeText(shown, getFreeText(tokenizeQuery(shown)));
+
+            // Any rewrite of the query, by the commit (it can reorder it) or by a read, drops a run already paid for
+            if (isSameWords && isSearchingHarder(queryClient, shown)) return;
+
             setQueryRef.current(committed);
 
             const read = await fetchReadQuery(committed);
@@ -132,7 +144,7 @@ export function useSearchQuery(): SearchQueryState {
 
             setQueryRef.current(read);
         },
-        [cancelRead],
+        [cancelRead, queryClient],
     );
 
     const toggleFilterValue = useCallback(

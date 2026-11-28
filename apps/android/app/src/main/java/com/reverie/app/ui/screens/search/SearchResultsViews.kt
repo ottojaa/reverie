@@ -42,12 +42,8 @@ import com.reverie.app.data.api.model.SearchHit
 import com.reverie.app.data.api.model.SortBy
 import com.reverie.app.domain.CachedFolders
 import com.reverie.app.domain.folderMeta
-import com.reverie.app.domain.search.FilterKey
 import com.reverie.app.domain.search.SearchScope
-import com.reverie.app.domain.search.getReadKeys
-import com.reverie.app.domain.search.serializeQuery
-import com.reverie.app.domain.search.toReadMarker
-import com.reverie.app.domain.search.tokenizeQuery
+import com.reverie.app.domain.search.toUnreadQuery
 import com.reverie.app.ui.components.DateBucketHeader
 import com.reverie.app.ui.components.FolderRow
 import com.reverie.app.ui.components.PhotoResultTile
@@ -66,12 +62,7 @@ internal fun wholeLibraryLabel(offer: String): String = "Search “$offer” in 
  * How a recent search reads: what was typed or picked, without the read markers and the filters that still
  * hold what was read from the words.
  */
-internal fun toRecentLabel(recent: String): String {
-    val tokens = tokenizeQuery(recent)
-    val readKeys = getReadKeys(tokens)
-
-    return serializeQuery(tokens.filterNot { toReadMarker(it) != null || FilterKey.fromKey(it.key) in readKeys })
-}
+internal fun toRecentLabel(recent: String): String = toUnreadQuery(recent)
 
 @Composable
 internal fun ResultsList(state: SearchUiState, actions: SearchActions, listState: LazyListState, topInset: Dp) {
