@@ -3,7 +3,7 @@ import { sql } from 'kysely';
 import { db } from '../db/kysely';
 import { applySearchFilters, documentJoins, type SearchQueryBase } from './filter-application';
 import { parseQuery } from './query-parser';
-import { executeNearest } from './semantic-rank';
+import { executeNearest } from './semantic-nearest';
 
 /**
  * "Find images like this": the images nearest to a document's own image embedding.

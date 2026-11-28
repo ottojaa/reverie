@@ -11,7 +11,17 @@ import { seedDocument, seedUser } from '../testing/seed.js';
 import { createTestDatabase, type TestDatabase } from '../testing/test-database.js';
 import { describeDb } from '../testing/tool-world.js';
 import { parseQuery } from './query-parser';
-import { fetchImageNoise, fetchTextNoise, MIN_NOISE_SAMPLE, toCutoff, toNoiseStats, toRequiredZ, type CutoffRule, type NoiseStats } from './semantic-noise';
+import {
+    fetchImageNoise,
+    fetchTextNoise,
+    IMAGE_MIN_NOISE_SAMPLE,
+    MIN_NOISE_SAMPLE,
+    toCutoff,
+    toNoiseStats,
+    toRequiredZ,
+    type CutoffRule,
+    type NoiseStats,
+} from './semantic-noise';
 import { createSemanticSearch, type SemanticConfig } from './semantic-rank';
 
 /** The shipped defaults (config/env.ts). */
@@ -141,11 +151,20 @@ describe('meaning cutoff on synthetic libraries', () => {
         expect(kept([0.13], TEXT_RULE, chunks)).toEqual([]);
     });
 
-    it('falls back to the absolute floor when the library is too small to tell what noise is', () => {
-        const few = statsOf(noiseLibrary(MIN_NOISE_SAMPLE - 1, 0.03, 0.015, 4));
+    it('falls back to the absolute floor for text when the library is too small to tell what noise is', () => {
+        const few = statsOf(noiseLibrary(MIN_NOISE_SAMPLE - 1, 0.27, 0.03, 4));
 
-        expect(toCutoff(IMAGE_RULE, few)).toEqual({ similarity: IMAGE_RULE.minSimilarity, z: null });
-        expect(toCutoff(IMAGE_RULE, null)).toEqual({ similarity: IMAGE_RULE.minSimilarity, z: null });
+        expect(toCutoff(TEXT_RULE, few)).toEqual({ similarity: TEXT_RULE.minSimilarity, z: null });
+        expect(toCutoff(TEXT_RULE, null)).toEqual({ similarity: TEXT_RULE.minSimilarity, z: null });
+        expect(toCutoff(IMAGE_RULE, null, IMAGE_MIN_NOISE_SAMPLE)).toEqual({ similarity: IMAGE_RULE.minSimilarity, z: null });
+    });
+
+    it('judges images against the noise from the first one on, so a hit at the median never passes', () => {
+        for (const size of [1, 2, 3, 14]) {
+            const stats = statsOf(Array.from({ length: size }, () => 0.09));
+
+            expect(toCutoff(IMAGE_RULE, stats, IMAGE_MIN_NOISE_SAMPLE).similarity, String(size)).toBeGreaterThan(0.09);
+        }
     });
 
     it('never goes below the absolute floor, and survives a library of identical similarities', () => {
@@ -158,7 +177,13 @@ describe('meaning cutoff on synthetic libraries', () => {
 });
 
 const QUERY_AXIS = 1;
-const CONFIG: SemanticConfig = { text: TEXT_RULE, image: IMAGE_RULE, topK: 20, breakerMs: 60_000 };
+const CONFIG: SemanticConfig = {
+    text: TEXT_RULE,
+    image: IMAGE_RULE,
+    hubs: { minExcess: 0.015, strength: 1, waitMs: 1_000 },
+    topK: 20,
+    breakerMs: 60_000,
+};
 describeDb('meaning cutoff against the database', () => {
     let database: TestDatabase;
     let db: Kysely<Database>;

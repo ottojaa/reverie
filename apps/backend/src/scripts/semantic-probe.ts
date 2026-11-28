@@ -5,6 +5,8 @@
  * For each query and each meaning stream (text, image) it prints the library's noise level for that query
  * (median similarity and spread over a fixed sample of the embeddings, at most 5000), the cutoff the rule derives from it, and the top
  * hits with their similarity, how many sigmas above the median they sit, and whether they were kept.
+ * Image hits also show the image's usual similarity to text, how far that is above the library's median (`excess`),
+ * and what a hub loses for it (`-0.020`); their sigmas and verdict are for the similarity after that.
  * Only file names are printed, never document content. It embeds the queries through reverie-ml (ML_URL) and
  * reads the database; nothing is written or queued.
  *
@@ -18,18 +20,31 @@
  */
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
-import type { SemanticProbe, StreamProbe } from '../search/semantic-rank.js';
+import type { HubRule } from '../search/semantic-hubs.js';
+import type { ScoredHit, SemanticProbe, StreamProbe } from '../search/semantic-rank.js';
 
 const NAME_WIDTH = 48;
 
-const toRows = (stream: StreamProbe, names: ReadonlyMap<string, string>, top: number): string[] =>
-    stream.hits.slice(0, top).map((hit) => {
-        const sigma = stream.noise?.sigma;
-        const z = stream.noise && sigma ? ((hit.similarity - stream.noise.median) / sigma).toFixed(1) : '-';
-        const verdict = hit.similarity >= stream.cutoff.similarity ? 'kept   ' : 'dropped';
+type ToJudged = (hit: ScoredHit) => number;
 
-        return `    ${verdict} ${hit.similarity.toFixed(3)}  z=${z.padStart(5)}  ${(names.get(hit.id) ?? hit.id).slice(0, NAME_WIDTH)}`;
-    });
+function toHubColumns({ hub }: ScoredHit, libraryUsual: number | undefined): string {
+    if (!hub || libraryUsual === undefined) return '';
+
+    const excess = hub.usual - libraryUsual;
+    const penalty = hub.penalty ? `-${hub.penalty.toFixed(3)}` : '';
+
+    return `  usual ${hub.usual.toFixed(3)} excess ${excess.toFixed(3).padStart(6)} ${penalty.padEnd(6)}`;
+}
+
+function toRow(stream: StreamProbe, hit: ScoredHit, name: string, toJudged: ToJudged): string {
+    const judged = toJudged(hit);
+    const sigma = stream.noise?.sigma;
+    const z = stream.noise && sigma ? ((judged - stream.noise.median) / sigma).toFixed(1) : '-';
+    const verdict = judged >= stream.cutoff.similarity ? 'kept   ' : 'dropped';
+    const hub = toHubColumns(hit, stream.noise?.usualMedian);
+
+    return `    ${verdict} ${hit.similarity.toFixed(3)}  z=${z.padStart(5)}${hub}  ${name.slice(0, NAME_WIDTH)}`;
+}
 
 function toHeader(label: string, stream: StreamProbe): string {
     const noise = stream.noise
@@ -38,6 +53,14 @@ function toHeader(label: string, stream: StreamProbe): string {
     const rule = stream.cutoff.z === null ? 'absolute floor only' : `${stream.cutoff.z.toFixed(2)} sigma above the median`;
 
     return `  ${label}: ${noise}; cutoff ${stream.cutoff.similarity.toFixed(3)} (${rule})`;
+}
+
+function toHubLine(stream: StreamProbe, rule: HubRule): string {
+    const usual = stream.noise?.usualMedian;
+
+    if (usual === undefined) return '    hub correction unavailable (no images, or reverie-ml did not give the text bank)';
+
+    return `    usual similarity to text: library median ${usual.toFixed(3)}; hubs above +${rule.minExcess} lose ${rule.strength} x their excess`;
 }
 
 async function main(): Promise<void> {
@@ -54,6 +77,8 @@ async function main(): Promise<void> {
     const { db } = await import('../db/kysely.js');
     const { parseQuery } = await import('../search/query-parser.js');
     const { getSemanticSearch } = await import('../search/semantic-rank.js');
+    const { toJudgedSimilarity } = await import('../search/semantic-hubs.js');
+    const { env } = await import('../config/env.js');
     const { getPrivateFolderIds } = await import('../services/privacy.js');
 
     try {
@@ -61,7 +86,9 @@ async function main(): Promise<void> {
         const privateFolderIds = await getPrivateFolderIds(userId);
 
         for (const query of argv.queries as string[]) {
-            const found: SemanticProbe | null = await getSemanticSearch().probe(parseQuery(query), { userId, privateFolderIds });
+            const scope = { userId, privateFolderIds };
+            // A script can wait for the hub bank as long as reverie-ml takes, unlike a search.
+            const found: SemanticProbe | null = await getSemanticSearch().probe(parseQuery(query), scope, env.ML_TIMEOUT_MS);
 
             console.log(`\n"${query}"`);
 
@@ -74,14 +101,21 @@ async function main(): Promise<void> {
                 ['text ', found.text],
                 ['image', found.image],
             ] as const) {
-                const shown = stream.hits.slice(0, argv.top);
+                // By raw similarity, so a hub that lost its place still shows.
+                const shown = [...stream.hits].sort((a, b) => b.similarity - a.similarity).slice(0, argv.top);
                 const names = await findNames(
                     db,
                     shown.map((hit) => hit.id),
                 );
 
+                const rows = shown.map((hit) => toRow(stream, hit, names.get(hit.id) ?? hit.id, toJudgedSimilarity));
+                const hubRule = { minExcess: env.SEMANTIC_IMAGE_HUB_EXCESS, strength: env.SEMANTIC_IMAGE_HUB_STRENGTH };
+
                 console.log(toHeader(label, stream));
-                console.log(toRows(stream, names, argv.top).join('\n') || '    (no candidates)');
+
+                if (stream === found.image) console.log(toHubLine(stream, hubRule));
+
+                console.log(rows.join('\n') || '    (no candidates)');
             }
         }
     } finally {

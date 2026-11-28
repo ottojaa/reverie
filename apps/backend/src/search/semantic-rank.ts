@@ -1,17 +1,27 @@
 import type { ParsedQuery } from '@reverie/shared';
-import { sql, type CompiledQuery } from 'kysely';
 import { env } from '../config/env';
-import { db } from '../db/kysely';
 import { toVectorLiteral, type ModelRef } from '../embeddings/embedding.repository';
 import { createMlClient, MlUnavailableError, type MlClient, type MlModelInfo } from '../embeddings/ml.client';
-import { applySearchFilters, buildPrefixTsQuery, documentJoins, type SearchQueryBase } from './filter-application';
-import { fetchImageNoise, fetchTextNoise, toCutoff, type Cutoff, type CutoffRule, type NoiseStats } from './semantic-noise';
+import { buildPrefixTsQuery, type SearchQueryBase } from './filter-application';
+import { createHubCentroids, toHubCorrected, toJudgedSimilarity, type HubJudgement, type HubRule } from './semantic-hubs';
+import { nearestImage, nearestText, toBestPerDocument, type QueryVector } from './semantic-nearest';
+import {
+    fetchImageNoise,
+    fetchTextNoise,
+    IMAGE_MIN_NOISE_SAMPLE,
+    NOISE_SAMPLE_SIZE,
+    toCutoff,
+    type Cutoff,
+    type CutoffRule,
+    type NoiseStats,
+} from './semantic-noise';
 
 /**
  * Search by meaning: embeds the query, asks pgvector for the nearest documents on two streams (text
  * by the text model, images by the image model's text tower) and fuses them with full-text ranking.
  * A hit counts only when it stands out from what the same query scores across the library
- * (semantic-noise.ts), so each query and model gets its own cutoff.
+ * (semantic-noise.ts), so each query and model gets its own cutoff. An image that scores high against any text
+ * has to clear it by that much more (semantic-hubs.ts).
  *
  * Every vector query starts from the same filtered documents query as full text (user, private
  * folders, trash and every `type:`/`date:`/`folder:` filter), so a vector hit can never show what a
@@ -23,6 +33,8 @@ export interface SemanticConfig {
     /** What a document must reach to count as a meaning match, per model: an absolute floor and a margin above the query's noise. */
     text: CutoffRule;
     image: CutoffRule;
+    /** The correction for images close to every text, and how long a search waits for the data it needs. */
+    hubs: HubRule & { waitMs: number };
     /** Most documents kept per stream. */
     topK: number;
     /** After an ML failure, how long to skip ML entirely so searches don't each wait out the timeout. */
@@ -52,13 +64,15 @@ export interface ScoredHit {
     id: string;
     /** Best cosine similarity of any of the document's vectors to the query. */
     similarity: number;
+    /** Images only, once the hub bank is there: the image's usual similarity to text and what that costs this hit. */
+    hub?: HubJudgement;
 }
 
-/** One stream's candidates for a query and where its noise ends: the hits at or above `cutoff` are the stream's matches. */
+/** One stream's candidates for a query and where its noise ends: the hits whose judged similarity reaches `cutoff` are its matches. */
 export interface StreamProbe {
     noise: NoiseStats | null;
     cutoff: Cutoff;
-    /** Nearest documents the stream looked at, most similar first, kept or not. */
+    /** Nearest documents the stream looked at, kept or not, in order of judged similarity (`toJudgedSimilarity`). */
     hits: ScoredHit[];
 }
 
@@ -69,18 +83,11 @@ export interface SemanticProbe {
 
 export interface SemanticSearch {
     load(parsed: ParsedQuery, scope: SemanticScope): Promise<SemanticMatches>;
-    /** What `load` saw before cutting, for tuning the cutoffs. Null when meaning search can't answer this query now. */
-    probe(parsed: ParsedQuery, scope: SemanticScope): Promise<SemanticProbe | null>;
-}
-
-interface QueryVector {
-    ref: ModelRef;
-    literal: string;
-}
-
-interface NearestRow {
-    id: string;
-    distance: number;
+    /**
+     * What `load` saw before cutting, for tuning the cutoffs. Null when meaning search can't answer this query now.
+     * `hubWaitMs` replaces how long to wait for the hub bank.
+     */
+    probe(parsed: ParsedQuery, scope: SemanticScope, hubWaitMs?: number): Promise<SemanticProbe | null>;
 }
 
 /** Text chunks fetched per wanted document: a long document has many chunks that can fill the top of the list. */
@@ -103,75 +110,16 @@ function isEligible(parsed: ParsedQuery): boolean {
     return parsed.searchScope !== 'filename' && parsed.searchScope !== 'content' && parsed.searchScope !== 'summary';
 }
 
-/** Best similarity per document, most similar first. */
-function toBestPerDocument(rows: NearestRow[]): ScoredHit[] {
-    const best = new Map<string, number>();
-
-    for (const row of rows) {
-        const similarity = 1 - row.distance;
-
-        if (similarity > (best.get(row.id) ?? -Infinity)) best.set(row.id, similarity);
-    }
-
-    return [...best].map(([id, similarity]) => ({ id, similarity })).sort((a, b) => b.similarity - a.similarity || a.id.localeCompare(b.id));
-}
-
 const toMatchIds = (stream: StreamProbe, topK: number): string[] =>
     stream.hits
-        .filter((hit) => hit.similarity >= stream.cutoff.similarity)
+        .filter((hit) => toJudgedSimilarity(hit) >= stream.cutoff.similarity)
         .slice(0, topK)
         .map((hit) => hit.id);
 
-/**
- * Runs a vector query in a transaction with iterative index scans on. A filtered HNSW query otherwise
- * stops after ef_search candidates and the filters can leave it with none. `relaxed_order` may return
- * rows slightly out of order, which is why callers sort again. The query is compiled first so that it
- * runs on the transaction's connection: `SET LOCAL` applies to that connection only.
- */
-export async function executeNearest<O>(query: { compile(): CompiledQuery<O> }): Promise<O[]> {
-    const compiled = query.compile();
-
-    return db.transaction().execute(async (trx) => {
-        await sql`SET LOCAL hnsw.iterative_scan = relaxed_order`.execute(trx);
-
-        return (await trx.executeQuery(compiled)).rows;
-    });
-}
-
-function filteredBase(parsed: ParsedQuery, scope: SemanticScope): SearchQueryBase {
-    return applySearchFilters(scope.semanticBase ?? documentJoins(), parsed, scope.userId, scope.privateFolderIds, new Set(['fullText']));
-}
-
-function nearestText(parsed: ParsedQuery, scope: SemanticScope, query: QueryVector, rows: number): Promise<NearestRow[]> {
-    const distance = sql<number>`e.embedding <=> ${query.literal}::vector`;
-
-    return executeNearest(
-        filteredBase(parsed, scope)
-            .innerJoin('document_text_embeddings as e', 'e.document_id', 'd.id')
-            .where('e.model', '=', query.ref.model)
-            .where('e.model_version', '=', query.ref.version)
-            .select(['d.id', distance.as('distance')])
-            .orderBy('distance')
-            .limit(rows),
-    );
-}
-
-function nearestImage(parsed: ParsedQuery, scope: SemanticScope, query: QueryVector, rows: number): Promise<NearestRow[]> {
-    const distance = sql<number>`e.embedding <=> ${query.literal}::vector`;
-
-    return executeNearest(
-        filteredBase(parsed, scope)
-            .innerJoin('document_image_embeddings as e', 'e.document_id', 'd.id')
-            .where('e.model', '=', query.ref.model)
-            .where('e.model_version', '=', query.ref.version)
-            .select(['d.id', distance.as('distance')])
-            .orderBy('distance')
-            .limit(rows),
-    );
-}
-
-export function createSemanticSearch(ml: MlClient | null, config: SemanticConfig, now: () => number = Date.now): SemanticSearch {
+/** `bankMl` fetches the hub bank: a client patient enough for it, so the search client's timeout can stay short. */
+export function createSemanticSearch(ml: MlClient | null, config: SemanticConfig, now: () => number = Date.now, bankMl: MlClient | null = ml): SemanticSearch {
     let unavailableUntil = 0;
+    const centroids = createHubCentroids(bankMl, config.breakerMs, now);
 
     /** The query as a vector for each model, or null when ML can't answer now. */
     async function embedQuery(text: string): Promise<{ text: QueryVector; image: QueryVector } | null> {
@@ -196,26 +144,39 @@ export function createSemanticSearch(ml: MlClient | null, config: SemanticConfig
         }
     }
 
+    async function probeImages(parsed: ParsedQuery, scope: SemanticScope, query: QueryVector, hubWaitMs: number): Promise<StreamProbe> {
+        const centroid = await centroids.load(query.ref, hubWaitMs);
+        const [rows, noise] = await Promise.all([
+            nearestImage(parsed, scope, query, centroid, config.topK),
+            fetchImageNoise(query.ref, query.literal, { userId: scope.userId }, NOISE_SAMPLE_SIZE, centroid),
+        ]);
+        const usual = new Map(rows.map((row) => [row.id, row.usual]));
+        const hits = toHubCorrected(config.hubs, toBestPerDocument(rows), usual, noise?.usualMedian);
+
+        return { noise, cutoff: toCutoff(config.image, noise, IMAGE_MIN_NOISE_SAMPLE), hits };
+    }
+
+    async function probeText(parsed: ParsedQuery, scope: SemanticScope, query: QueryVector): Promise<StreamProbe> {
+        const [rows, noise] = await Promise.all([
+            nearestText(parsed, scope, query, config.topK * CHUNK_OVERFETCH),
+            fetchTextNoise(query.ref, query.literal, { userId: scope.userId }),
+        ]);
+
+        return { noise, cutoff: toCutoff(config.text, noise), hits: toBestPerDocument(rows) };
+    }
+
     /** Both streams for a query, or null when the query isn't eligible or ML can't answer now. */
-    async function probe(parsed: ParsedQuery, scope: SemanticScope): Promise<SemanticProbe | null> {
+    async function probe(parsed: ParsedQuery, scope: SemanticScope, hubWaitMs = config.hubs.waitMs): Promise<SemanticProbe | null> {
         if (!isEligible(parsed)) return null;
 
+        // The hub bank is only asked for once this has answered, so it never competes with a first query embed.
         const vectors = await embedQuery(parsed.fullText!);
 
         if (!vectors) return null;
 
-        const noiseScope = { userId: scope.userId };
-        const [textRows, imageRows, textNoise, imageNoise] = await Promise.all([
-            nearestText(parsed, scope, vectors.text, config.topK * CHUNK_OVERFETCH),
-            nearestImage(parsed, scope, vectors.image, config.topK),
-            fetchTextNoise(vectors.text.ref, vectors.text.literal, noiseScope),
-            fetchImageNoise(vectors.image.ref, vectors.image.literal, noiseScope),
-        ]);
+        const [text, image] = await Promise.all([probeText(parsed, scope, vectors.text), probeImages(parsed, scope, vectors.image, hubWaitMs)]);
 
-        return {
-            text: { noise: textNoise, cutoff: toCutoff(config.text, textNoise), hits: toBestPerDocument(textRows) },
-            image: { noise: imageNoise, cutoff: toCutoff(config.image, imageNoise), hits: toBestPerDocument(imageRows) },
-        };
+        return { text, image };
     }
 
     return {
@@ -287,14 +248,22 @@ let instance: SemanticSearch | undefined;
 
 /** The shared instance, built from the environment on first use. Without ML_URL it never matches anything. */
 export function getSemanticSearch(): SemanticSearch {
-    instance ??= createSemanticSearch(env.ML_URL ? createMlClient(env.ML_URL, env.SEMANTIC_TIMEOUT_MS) : null, {
-        text: { minSimilarity: env.SEMANTIC_TEXT_MIN_SIMILARITY, marginZ: env.SEMANTIC_TEXT_MARGIN_Z },
-        image: { minSimilarity: env.SEMANTIC_IMAGE_MIN_SIMILARITY, marginZ: env.SEMANTIC_IMAGE_MARGIN_Z },
-        topK: env.SEMANTIC_TOP_K,
-        breakerMs: 10_000,
-    });
+    instance ??= createEnvSearch();
 
     return instance;
+}
+
+function createEnvSearch(): SemanticSearch {
+    const toClient = (timeoutMs: number) => (env.ML_URL ? createMlClient(env.ML_URL, timeoutMs) : null);
+    const config: SemanticConfig = {
+        text: { minSimilarity: env.SEMANTIC_TEXT_MIN_SIMILARITY, marginZ: env.SEMANTIC_TEXT_MARGIN_Z },
+        image: { minSimilarity: env.SEMANTIC_IMAGE_MIN_SIMILARITY, marginZ: env.SEMANTIC_IMAGE_MARGIN_Z },
+        hubs: { minExcess: env.SEMANTIC_IMAGE_HUB_EXCESS, strength: env.SEMANTIC_IMAGE_HUB_STRENGTH, waitMs: env.SEMANTIC_TIMEOUT_MS },
+        topK: env.SEMANTIC_TOP_K,
+        breakerMs: 10_000,
+    };
+
+    return createSemanticSearch(toClient(env.SEMANTIC_TIMEOUT_MS), config, Date.now, toClient(env.ML_TIMEOUT_MS));
 }
 
 /** Swap the shared instance (tests). Pass undefined to go back to the environment's. */

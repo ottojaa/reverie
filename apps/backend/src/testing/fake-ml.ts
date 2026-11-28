@@ -1,4 +1,5 @@
 import { MlRejectedError, MlUnavailableError, type MlClient, type MlModelInfo } from '../embeddings/ml.client';
+import { HUB_BANK } from '../search/semantic-hubs';
 
 /** Must match the vector sizes in migration 017_embeddings. */
 export const TEXT_DIMENSIONS = 1024;
@@ -45,6 +46,12 @@ export function leaning(dimensions: number, seed: number, cosine: number): numbe
 
     return vector;
 }
+
+/**
+ * Where the fake puts the hub bank's texts unless a test pins them: an axis neither `leaning` nor a low `unit` seed
+ * uses, so every image is equally far from the bank and no search is corrected.
+ */
+const toDefaultBankVector = () => unit(IMAGE_DIMENSIONS, IMAGE_DIMENSIONS - 2);
 
 /** A reverie-ml stand-in with real vector sizes, so the pgvector columns are exercised for real. */
 export function createFakeMl(): FakeMl {
@@ -99,7 +106,9 @@ export function createFakeMl(): FakeMl {
             fake.imageTextCalls.push(texts);
             await wait();
 
-            return { model: imageModel, embeddings: texts.map((text, i) => imageTextVectors.get(text) ?? imageTextEmbedder(text, i)) };
+            const embed = (text: string, i: number) => (HUB_BANK.includes(text) ? toDefaultBankVector() : imageTextEmbedder(text, i));
+
+            return { model: imageModel, embeddings: texts.map((text, i) => imageTextVectors.get(text) ?? embed(text, i)) };
         },
         async embedImages(images) {
             assertUp();
