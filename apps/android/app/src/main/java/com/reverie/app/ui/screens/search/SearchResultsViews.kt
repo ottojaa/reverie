@@ -43,6 +43,8 @@ import com.reverie.app.data.api.model.SortBy
 import com.reverie.app.domain.CachedFolders
 import com.reverie.app.domain.folderMeta
 import com.reverie.app.domain.search.SearchScope
+import com.reverie.app.domain.search.getFreeText
+import com.reverie.app.domain.search.tokenizeQuery
 import com.reverie.app.domain.search.withoutReadMarkers
 import com.reverie.app.ui.components.DateBucketHeader
 import com.reverie.app.ui.components.FolderRow
@@ -57,6 +59,10 @@ private const val SEARCH_HARDER_KEY = "search-harder"
 
 /** How the offer to widen a scoped search reads. */
 internal fun wholeLibraryLabel(offer: String): String = "Search “$offer” in the whole library"
+
+/** How a recent search reads: the words typed, or its filters where it has no words. */
+internal fun toRecentLabel(recent: String): String =
+    getFreeText(tokenizeQuery(recent)).ifEmpty { withoutReadMarkers(recent) }
 
 @Composable
 internal fun ResultsList(state: SearchUiState, actions: SearchActions, listState: LazyListState, topInset: Dp) {
@@ -220,7 +226,7 @@ internal fun IdleState(state: SearchUiState, actions: SearchActions, topInset: D
 private fun RecentSearch(recent: String, actions: SearchActions) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         TextButton(onClick = { actions.onApplyQuery(recent) }, modifier = Modifier.weight(1f)) {
-            Text(withoutReadMarkers(recent), modifier = Modifier.fillMaxWidth())
+            Text(toRecentLabel(recent), modifier = Modifier.fillMaxWidth())
         }
         IconButton(onClick = { actions.onRemoveRecent(recent) }) {
             Icon(Icons.Outlined.Clear, contentDescription = "Remove", modifier = Modifier.size(18.dp))

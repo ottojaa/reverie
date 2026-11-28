@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.reverie.app.data.api.ReverieApiException
-import com.reverie.app.data.api.model.DocumentKind
 import com.reverie.app.data.api.model.DocumentSearchResult
 import com.reverie.app.data.api.model.SortBy
 import com.reverie.app.data.api.model.SortOrder
@@ -18,8 +17,6 @@ import com.reverie.app.ui.screens.manage.Selection
 import com.reverie.app.ui.screens.viewer.ViewerFocus
 import com.reverie.app.domain.search.FilterKey
 import com.reverie.app.domain.search.SearchScope
-import com.reverie.app.domain.search.addFilter
-import com.reverie.app.domain.search.getFilterTokens
 import com.reverie.app.domain.search.isKnownFilter
 import com.reverie.app.domain.search.removeFilter
 import com.reverie.app.domain.search.replaceFilter
@@ -71,7 +68,7 @@ class SearchViewModel @Inject constructor(
     private val harder = SearchHarderController(searchRepository, viewModelScope)
 
     /** Starts as the scope the screen was opened with, and its query (a smart view's, say; usually none). */
-    private val input = MutableStateFlow(SearchInput(openedWith(savedState)))
+    private val input = MutableStateFlow(SearchInput(toOpeningAsk(savedState)))
     private val control = MutableStateFlow(SearchControl())
 
     /** What the viewer is showing, so the grid can scroll it into view on return from a viewer opened here. */
@@ -110,6 +107,7 @@ class SearchViewModel @Inject constructor(
             // and gating on the deduped size would keep re-fetching an already-exhausted result set.
             hasMore = ctrl.offset < ctrl.total,
             isOffline = !online,
+            isReading = q in ctrl.reading,
         )
     }.combine(harder.run) { plain, run -> plain.withHarder(run) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), openingState(input.value))
@@ -215,17 +213,15 @@ class SearchViewModel @Inject constructor(
         input.update { SearchInput(it.ask.copy(query = raw)) }
     }
 
-    fun searchHarder() = harder.start(input.value.ask)
+    fun searchHarder() {
+        // A read on its way may rewrite the query, which would throw away a run already paid for.
+        if (input.value.ask.query in control.value.reading) return
+        harder.start(input.value.ask)
+    }
 
     private fun changeQuery(change: (String) -> String) = setQuery(change(input.value.ask.query))
 
-    fun toggleFilter(key: FilterKey, value: String) = changeQuery { current ->
-        if (getFilterTokens(tokenizeQuery(current), key).any { it.value.equals(value, ignoreCase = true) }) {
-            removeFilter(current, key, value)
-        } else {
-            addFilter(current, key, value)
-        }
-    }
+    fun toggleFilter(key: FilterKey, value: String) = changeQuery { toToggledQuery(it, key, value) }
 
     fun replaceFilter(key: FilterKey, value: String?) = changeQuery {
         if (value == null) removeFilter(it, key) else replaceFilter(it, key, value)
@@ -234,27 +230,7 @@ class SearchViewModel @Inject constructor(
     /** Drops the filters. Read markers stay, so the words they came from are not read into filters again. */
     fun clearFilters() = changeQuery { serializeQuery(tokenizeQuery(it).filterNot(::isKnownFilter)) }
 
-    fun currentHasTextMode(): HasTextMode {
-        val hasTokens = getFilterTokens(tokenizeQuery(input.value.ask.query), FilterKey.HAS).filter { it.value.equals("text", ignoreCase = true) }
-        return when {
-            hasTokens.isEmpty() -> HasTextMode.ANY
-            hasTokens.any { it.negated } -> HasTextMode.NONE
-            else -> HasTextMode.HAS
-        }
-    }
-
-    fun setHasText(mode: HasTextMode) = changeQuery { current ->
-        val base = removeFilter(current, FilterKey.HAS, "text")
-        when (mode) {
-            HasTextMode.ANY -> base
-            HasTextMode.HAS -> addFilter(base, FilterKey.HAS, "text")
-            HasTextMode.NONE -> addFilter(base, FilterKey.HAS, "text", negated = true)
-        }
-    }
-
-    fun setSize(preset: String?) {
-        replaceFilter(FilterKey.SIZE, preset)
-    }
+    fun setHasText(mode: HasTextMode) = changeQuery { toHasTextQuery(it, mode) }
 
     /**
      * The search key: reads the query's file type and date into filters, the field keeping what was typed. A
@@ -263,10 +239,11 @@ class SearchViewModel @Inject constructor(
     fun submit() {
         val submitted = input.value.ask.query
         if (submitted.isBlank()) return
+        control.update { it.copy(reading = it.reading + submitted) }
         viewModelScope.launch {
-            searchRepository.submitSearch(submitted) { read ->
-                input.update { if (it.ask.query == submitted) it.copy(ask = it.ask.copy(query = read)) else it }
-            }
+            val read = searchRepository.submit(submitted)
+            input.update { if (it.ask.query == submitted) it.copy(ask = it.ask.copy(query = read)) else it }
+            control.update { it.copy(reading = it.reading - submitted) }
         }
     }
 
@@ -274,9 +251,8 @@ class SearchViewModel @Inject constructor(
      * Keeps the query of the results on show among the recent searches: one of them was opened. More may
      * have been typed since, with its own results still on their way.
      */
-    fun rememberOpened() = record(control.value.resultsQuery)
-
-    private fun record(query: String) {
+    fun rememberOpened() {
+        val query = control.value.resultsQuery
         viewModelScope.launch { searchRepository.recordSearch(query) }
     }
 
@@ -285,10 +261,7 @@ class SearchViewModel @Inject constructor(
     }
 
     fun setSort(sortBy: SortBy) {
-        control.update {
-            if (it.sortBy == sortBy) it.copy(sortOrder = if (it.sortOrder == SortOrder.DESC) SortOrder.ASC else SortOrder.DESC)
-            else it.copy(sortBy = sortBy, sortOrder = SortOrder.DESC)
-        }
+        control.update { it.sortedBy(sortBy) }
     }
 
     fun setViewMode(mode: ViewMode) {
@@ -337,16 +310,5 @@ class SearchViewModel @Inject constructor(
 
     private companion object {
         const val PAGE_SIZE = 20
-
-        fun openedWith(savedState: SavedStateHandle): SearchAsk {
-            val folderId = savedState.get<String>("folder")
-            val kind = DocumentKind.ofWire(savedState.get<String>("kind"))
-            val scope = when {
-                folderId != null -> SearchScope.Folder(folderId)
-                kind != null -> SearchScope.Kind(kind)
-                else -> SearchScope.Library
-            }
-            return SearchAsk(savedState.get<String>("q").orEmpty(), scope)
-        }
     }
 }

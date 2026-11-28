@@ -273,6 +273,69 @@ class SearchViewModelTest {
         assertFalse(state.canSearchHarder)
     }
 
+    @Test fun `search harder waits for a read on its way, and is then offered for the read query`() {
+        val typed = "$TYPED prisma"
+        val read = "$typed type:receipt date:2026-10-01..2026-10-31 $TYPE_MARKER $DATE_MARKER"
+        val gate = CompletableDeferred<Unit>()
+        server.readGate = gate
+        server.reads = mapOf(typed to read)
+        server.harderHits = listOf(found)
+        open()
+        type(typed)
+        assertTrue(state.canSearchHarder)
+
+        viewModel.submit()
+        viewModel.searchHarder()
+        settle()
+
+        assertEquals(emptyList<Any>(), server.asked("/search/harder"))
+        assertEquals(HarderRun.Idle, state.harder)
+        assertFalse(state.canSearchHarder)
+
+        gate.complete(Unit)
+        await { state.query == read && state.canSearchHarder }
+        viewModel.searchHarder()
+        await { state.isHarderAnswer }
+
+        assertEquals(read, harderBody().text("q"))
+    }
+
+    @Test fun `only a read that may rewrite the query on show holds search harder back`() {
+        val gate = CompletableDeferred<Unit>()
+        server.readGate = gate
+        server.reads = emptyMap()
+        open()
+        type("lisbon")
+        viewModel.submit()
+        await { server.asked("/search/read").isNotEmpty() }
+
+        type("lisbon tram")
+        assertTrue(state.canSearchHarder)
+
+        // Back to what is being read: its answer would rewrite this.
+        type("lisbon")
+        assertFalse(state.canSearchHarder)
+
+        // The read fails, which leaves the query as it is.
+        gate.complete(Unit)
+        await { state.canSearchHarder }
+    }
+
+    @Test fun `search harder stays hidden once it has answered, after the search key too`() {
+        server.reads = mapOf("lisbon" to "lisbon")
+        open()
+        type("lisbon")
+        searchHarderAndAwaitAnswer()
+        assertFalse(state.canSearchHarder)
+
+        viewModel.submit()
+        await { recents().isNotEmpty() }
+        settle()
+
+        assertTrue(state.isHarderAnswer)
+        assertFalse(state.canSearchHarder)
+    }
+
     @Test fun `search harder works on the whole query, and its answer takes the results' place`() {
         val gate = CompletableDeferred<Unit>()
         server.harderGate = gate

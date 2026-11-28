@@ -9,7 +9,9 @@ import com.reverie.app.data.local.dao.SearchHistoryDao
 import com.reverie.app.data.local.entity.SearchHistoryEntity
 import com.reverie.app.di.IoDispatcher
 import com.reverie.app.domain.search.SearchScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -38,8 +40,29 @@ class SearchRepository @Inject constructor(
         searchApi.search(q, limit, offset, sortBy, sortOrder, includeFacets, scope.folderId, scope.kind)
     }
 
-    /** [q] with its type and date words read into filters, counting from the phone's date. */
-    suspend fun read(q: String): String = withContext(io) { searchApi.read(q, today()).q }
+    /**
+     * A submitted search: has the server read the file type and date in [query] into filters, counting from the
+     * phone's date, keeps the outcome among the recent searches, and returns it. Where the server cannot read it
+     * (offline, say, or a server too old to), the outcome is [query] itself.
+     */
+    suspend fun submit(query: String): String {
+        var searched = query
+        try {
+            searched = fetchReadQuery(query) ?: query
+        } finally {
+            // Leaving the screen while the server is still reading must not lose the search.
+            withContext(NonCancellable) { recordSearch(searched) }
+        }
+        return searched
+    }
+
+    private suspend fun fetchReadQuery(query: String): String? = try {
+        withContext(io) { searchApi.read(query, today()).q }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
+    }
 
     suspend fun searchHarder(q: String, scope: SearchScope): SearchResponse = withContext(io) {
         searchApi.searchHarder(SearchHarderRequest(q, scope.folderId, scope.kind?.wire, today()))
