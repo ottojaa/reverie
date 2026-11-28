@@ -57,6 +57,7 @@ describeDb('search_documents by meaning', () => {
             createSemanticSearch(ml, {
                 text: { minSimilarity: 0.53, marginZ: -Infinity },
                 image: { minSimilarity: 0.17, marginZ: -Infinity },
+                hubs: { minExcess: 0.015, strength: 1, waitMs: 1_000 },
                 topK: 20,
                 breakerMs: 60_000,
             }),

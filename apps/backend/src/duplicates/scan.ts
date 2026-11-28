@@ -2,7 +2,7 @@ import { sql, type Kysely } from 'kysely';
 import { env } from '../config/env';
 import { db } from '../db/kysely';
 import type { Database } from '../db/schema';
-import { executeNearest } from '../search/semantic-rank';
+import { executeNearest } from '../search/semantic-nearest';
 
 /**
  * Finds the images that look nearly the same as one image and stores each such pair once (`duplicate_edges`).

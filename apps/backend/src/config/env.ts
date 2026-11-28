@@ -126,11 +126,18 @@ const envSchema = z.object({
     // Margins from the probe on it (21 Nov, N = 485 text / 124 image vectors): a no-match query ("lumi talvi") peaked at z 2.3 (text)
     // and 3.2 (image), while relevant hits sat at z 3.5-5.1 (image: evening photos, statement photos) and 4.2+ (text). 1.5 dropped most
     // of them; these put the cut near z 4.0 (text) and 3.5 (image).
+    // Images are judged against the query's noise from the first one on; text only from 50 chunks.
+    // An image whose mean similarity to a fixed bank of unrelated texts sits more than SEMANTIC_IMAGE_HUB_EXCESS above the library's
+    // median comes up for any query (search/semantic-hubs.ts): SEMANTIC_IMAGE_HUB_STRENGTH times that excess comes off its hits, 0 turns
+    // it off, and images OCR read text in are exempt. 0.015 comes from SigLIP2 so400m on public photos, where blank, blurred and tiny
+    // images sat 0.016-0.032 above.
     // Each vector stream keeps at most SEMANTIC_TOP_K documents. Embedding the query gets SEMANTIC_TIMEOUT_MS, then search carries on with full text only.
     SEMANTIC_TEXT_MIN_SIMILARITY: z.coerce.number().min(0).max(1).default(0.35),
     SEMANTIC_IMAGE_MIN_SIMILARITY: z.coerce.number().min(0).max(1).default(0.06),
     SEMANTIC_TEXT_MARGIN_Z: z.coerce.number().min(0).default(0.5),
     SEMANTIC_IMAGE_MARGIN_Z: z.coerce.number().min(0).default(0.4),
+    SEMANTIC_IMAGE_HUB_EXCESS: z.coerce.number().min(0).default(0.015),
+    SEMANTIC_IMAGE_HUB_STRENGTH: z.coerce.number().min(0).default(1),
     SEMANTIC_TOP_K: z.coerce.number().int().positive().default(100),
     SEMANTIC_TIMEOUT_MS: z.coerce.number().int().positive().default(1_500),
 

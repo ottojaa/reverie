@@ -235,7 +235,9 @@ describeDb('POST /search/harder', () => {
             })
             .execute();
         const floor = { minSimilarity: 0.5, marginZ: -Infinity };
-        setSemanticSearch(createSemanticSearch(ml, { text: floor, image: floor, topK: 5, breakerMs: 60_000 }));
+        const hubs = { minExcess: 0.015, strength: 1, waitMs: 1_000 };
+
+        setSemanticSearch(createSemanticSearch(ml, { text: floor, image: floor, hubs, topK: 5, breakerMs: 60_000 }));
         onTestFinished(async () => {
             setSemanticSearch(undefined);
             await db.deleteFrom('documents').where('id', 'in', [certificate, manual]).execute();
