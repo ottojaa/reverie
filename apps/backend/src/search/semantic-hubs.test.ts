@@ -96,7 +96,7 @@ describeDb('image meaning search', () => {
     const find = async (search: ReturnType<typeof createSemanticSearch>, userId: string, query: string) =>
         (await search.load(parseQuery(query), { userId, privateFolderIds: [] })).image;
 
-    describe('a 14-image library shaped like the real one', () => {
+    describe('a 14-image library whose noise sits above the absolute floor for one query', () => {
         // Per query, the similarities of the 13 ordinary images and then of H, the image that comes up for everything.
         const LIBRARY: Record<string, number[]> = {
             lunamux: [-0.004, 0.003, 0.009, 0.012, 0.015, 0.019, 0.021, 0.023, 0.027, 0.03, 0.032, 0.04, 0.053, 0.085],
