@@ -14,6 +14,8 @@ import com.reverie.app.domain.search.FilterKey
 import com.reverie.app.domain.search.SearchScope
 import com.reverie.app.domain.search.getFilterTokens
 import com.reverie.app.domain.search.getFreeText
+import com.reverie.app.domain.search.getReadKeys
+import com.reverie.app.domain.search.toSearchedTokens
 import com.reverie.app.domain.search.tokenizeQuery
 import com.reverie.app.ui.screens.browse.FeedSource
 import com.reverie.app.ui.screens.manage.Picked
@@ -60,12 +62,26 @@ data class SearchUiState(
     val error: String? = null,
     val hasMore: Boolean = false,
     val isOffline: Boolean = false,
+    val harder: HarderRun = HarderRun.Idle,
 ) {
     val hasQuery: Boolean get() = query.isNotBlank()
+
+    /** Whether the results on show are a "Search harder" answer. */
+    val isHarderAnswer: Boolean get() = harder is HarderRun.Answered
+
+    /** Whether words are left to search for once those read into filters are taken out. */
+    private val hasSearchedWords: Boolean
+        get() = getFreeText(toSearchedTokens(tokenizeQuery(query))).isNotEmpty()
+
+    /** Whether "Search harder" is offered under the plain results: after the last of them, or in place of none. */
+    val canSearchHarder: Boolean
+        get() = !isHarderAnswer && !isSearching && !hasMore && !isOffline && error == null && hasSearchedWords
+
     fun activeValues(key: FilterKey): List<String> =
         getFilterTokens(tokenizeQuery(query), key).map { it.value }
 
-    val isDateActive: Boolean get() = hasValue(FilterKey.UPLOADED, FilterKey.DATE)
+    /** The filters still holding what was read from the typed words. */
+    val readKeys: Set<FilterKey> get() = getReadKeys(tokenizeQuery(query))
 
     /** The chosen values the More pill is labelled with. A folder filter only arrives with an older search. */
     val moreValues: List<String>
@@ -73,7 +89,8 @@ data class SearchUiState(
 
     val isMoreActive: Boolean get() = moreValues.isNotEmpty() || hasValue(FilterKey.SIZE, FilterKey.HAS)
 
-    val hasFilters: Boolean get() = isDateActive || isMoreActive || hasValue(FilterKey.TYPE)
+    val hasFilters: Boolean
+        get() = isMoreActive || hasValue(FilterKey.TYPE, FilterKey.UPLOADED, FilterKey.DATE)
 
     private fun hasValue(vararg keys: FilterKey): Boolean = keys.any { activeValues(it).isNotEmpty() }
 
@@ -110,6 +127,13 @@ internal fun openingState(input: SearchInput) = SearchUiState(
     scope = input.ask.scope,
     isSearching = input.ask.query.isNotBlank(),
 )
+
+/** A "Search harder" answer takes the plain results' place: one page, with nothing more to load. */
+internal fun SearchUiState.withHarder(run: HarderRun): SearchUiState {
+    if (run !is HarderRun.Answered) return copy(harder = run)
+
+    return copy(harder = run, results = run.results, total = run.results.size, hasMore = false)
+}
 
 internal data class SearchControl(
     val results: List<SearchHit> = emptyList(),

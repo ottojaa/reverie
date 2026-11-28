@@ -3,6 +3,7 @@ package com.reverie.app.data.repository
 import com.reverie.app.data.api.SearchApi
 import com.reverie.app.data.api.model.QuickFilter
 import com.reverie.app.data.api.model.SearchFacets
+import com.reverie.app.data.api.model.SearchHarderRequest
 import com.reverie.app.data.api.model.SearchResponse
 import com.reverie.app.data.local.dao.SearchHistoryDao
 import com.reverie.app.data.local.entity.SearchHistoryEntity
@@ -12,6 +13,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -35,6 +37,15 @@ class SearchRepository @Inject constructor(
     ): SearchResponse = withContext(io) {
         searchApi.search(q, limit, offset, sortBy, sortOrder, includeFacets, scope.folderId, scope.kind)
     }
+
+    /** [q] with its type and date words read into filters, counting from the phone's date. */
+    suspend fun read(q: String): String = withContext(io) { searchApi.read(q, today()).q }
+
+    suspend fun searchHarder(q: String, scope: SearchScope): SearchResponse = withContext(io) {
+        searchApi.searchHarder(SearchHarderRequest(q, scope.folderId, scope.kind?.wire, today()))
+    }
+
+    private fun today(): String = LocalDate.now().toString()
 
     suspend fun facets(q: String, scope: SearchScope): SearchFacets = withContext(io) {
         searchApi.facets(q, scope.folderId, scope.kind)

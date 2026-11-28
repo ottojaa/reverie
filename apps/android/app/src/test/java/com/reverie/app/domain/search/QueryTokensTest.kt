@@ -247,4 +247,12 @@ class QueryTokensTest {
             assertEquals(case.string("name"), case.string("result"), result)
         }
     }
+
+    @Test fun `takes the read words out of a search as the web does`() {
+        readMarkerCases("toSearchedTokens").forEach { case ->
+            val result = serializeQuery(toSearchedTokens(tokenizeQuery(case.string("q"))))
+
+            assertEquals(case.string("name"), case.string("result"), result)
+        }
+    }
 }

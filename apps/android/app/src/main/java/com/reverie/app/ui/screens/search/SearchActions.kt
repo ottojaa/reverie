@@ -27,6 +27,7 @@ data class SearchActions(
     val onOpenDocument: (String) -> Unit = {},
     val onOpenFolder: (String) -> Unit = {},
     val onLoadMore: () -> Unit = {},
+    val onSearchHarder: () -> Unit = {},
     /** The results' part in the page's selection. */
     val selection: RowSelection = RowSelection(),
 )

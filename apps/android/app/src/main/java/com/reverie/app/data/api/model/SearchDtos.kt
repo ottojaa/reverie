@@ -106,3 +106,20 @@ data class SearchHelp(
     val filters: List<SearchHelpFilter>,
     val examples: List<SearchHelpExample>,
 )
+
+/** `GET /search/read`: the query again, with a filter and a `read:` marker for each thing read from its words. */
+@Serializable
+data class ReadResponse(val q: String)
+
+/**
+ * `POST /search/harder`, answered with a [SearchResponse] of one page. [q] is the whole query; the server
+ * sends only its free text to the language model. [kind] is a [DocumentKind.wire] name, [today] the
+ * phone's date, `yyyy-MM-dd`.
+ */
+@Serializable
+data class SearchHarderRequest(
+    val q: String,
+    val folder_id: String? = null,
+    val kind: String? = null,
+    val today: String,
+)

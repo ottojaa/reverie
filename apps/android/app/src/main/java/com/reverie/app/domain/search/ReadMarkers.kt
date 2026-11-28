@@ -32,13 +32,21 @@ fun toReadMarker(token: QueryToken): ReadMarker? {
 /** A word typed as it is, neither quoted, negated nor a filter. */
 private fun isPlainWord(token: QueryToken): Boolean = token.type == TokenType.TEXT && !token.negated
 
-/** Whether `words` appear in a row as plain words, ignoring case; filters between them don't break the row. */
-private fun hasWordRun(tokens: List<QueryToken>, words: List<String>): Boolean =
-    tokens
-        .filter { it.type != TokenType.FILTER }
+/**
+ * The positions in `tokens` of the first place `words` appear in a row as plain words, ignoring case,
+ * skipping the positions already `taken`; filters between them don't break the row. Null when the words
+ * aren't there.
+ */
+private fun findWordRun(tokens: List<QueryToken>, words: List<String>, taken: Set<Int> = emptySet()): List<Int>? =
+    tokens.indices
+        .filter { it !in taken && tokens[it].type != TokenType.FILTER }
         .windowed(words.size)
-        .any { run ->
-            run.zip(words).all { (token, word) -> isPlainWord(token) && token.value.lowercase() == word.lowercase() }
+        .firstOrNull { run ->
+            run.zip(words).all { (index, word) ->
+                val token = tokens[index]
+
+                isPlainWord(token) && token.value.lowercase() == word.lowercase()
+            }
         }
 
 /** Whether `token` is the filter the marker added, still holding the value it read. */
@@ -61,12 +69,32 @@ fun getReadKeys(tokens: List<QueryToken>): Set<FilterKey> =
         .toSet()
 
 /**
+ * The tokens search runs on. Markers go, and so do the words of each marker whose key has a filter,
+ * whatever its value now. With no filter of that key left the marker is orphaned: its words are searched.
+ */
+fun toSearchedTokens(tokens: List<QueryToken>): List<QueryToken> {
+    val unmarked = tokens.filter { toReadMarker(it) == null }
+    val filteredKeys = unmarked.filter { it.type == TokenType.FILTER }.map { it.key }.toSet()
+    // By position: the same word typed twice makes two equal tokens, and a marker takes only one.
+    val read = tokens
+        .mapNotNull { toReadMarker(it) }
+        .filter { it.key.key in filteredKeys }
+        .fold(emptySet<Int>()) { taken, marker -> taken + findWordRun(unmarked, marker.words, taken).orEmpty() }
+
+    return unmarked.filterIndexed { index, _ -> index !in read }
+}
+
+/** `query` as it is shown to the user: without its read markers. */
+fun withoutReadMarkers(query: String): String =
+    serializeQuery(tokenizeQuery(query).filter { toReadMarker(it) == null })
+
+/**
  * `tokens` without the markers whose words are no longer in `text`, and without the filters still holding
  * what those words said. A filter whose value was changed since stays.
  */
 internal fun dropDeletedReads(tokens: List<QueryToken>, text: List<QueryToken>): List<QueryToken> {
     val deleted = tokens.mapNotNull { token ->
-        toReadMarker(token)?.takeUnless { hasWordRun(text, it.words) }?.let { token to it }
+        toReadMarker(token)?.takeIf { findWordRun(text, it.words) == null }?.let { token to it }
     }
 
     return tokens.filterNot { token ->

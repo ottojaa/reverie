@@ -9,6 +9,7 @@ const FIXTURE = new URL('../fixtures/search-read-markers.json', import.meta.url)
 interface Fixture {
     queries: { name: string; q: string; freeText: string; filters: string[]; readKeys: string[] }[];
     setFreeText: { name: string; q: string; text: string; result: string }[];
+    toSearchedTokens: { name: string; q: string; result: string }[];
 }
 
 const fixture = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Fixture;
@@ -25,6 +26,10 @@ describe('read markers, shared with Android', () => {
     it.each(fixture.setFreeText)('setFreeText: $name', ({ q, text, result }) => {
         expect(setFreeText(q, text)).toBe(result);
     });
+
+    it.each(fixture.toSearchedTokens)('toSearchedTokens: $name', ({ q, result }) => {
+        expect(serializeQuery(toSearchedTokens(tokenizeQuery(q)))).toBe(result);
+    });
 });
 
 describe('buildReadMarker', () => {
@@ -33,17 +38,5 @@ describe('buildReadMarker', () => {
 
         expect(q).toBe('read:"date:2026-10 viime kuussa"');
         expect(tokenizeQuery(q).map(toReadMarker)).toEqual([{ key: 'date', value: '2026-10', words: ['viime', 'kuussa'] }]);
-    });
-});
-
-describe('toSearchedTokens', () => {
-    const toSearched = (q: string) => serializeQuery(toSearchedTokens(tokenizeQuery(q)));
-
-    it('takes the words out once, leaving a second mention', () => {
-        expect(toSearched('kuitit kuitit type:receipt read:"type:receipt kuitit"')).toBe('kuitit type:receipt');
-    });
-
-    it('leaves quoted words in', () => {
-        expect(toSearched('"kuitit" kuitit type:receipt read:"type:receipt kuitit"')).toBe('"kuitit" type:receipt');
     });
 });

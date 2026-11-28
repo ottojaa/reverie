@@ -38,7 +38,8 @@ fun SearchScreen(
             actions = SearchActions(
                 onBack = onBack,
                 onType = viewModel::setFreeText,
-                onSubmit = viewModel::rememberSubmitted,
+                onSubmit = viewModel::submit,
+                onSearchHarder = viewModel::searchHarder,
                 onRemoveScope = viewModel::removeScope,
                 onOpenSheet = { sheet ->
                     openSheet = sheet

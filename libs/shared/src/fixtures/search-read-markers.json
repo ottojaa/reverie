@@ -106,5 +106,17 @@
             "text": "",
             "result": "tag:tax"
         }
+    ],
+    "toSearchedTokens": [
+        {
+            "name": "takes the words out once, leaving a second mention",
+            "q": "kuitit kuitit type:receipt read:\"type:receipt kuitit\"",
+            "result": "kuitit type:receipt"
+        },
+        {
+            "name": "leaves quoted words in",
+            "q": "\"kuitit\" kuitit type:receipt read:\"type:receipt kuitit\"",
+            "result": "\"kuitit\" type:receipt"
+        }
     ]
 }
