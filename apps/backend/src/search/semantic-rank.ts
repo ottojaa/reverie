@@ -150,8 +150,8 @@ export function createSemanticSearch(ml: MlClient | null, config: SemanticConfig
             nearestImage(parsed, scope, query, centroid, config.topK),
             fetchImageNoise(query.ref, query.literal, { userId: scope.userId }, NOISE_SAMPLE_SIZE, centroid),
         ]);
-        const usual = new Map(rows.map((row) => [row.id, row.usual]));
-        const hits = toHubCorrected(config.hubs, toBestPerDocument(rows), usual, noise?.usualMedian);
+        const subjects = new Map(rows.map((row) => [row.id, row]));
+        const hits = toHubCorrected(config.hubs, toBestPerDocument(rows), subjects, noise?.usualMedian);
 
         return { noise, cutoff: toCutoff(config.image, noise, IMAGE_MIN_NOISE_SAMPLE), hits };
     }

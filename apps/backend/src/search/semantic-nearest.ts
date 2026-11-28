@@ -3,7 +3,7 @@ import { sql, type CompiledQuery } from 'kysely';
 import { db } from '../db/kysely';
 import type { ModelRef } from '../embeddings/embedding.repository';
 import { applySearchFilters, documentJoins, type SearchQueryBase } from './filter-application';
-import { toUsualSimilarity } from './semantic-hubs';
+import { toHasText, toUsualSimilarity, type HubSubject } from './semantic-hubs';
 import type { ScoredHit, SemanticScope } from './semantic-rank';
 
 /** The nearest-neighbour queries behind meaning search. */
@@ -18,9 +18,7 @@ interface NearestRow {
     distance: number;
 }
 
-interface NearestImageRow extends NearestRow {
-    usual: number | null;
-}
+type NearestImageRow = NearestRow & HubSubject;
 
 /** Best similarity per document, most similar first. */
 export function toBestPerDocument(rows: NearestRow[]): ScoredHit[] {
@@ -77,7 +75,7 @@ export function nearestImage(parsed: ParsedQuery, scope: SemanticScope, query: Q
             .innerJoin('document_image_embeddings as e', 'e.document_id', 'd.id')
             .where('e.model', '=', query.ref.model)
             .where('e.model_version', '=', query.ref.version)
-            .select(['d.id', distance.as('distance'), toUsualSimilarity('e.embedding', centroid).as('usual')])
+            .select(['d.id', distance.as('distance'), toUsualSimilarity('e.embedding', centroid).as('usual'), toHasText('ocr.raw_text').as('hasText')])
             .orderBy('distance')
             .limit(rows),
     );

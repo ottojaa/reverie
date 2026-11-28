@@ -58,13 +58,17 @@ describeDb('image meaning search', () => {
         await database?.close();
     });
 
+    /** What OCR read in H: a lone character, however much space surrounds it. */
+    const STRAY_TEXT = '7' + '\n   '.repeat(20);
+    const RECEIPT_TEXT = 'SYNTHETIC SHOP\nTOTAL 12,34 EUR\nTHANK YOU';
+
     /** An image with the given cosine on each axis; the rest of its length sits on an axis nothing asks about. */
-    async function addImage(userId: string, name: string, cosines: Record<number, number>) {
+    async function addImage(userId: string, name: string, cosines: Record<number, number>, ocrText?: string) {
         const vector = Array.from({ length: IMAGE_DIMENSIONS }, (_, axis) => cosines[axis] ?? 0);
 
         vector[IMAGE_DIMENSIONS - 1] = Math.sqrt(1 - vector.reduce((sum, value) => sum + value * value, 0));
 
-        const documentId = await seedDocument(db, { userId, name, mime: 'image/jpeg' });
+        const documentId = await seedDocument(db, { userId, name, mime: 'image/jpeg', ocrText });
 
         await db
             .insertInto('document_image_embeddings')
@@ -117,7 +121,9 @@ describeDb('image meaning search', () => {
             for (const [i, usual] of USUAL.entries()) {
                 const cosines = Object.fromEntries(Object.values(LIBRARY).map((column, axis) => [axis + 1, column[i]!]));
 
-                ids.push(await addImage(userId, `image-${i}.jpg`, { ...cosines, [BANK_AXIS]: usual }));
+                const ocrText = i === USUAL.length - 1 ? STRAY_TEXT : undefined;
+
+                ids.push(await addImage(userId, `image-${i}.jpg`, { ...cosines, [BANK_AXIS]: usual }, ocrText));
             }
 
             hub = ids.at(-1)!;
@@ -157,7 +163,9 @@ describeDb('image meaning search', () => {
         for (let i = 0; i < size; i++) {
             const spread = (i / (size - 1) - 0.5) * 0.03;
 
-            await addImage(userId, `ordinary-${i}.jpg`, { 1: 0.03 + spread, 2: 0.03 - spread, [BANK_AXIS]: 0.02 + spread / 3 });
+            const cosines = { 1: 0.03 + spread, 2: 0.03 - spread, 3: 0.068 + (spread * 4) / 3, [BANK_AXIS]: 0.02 + spread / 3 };
+
+            await addImage(userId, `ordinary-${i}.jpg`, cosines);
         }
     }
 
@@ -165,15 +173,18 @@ describeDb('image meaning search', () => {
         let userId: string;
         let match: string;
         let hub: string;
+        let receipt: string;
         let ml: FakeMl;
 
         beforeAll(async () => {
             userId = await seedUser(db, 'library-' + size);
-            ml = toMl({ harbour: 1, receipts: 2 });
-            await addOrdinary(userId, size - 2);
+            ml = toMl({ harbour: 1, receipts: 2, kuitti: 3 });
+            await addOrdinary(userId, size - 3);
+            // As far above the usual similarity as the hub, but a picture of text.
+            receipt = await addImage(userId, 'receipt.jpg', { 3: 0.137, [BANK_AXIS]: 0.06 }, RECEIPT_TEXT);
             match = await addImage(userId, 'boats.jpg', { 1: 0.12, 2: 0.03, [BANK_AXIS]: 0.021 });
             // Close to anything asked, and closest of all to "receipts".
-            hub = await addImage(userId, 'blank.jpg', { 1: 0.085, 2: 0.16, [BANK_AXIS]: 0.06 });
+            hub = await addImage(userId, 'blank.jpg', { 1: 0.085, 2: 0.16, [BANK_AXIS]: 0.06 }, STRAY_TEXT);
         }, 60_000);
 
         it('keeps a real match, and a hub only for the query it is genuinely closest to', async () => {
@@ -183,6 +194,20 @@ describeDb('image meaning search', () => {
             expect(await find(search, userId, 'receipts')).toEqual([hub]);
             // Uncorrected, the hub comes up for both.
             expect(await find(createSemanticSearch(ml, UNCORRECTED), userId, 'harbour')).toEqual([match, hub]);
+        });
+
+        it('takes nothing off a picture of text, whose real match would not survive it', async () => {
+            const search = createSemanticSearch(ml, CONFIG);
+            const probe = await search.probe(parseQuery('kuitti'), { userId, privateFolderIds: [] });
+            const judged = probe!.image.hits.find((hit) => hit.id === receipt)!;
+
+            expect(judged.hub).toMatchObject({ hasText: true, penalty: 0 });
+            expect(judged.hub!.usual).toBeCloseTo(0.06, 4);
+            // Less the excess it would sit below the cutoff.
+            expect(judged.similarity - toHubPenalty(CONFIG.hubs, judged.hub!.usual, probe!.image.noise!.usualMedian!)).toBeLessThan(
+                probe!.image.cutoff.similarity,
+            );
+            expect(await find(search, userId, 'kuitti')).toEqual([receipt]);
         });
     });
 

@@ -6,7 +6,8 @@
  * (median similarity and spread over a fixed sample of the embeddings, at most 5000), the cutoff the rule derives from it, and the top
  * hits with their similarity, how many sigmas above the median they sit, and whether they were kept.
  * Image hits also show the image's usual similarity to text, how far that is above the library's median (`excess`),
- * and what a hub loses for it (`-0.020`); their sigmas and verdict are for the similarity after that.
+ * and what a hub loses for it (`-0.020`), or `text` when OCR read enough in the image to exempt it; their sigmas and
+ * verdict are for the similarity after that.
  * Only file names are printed, never document content. It embeds the queries through reverie-ml (ML_URL) and
  * reads the database; nothing is written or queued.
  *
@@ -31,7 +32,8 @@ function toHubColumns({ hub }: ScoredHit, libraryUsual: number | undefined): str
     if (!hub || libraryUsual === undefined) return '';
 
     const excess = hub.usual - libraryUsual;
-    const penalty = hub.penalty ? `-${hub.penalty.toFixed(3)}` : '';
+    const lost = hub.penalty ? `-${hub.penalty.toFixed(3)}` : '';
+    const penalty = hub.hasText ? 'text' : lost;
 
     return `  usual ${hub.usual.toFixed(3)} excess ${excess.toFixed(3).padStart(6)} ${penalty.padEnd(6)}`;
 }
@@ -60,7 +62,7 @@ function toHubLine(stream: StreamProbe, rule: HubRule): string {
 
     if (usual === undefined) return '    hub correction unavailable (no images, or reverie-ml did not give the text bank)';
 
-    return `    usual similarity to text: library median ${usual.toFixed(3)}; hubs above +${rule.minExcess} lose ${rule.strength} x their excess`;
+    return `    usual similarity to text: library median ${usual.toFixed(3)}; hubs above +${rule.minExcess} lose ${rule.strength} x their excess; images with text are exempt`;
 }
 
 async function main(): Promise<void> {

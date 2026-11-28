@@ -129,7 +129,8 @@ const envSchema = z.object({
     // Images are judged against the query's noise from the first one on; text only from 50 chunks.
     // An image whose mean similarity to a fixed bank of unrelated texts sits more than SEMANTIC_IMAGE_HUB_EXCESS above the library's
     // median comes up for any query (search/semantic-hubs.ts): SEMANTIC_IMAGE_HUB_STRENGTH times that excess comes off its hits, 0 turns
-    // it off. 0.015 comes from SigLIP2 so400m on public photos, where blank, blurred and tiny images sat 0.016-0.032 above.
+    // it off, and images OCR read text in are exempt. 0.015 comes from SigLIP2 so400m on public photos, where blank, blurred and tiny
+    // images sat 0.016-0.032 above.
     // Each vector stream keeps at most SEMANTIC_TOP_K documents. Embedding the query gets SEMANTIC_TIMEOUT_MS, then search carries on with full text only.
     SEMANTIC_TEXT_MIN_SIMILARITY: z.coerce.number().min(0).max(1).default(0.35),
     SEMANTIC_IMAGE_MIN_SIMILARITY: z.coerce.number().min(0).max(1).default(0.06),

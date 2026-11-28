@@ -1,6 +1,7 @@
 import { sql, type RawBuilder } from 'kysely';
 import { toVectorLiteral, type ModelRef } from '../embeddings/embedding.repository';
 import { MlUnavailableError, type MlClient } from '../embeddings/ml.client';
+import { TEXT_DETECTION_THRESHOLDS } from '../ocr/types';
 
 /**
  * Images that sit close to every text.
@@ -10,6 +11,10 @@ import { MlUnavailableError, type MlClient } from '../embeddings/ml.client';
  * for that image: its mean cosine to a fixed bank of unrelated texts. For unit vectors that mean is the inner
  * product with the bank's centroid, so the database works it out during the search and nothing is stored per image.
  * An image whose usual similarity sits well above the library's median is a hub, and its hits lose that excess.
+ *
+ * Pictures of text are never hubs. A receipt or a screenshot can sit as far above the median as a blank image does
+ * (the model reads, and the bank is text), and that closeness is what a search for it is after. An image is one when
+ * OCR read some text in it, so it is judged as a possible hub until OCR has run.
  */
 
 export interface HubRule {
@@ -22,8 +27,17 @@ export interface HubRule {
 export interface HubJudgement {
     /** The image's mean cosine to the bank. */
     usual: number;
+    /** Whether OCR read enough text in the image to exempt it. */
+    hasText: boolean;
     /** What comes off the hit's similarity before it meets the cutoff. */
     penalty: number;
+}
+
+/** What a hit's image is judged by. */
+export interface HubSubject {
+    /** Null while there is no centroid to compare with. */
+    usual: number | null;
+    hasText: boolean;
 }
 
 const CAPTIONS = [
@@ -83,28 +97,41 @@ export function toUsualSimilarity(embedding: string, centroid: string | null): R
     return sql<number>`-(${sql.ref(embedding)} <#> ${centroid}::vector)`;
 }
 
+/** Whether OCR read enough text in an image to exempt it, as SQL over that text; false while there is none. */
+export function toHasText(text: string): RawBuilder<boolean> {
+    // Stops at the last character it needs: counting them all is slow over a library of long pages.
+    const enough = `^\\s*(\\S\\s*){${TEXT_DETECTION_THRESHOLDS.minTextLength}}`;
+
+    return sql<boolean>`coalesce(${sql.ref(text)} ~ ${enough}, false)`;
+}
+
 export function toHubPenalty(rule: HubRule, usual: number, libraryUsual: number): number {
     const excess = usual - libraryUsual;
 
     return excess > rule.minExcess ? rule.strength * excess : 0;
 }
 
+function toJudgement(rule: HubRule, { usual, hasText }: HubSubject & { usual: number }, libraryUsual: number): HubJudgement {
+    return { usual, hasText, penalty: hasText ? 0 : toHubPenalty(rule, usual, libraryUsual) };
+}
+
 /**
- * The image hits with what each loses for being a hub, ordered by what is left of their similarity. `usual` holds each
- * hit's usual similarity by document id. Without `libraryUsual` (no centroid yet) the hits come back as they were.
+ * The image hits with what each loses for being a hub, ordered by what is left of their similarity. `subjects` holds
+ * what each hit's image is judged by, by document id. Without `libraryUsual` (no centroid yet) the hits come back as
+ * they were.
  */
 export function toHubCorrected<H extends { id: string; similarity: number }>(
     rule: HubRule,
     hits: H[],
-    usual: ReadonlyMap<string, number | null>,
+    subjects: ReadonlyMap<string, HubSubject>,
     libraryUsual: number | undefined,
 ): (H & { hub?: HubJudgement })[] {
     if (libraryUsual === undefined) return hits;
 
     const judged = hits.map((hit) => {
-        const own = usual.get(hit.id);
+        const { usual, hasText } = subjects.get(hit.id) ?? { usual: null, hasText: false };
 
-        return own === undefined || own === null ? hit : { ...hit, hub: { usual: own, penalty: toHubPenalty(rule, own, libraryUsual) } };
+        return usual === null ? hit : { ...hit, hub: toJudgement(rule, { usual, hasText }, libraryUsual) };
     });
 
     return judged.sort((a, b) => toJudgedSimilarity(b) - toJudgedSimilarity(a) || a.id.localeCompare(b.id));
