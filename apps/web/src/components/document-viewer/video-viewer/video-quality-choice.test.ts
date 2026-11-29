@@ -169,6 +169,16 @@ describe('the video quality choice', () => {
         expect(window.document.querySelectorAll('[role="menuitemradio"]')).toHaveLength(4);
     });
 
+    it('plays the file of a video without renditions, with no menu, even when Original is remembered', async () => {
+        window.localStorage.setItem(QUALITY_PREFERENCE_STORAGE_KEY, '"original"');
+        view = openViewer({ ...toDocument('clip', LATER), hls_url: null });
+        await settle();
+
+        expect(view.video.getAttribute('src')).toBe(`http://files/files/clip.mp4?e=${LATER}&s=sig`);
+        expect(button()).toBeNull();
+        expect(players).toHaveLength(0);
+    });
+
     it.each([
         ['a media error', 'error' as const, 1920],
         ['sound with no picture', 'loadedmetadata' as const, 0],
