@@ -59,7 +59,7 @@ describeDb('video transcoding', () => {
         storage = createFakeStorage();
         ffmpeg = createFakeFfmpeg();
         capabilities = { nvenc: false, zscale: true };
-        deps = { db, storage, capabilities: async () => capabilities, runFfmpeg: ffmpeg.run, probe: async () => NO_FACTS };
+        deps = { db, storage, capabilities: async () => capabilities, runFfmpeg: ffmpeg.run, probe: async () => NO_FACTS, probeStarts: async () => ({}) };
     });
 
     const statusOf = async (id: string) =>

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AUDIO_TRACK, toInitSegment, toMediaSegment, VIDEO_TRACK, writeRung, type FixtureTrack } from '../testing/mp4-fixtures';
 import { assertTracksAligned } from './assert-tracks-aligned';
 import type { Rung } from './ladder';
-import { toTrackStarts } from './track-starts';
+import { toTrackStarts, type TrackStarts } from './track-starts';
 
 /** The picture as ffmpeg 5.1 h264_nvenc left it: a 100.2 s empty edit ahead of it. */
 const SHIFTED_VIDEO: FixtureTrack = {
@@ -27,6 +27,19 @@ function lateAudio(seconds: number): FixtureTrack {
         ],
     };
 }
+
+/** A picture that starts `seconds` into the presentation. */
+function lateVideo(seconds: number): FixtureTrack {
+    return {
+        ...VIDEO_TRACK,
+        edits: [
+            { duration: Math.round(seconds * 1000), mediaTime: -1 },
+            { duration: 0, mediaTime: 2002 },
+        ],
+    };
+}
+
+const NO_SOUND_YET: FixtureTrack = { ...AUDIO_TRACK, decodeTime: undefined };
 
 const startsOf = (tracks: FixtureTrack[]) => toTrackStarts(toInitSegment(tracks), toMediaSegment(tracks));
 
@@ -68,12 +81,15 @@ describe('assertTracksAligned', () => {
         await rm(outDir, { recursive: true, force: true });
     });
 
-    /** Writes a good 1080p rung and a 720p one holding `tracks`, then checks both. */
-    async function check(tracks: FixtureTrack[], hasAudio = true): Promise<void> {
-        await writeRung(join(outDir, 'v1080'), hasAudio ? [VIDEO_TRACK, AUDIO_TRACK] : [VIDEO_TRACK]);
+    /** Writes a good 1080p rung and a 720p one holding `tracks`, then checks both against the source's starts. */
+    async function check(tracks: FixtureTrack[], source: TrackStarts = { video: 0, audio: 0 }, hasAudio = true): Promise<void> {
+        // The good rung keeps the source's own late sound, so that only the 720p one can be at fault.
+        const sound = (source.audio ?? 0) - (source.video ?? 0) > 1 ? lateAudio(source.audio! - source.video!) : AUDIO_TRACK;
+
+        await writeRung(join(outDir, 'v1080'), hasAudio ? [VIDEO_TRACK, sound] : [VIDEO_TRACK]);
         await writeRung(join(outDir, 'v720'), tracks);
 
-        return assertTracksAligned(outDir, RUNGS, hasAudio);
+        return assertTracksAligned(outDir, RUNGS, hasAudio, source);
     }
 
     it('accepts a normal B-frame delay', async () => {
@@ -98,19 +114,42 @@ describe('assertTracksAligned', () => {
         await expect(check([VIDEO_TRACK, lateAudio(2.5)])).rejects.toThrow('Transcoded tracks do not start together: v720');
     });
 
+    it.each([
+        { name: 'sound that is 2.5 s late in the source too', source: { video: 0, audio: 2.476 }, tracks: [VIDEO_TRACK, lateAudio(2.452)] },
+        { name: 'the same on a source clock that starts at 50 s', source: { video: 50, audio: 52.5 }, tracks: [VIDEO_TRACK, lateAudio(2.45)] },
+        { name: 'sound 6 s late in the source, absent from the first segment', source: { video: 0, audio: 5.977 }, tracks: [VIDEO_TRACK, NO_SOUND_YET] },
+        { name: 'a late source picture the encode padded back to the start', source: { video: 5, audio: -0.023 }, tracks: [VIDEO_TRACK, AUDIO_TRACK] },
+    ])('accepts $name', async ({ source, tracks }) => {
+        await expect(check(tracks, source)).resolves.toBeUndefined();
+    });
+
+    it.each([
+        { name: 'a gap wider than the source has', source: { video: 0, audio: 1.5 }, tracks: [VIDEO_TRACK, lateAudio(3)] },
+        { name: 'a late picture where the source has late sound', source: { video: 0, audio: 2.5 }, tracks: [lateVideo(2.5), AUDIO_TRACK] },
+        { name: 'late sound when the source starts are unknown', source: {}, tracks: [VIDEO_TRACK, lateAudio(2.5)] },
+        { name: 'a picture 100.2 s late on a late-sound source', source: { video: 0, audio: 2.5 }, tracks: [SHIFTED_VIDEO, lateAudio(2.5)] },
+        { name: 'a picture 100.2 s late before sound that comes later', source: { video: 0, audio: 6 }, tracks: [SHIFTED_VIDEO, NO_SOUND_YET] },
+    ])('refuses $name', async ({ source, tracks }) => {
+        await expect(check(tracks, source)).rejects.toThrow('Transcoded tracks do not start together: v720');
+    });
+
+    it('refuses missing sound that the source has in its first segment', async () => {
+        await expect(check([VIDEO_TRACK, NO_SOUND_YET], { video: 0, audio: 1.5 })).rejects.toThrow('Transcoded first segment has no audio: v720');
+    });
+
     it('refuses a first segment without a picture', async () => {
         await expect(check([{ ...VIDEO_TRACK, decodeTime: undefined }, AUDIO_TRACK])).rejects.toThrow('Transcoded first segment has no video: v720');
     });
 
     it('measures a silent video against the start of the presentation', async () => {
-        await expect(check([VIDEO_TRACK], false)).resolves.toBeUndefined();
-        await expect(check([SHIFTED_VIDEO], false)).rejects.toThrow('Transcoded tracks do not start together: v720');
+        await expect(check([VIDEO_TRACK], {}, false)).resolves.toBeUndefined();
+        await expect(check([SHIFTED_VIDEO], {}, false)).rejects.toThrow('Transcoded tracks do not start together: v720');
     });
 
     it('refuses a playlist that lists nothing', async () => {
         await writeRung(join(outDir, 'v1080'));
         await writeFile(join(outDir, 'v1080', 'index.m3u8'), '#EXTM3U\n');
 
-        await expect(assertTracksAligned(outDir, RUNGS, true)).rejects.toThrow('Transcoded playlist lists no init or segment: ');
+        await expect(assertTracksAligned(outDir, RUNGS, true, {})).rejects.toThrow('Transcoded playlist lists no init or segment: ');
     });
 });

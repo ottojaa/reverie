@@ -17,6 +17,7 @@ import { decideLadder } from './ladder';
 import { findTranscodeSet, insertTranscodeSet, setTranscodeStatus, STALE_ENCODER, toMasterPath } from './repository';
 import { loadSourceFacts, UnusableSourceError } from './source-facts';
 import { storeSet, type SetWriter } from './store-set';
+import type { TrackStarts } from './track-starts';
 
 const logger = createWorkerLogger('Transcode');
 
@@ -30,6 +31,8 @@ export interface TranscodeDeps {
     capabilities: () => Promise<FfmpegCapabilities>;
     runFfmpeg: FfmpegRunner;
     probe: (path: string) => Promise<VideoProbe>;
+    /** The source's own track starts, which the output's are checked against. */
+    probeStarts: (path: string) => Promise<TrackStarts>;
     /** Caps ffmpeg's threads (see `CommandInput.threads`). */
     threads?: number | undefined;
     /** The most NVENC sessions this encode may open; a ladder with more rungs is encoded on the CPU. Left out, no cap. */
@@ -121,7 +124,7 @@ async function encodeAndStore(
             toProgressReporter(document.duration_seconds, report),
         );
 
-        await assertTracksAligned(workDir, ladder.rungs, hasAudio);
+        await assertTracksAligned(workDir, ladder.rungs, hasAudio, await deps.probeStarts(original.path));
 
         const stored = await oneAtATime(document.file_hash, async () => {
             // The same content may have been encoding in the other transcode lane, which stored it first.

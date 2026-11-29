@@ -40,6 +40,7 @@ describeDb('migration 032 (redo the NVENC sets)', () => {
             capabilities: async () => ({ nvenc: true, zscale: true }),
             runFfmpeg: ffmpeg.run,
             probe: async () => parseFfprobe({}),
+            probeStarts: async () => ({}),
         };
     });
 

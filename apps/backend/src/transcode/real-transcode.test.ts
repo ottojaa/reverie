@@ -15,6 +15,7 @@ import { createTestDatabase, type TestDatabase } from '../testing/test-database.
 import { describeDb } from '../testing/tool-world.js';
 import { createFfmpegRunner, runFfmpeg } from './ffmpeg-run';
 import { transcodeDocument, type TranscodeDeps, type TranscodeResult } from './service';
+import { probeSourceStarts } from './source-starts';
 
 /**
  * Runs the real pipeline (real ffmpeg, the CPU encoder) on two small synthetic clips, then reads what came out with ffprobe.
@@ -73,6 +74,15 @@ function makeScreenRecordingClip(path: string): void {
         ...['-vf', "select='gt(random(1),0.975)',settb=1/90000,setpts='floor(PTS*0.9+random(2)*40)'", '-fps_mode', 'passthrough'],
         ...['-video_track_timescale', '90000', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-ac', '1'],
         ...['-map', '1:a', '-map', '0:v', path],
+    ]);
+}
+
+/** An SDR clip whose sound starts this many seconds after its picture, in the given container. */
+function makeLateSoundClip(path: string, delay: number, format: 'mp4' | 'matroska'): void {
+    ffmpeg([
+        ...['-f', 'lavfi', '-i', `testsrc2=size=1280x720:rate=30:duration=${CLIP_SECONDS}`],
+        ...['-itsoffset', String(delay), '-f', 'lavfi', '-i', `sine=frequency=440:duration=${CLIP_SECONDS - delay}`],
+        ...['-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-f', format, path],
     ]);
 }
 
@@ -149,6 +159,7 @@ describeDb('real transcode of synthetic clips', () => {
         capabilities: async () => ({ nvenc: false, zscale: hasZscale }),
         runFfmpeg,
         probe: probeVideoFile,
+        probeStarts: probeSourceStarts,
     });
 
     beforeAll(async () => {
@@ -319,6 +330,22 @@ describeDb('real transcode of synthetic clips', () => {
 
             await expect(transcodeClip('shifted', makeSdrClip, { runFfmpeg: shifted })).rejects.toThrow(/^Transcoded .*: v1080/);
             expect([...stored.keys()].filter((path) => path.startsWith('transcode/hash-shifted/'))).toEqual([]);
+        },
+        300_000,
+    );
+
+    it.skipIf(!hasFfmpeg).each([
+        { delay: 2.5, format: 'mp4' as const },
+        { delay: 6, format: 'mp4' as const },
+        { delay: 6, format: 'matroska' as const },
+    ])(
+        'publishes a set for a $format source whose own sound starts $delay s late',
+        async ({ delay, format }) => {
+            const name = `late-${format}-${delay}`;
+            const { result, hash } = await transcodeClip(name, (path) => makeLateSoundClip(path, delay, format));
+
+            expect(result).toMatchObject({ encoder: 'cpu', shared: false });
+            expect(stored.has(`transcode/${hash}/master.m3u8`)).toBe(true);
         },
         300_000,
     );

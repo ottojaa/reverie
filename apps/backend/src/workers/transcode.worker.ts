@@ -14,6 +14,7 @@ import { setTranscodeStatus } from '../transcode/repository';
 import { createFfmpegRunner, runFfmpeg } from '../transcode/ffmpeg-run';
 import { toBackgroundNvencSessions } from '../transcode/nvenc-sessions';
 import { transcodeDocument, type TranscodeDeps } from '../transcode/service';
+import { probeSourceStarts } from '../transcode/source-starts';
 import { startWorker } from './start-worker';
 import { createWorkerLogger, processJobWithTracking, publishJobProgress } from './worker.utils';
 
@@ -31,6 +32,7 @@ function toDeps(): TranscodeDeps {
         capabilities: getCapabilities,
         runFfmpeg,
         probe: probeVideoFile,
+        probeStarts: probeSourceStarts,
     };
 }
 
