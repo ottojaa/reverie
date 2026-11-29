@@ -38,11 +38,11 @@ class VideoQualityTest {
     }
 
     @Test
-    fun `the button names the choice, and what Auto plays`() {
-        assertEquals("Auto", toButtonLabel(QualityChoice.Auto, playingLabel = null))
-        assertEquals("Auto · 720p", toButtonLabel(QualityChoice.Auto, "720p"))
-        assertEquals("480p", toButtonLabel(QualityChoice.Rung(480), "720p"))
-        assertEquals("Original", toButtonLabel(QualityChoice.Original, "720p"))
+    fun `a choice is named, Auto with what it plays`() {
+        assertEquals("Auto", toChoiceLabel(QualityChoice.Auto, playingLabel = null))
+        assertEquals("Auto · 720p", toChoiceLabel(QualityChoice.Auto, "720p"))
+        assertEquals("480p", toChoiceLabel(QualityChoice.Rung(480), "720p"))
+        assertEquals("Original", toChoiceLabel(QualityChoice.Original, "720p"))
     }
 
     @Test
