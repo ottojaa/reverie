@@ -64,6 +64,8 @@ data class AppSettings(
     val gridLayoutMode: GridLayoutMode = GridLayoutMode.UNIFORM,
     /** What fills the area around a letterboxed video in the viewer. */
     val videoBackground: VideoBackground = VideoBackground.BLACK,
+    /** Videos open on the original file instead of Auto: the last pick in the viewer's quality menu. */
+    val prefersOriginalVideo: Boolean = false,
     /** Mosaic photo grid: a larger feature tile appears roughly every N photos (min 2). */
     val mosaicFeatureEvery: Int = 3,
     /** Overrides BuildConfig.DEFAULT_SERVER_URL when non-blank. */
@@ -102,6 +104,7 @@ class SettingsRepository @Inject constructor(
     private val gridColumnsKey = intPreferencesKey("grid_columns")
     private val gridLayoutModeKey = stringPreferencesKey("grid_layout_mode")
     private val videoBackgroundKey = stringPreferencesKey("video_background")
+    private val prefersOriginalVideoKey = booleanPreferencesKey("prefers_original_video")
     private val mosaicFeatureEveryKey = intPreferencesKey("mosaic_feature_every")
     private val serverUrlKey = stringPreferencesKey("server_url")
     private val cacheCapKey = longPreferencesKey("file_cache_cap")
@@ -126,6 +129,7 @@ class SettingsRepository @Inject constructor(
             gridColumns = (prefs[gridColumnsKey] ?: defaults.gridColumns).coerceIn(1, 4),
             gridLayoutMode = prefs[gridLayoutModeKey]?.let { runCatching { GridLayoutMode.valueOf(it) }.getOrNull() } ?: defaults.gridLayoutMode,
             videoBackground = prefs[videoBackgroundKey]?.let { runCatching { VideoBackground.valueOf(it) }.getOrNull() } ?: defaults.videoBackground,
+            prefersOriginalVideo = prefs[prefersOriginalVideoKey] ?: defaults.prefersOriginalVideo,
             mosaicFeatureEvery = (prefs[mosaicFeatureEveryKey] ?: defaults.mosaicFeatureEvery).coerceIn(MOSAIC_FEATURE_EVERY_MIN, MOSAIC_FEATURE_EVERY_MAX),
             serverUrlOverride = prefs[serverUrlKey]?.takeIf { it.isNotBlank() },
             shortcutOrder = shortcutOrderIn(prefs),
@@ -163,6 +167,10 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setVideoBackground(background: VideoBackground) {
         context.settingsDataStore.edit { it[videoBackgroundKey] = background.name }
+    }
+
+    suspend fun setPrefersOriginalVideo(preferred: Boolean) {
+        context.settingsDataStore.edit { it[prefersOriginalVideoKey] = preferred }
     }
 
     suspend fun setMosaicFeatureEvery(every: Int) {

@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.asStateFlow
@@ -52,7 +53,7 @@ class DocumentViewModel @Inject constructor(
     private val serverUrlProvider: ServerUrlProvider,
     private val sequenceHolder: DocumentSequenceHolder,
     authRepository: com.reverie.app.data.repository.AuthRepository,
-    settingsRepository: SettingsRepository,
+    private val settingsRepository: SettingsRepository,
     favouriteDeps: FavouriteDeps,
 ) : ViewModel() {
 
@@ -88,6 +89,14 @@ class DocumentViewModel @Inject constructor(
     val videoBackground: StateFlow<VideoBackground> = settingsRepository.settings
         .map { it.videoBackground }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), VideoBackground.BLACK)
+
+    /** Whether the original was last picked over Auto in the video quality menu, on this device. */
+    suspend fun prefersOriginalVideo(): Boolean =
+        settingsRepository.settings.first().prefersOriginalVideo
+
+    fun setPrefersOriginalVideo(preferred: Boolean) {
+        viewModelScope.launch { settingsRepository.setPrefersOriginalVideo(preferred) }
+    }
 
     // Documents the server refused with FOLDER_LOCKED (document id -> the lock that guards it), so
     // the page can offer an unlock instead of an endless spinner.

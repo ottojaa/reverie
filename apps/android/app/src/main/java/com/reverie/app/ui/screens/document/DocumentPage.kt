@@ -55,6 +55,7 @@ import com.reverie.app.ui.screens.viewer.ViewerType
 import com.reverie.app.ui.screens.viewer.viewerTypeFor
 import com.reverie.app.ui.screens.viewer.viewers.DocumentDiveHero
 import com.reverie.app.ui.screens.viewer.viewers.DocumentDiveStandIn
+import com.reverie.app.ui.screens.viewer.viewers.QualityMemory
 import com.reverie.app.ui.screens.viewer.viewers.VideoLetterboxFill
 import kotlinx.coroutines.delay
 
@@ -224,6 +225,7 @@ fun DocumentPage(
                     fileUrl = fileUrl,
                     hlsUrl = signedUrls?.hlsUrl,
                     refreshSignedUrls = { viewModel.refreshSignedUrls(id) },
+                    qualityMemory = QualityMemory(viewModel::prefersOriginalVideo, viewModel::setPrefersOriginalVideo),
                     loadFile = { onProgress -> viewModel.originalFile(id, onProgress) },
                     onMediaTap = onMediaTap,
                     onDownload = { if (downloadDocument(context, fileUrl, doc)) onDownloadStarted() },

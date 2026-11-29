@@ -10,6 +10,7 @@ import com.reverie.app.data.repository.SignedUrls
 import com.reverie.app.ui.screens.viewer.viewers.FallbackViewer
 import com.reverie.app.ui.screens.viewer.viewers.ImageViewer
 import com.reverie.app.ui.screens.viewer.viewers.PdfViewer
+import com.reverie.app.ui.screens.viewer.viewers.QualityMemory
 import com.reverie.app.ui.screens.viewer.viewers.TextViewer
 import com.reverie.app.ui.screens.viewer.viewers.VideoViewer
 import java.io.File
@@ -52,8 +53,10 @@ fun DocumentViewerBody(
     fileUrl: String?,
     // The video's HLS master playlist, signed with [fileUrl]; null plays the original (video viewer only).
     hlsUrl: String? = null,
-    // Fresh signed URLs after the stream's token was refused (video viewer only).
+    // Fresh signed URLs after one was refused (video viewer only).
     refreshSignedUrls: suspend () -> SignedUrls? = { null },
+    // The remembered choice between Auto and the original (video viewer only).
+    qualityMemory: QualityMemory = QualityMemory(),
     loadFile: suspend (onProgress: (Float) -> Unit) -> File,
     onMediaTap: () -> Unit,
     onDownload: () -> Unit,
@@ -105,6 +108,7 @@ fun DocumentViewerBody(
             fileUrl = fileUrl,
             hlsUrl = hlsUrl,
             refreshSignedUrls = refreshSignedUrls,
+            qualityMemory = qualityMemory,
             mountSurface = mountVideoSurface,
             active = isSettledPage,
             posterSeekMs = videoPosterSeekMs,
