@@ -9,13 +9,15 @@ import { oneAtATime } from '../utils/one-at-a-time';
 import { createWorkerLogger } from '../workers/worker.utils';
 import { deleteTranscodeSetIfUnused, type TranscodeFileRemover } from './cleanup';
 import type { FfmpegCapabilities } from './capabilities';
+import { assertTracksAligned } from './assert-tracks-aligned';
 import { buildFfmpegArgs, type EncoderKind } from './ffmpeg-command';
 import type { FfmpegRunner } from './ffmpeg-run';
 import { toHdrKind, toSdrScaleArgs, toToneMap, type ToneMap, type ToneMapName } from './hdr-filters';
 import { decideLadder } from './ladder';
-import { findTranscodeSet, insertTranscodeSet, setTranscodeStatus, toMasterPath } from './repository';
+import { findTranscodeSet, insertTranscodeSet, setTranscodeStatus, STALE_ENCODER, toMasterPath } from './repository';
 import { loadSourceFacts, UnusableSourceError } from './source-facts';
 import { storeSet, type SetWriter } from './store-set';
+import type { TrackStarts } from './track-starts';
 
 const logger = createWorkerLogger('Transcode');
 
@@ -29,6 +31,8 @@ export interface TranscodeDeps {
     capabilities: () => Promise<FfmpegCapabilities>;
     runFfmpeg: FfmpegRunner;
     probe: (path: string) => Promise<VideoProbe>;
+    /** The source's own track starts, which the output's are checked against. */
+    probeStarts: (path: string) => Promise<TrackStarts>;
     /** Caps ffmpeg's threads (see `CommandInput.threads`). */
     threads?: number | undefined;
     /** The most NVENC sessions this encode may open; a ladder with more rungs is encoded on the CPU. Left out, no cap. */
@@ -65,11 +69,11 @@ export interface TranscodeOptions {
     safeMode?: boolean;
 }
 
-/** The set is shared by hash, so a set that is stored and whole is reused without encoding. */
+/** The set is shared by hash, so a set that is stored, whole and not marked stale is reused without encoding. */
 async function hasStoredSet(deps: TranscodeDeps, fileHash: string): Promise<boolean> {
     const set = await findTranscodeSet(deps.db, fileHash);
 
-    return set !== null && (await deps.storage.fileExists(toMasterPath(fileHash)));
+    return set !== null && set.encoder !== STALE_ENCODER && (await deps.storage.fileExists(toMasterPath(fileHash)));
 }
 
 function toProgressReporter(durationSeconds: number | null, report: (percent: number) => Promise<void>): (encodedSeconds: number) => void {
@@ -119,6 +123,8 @@ async function encodeAndStore(
             buildFfmpegArgs({ inputPath: original.path, outDir: workDir, ladder, encoder, toneMap, sdrScaleArgs, hasAudio, threads }),
             toProgressReporter(document.duration_seconds, report),
         );
+
+        await assertTracksAligned(workDir, ladder.rungs, hasAudio, await deps.probeStarts(original.path));
 
         const stored = await oneAtATime(document.file_hash, async () => {
             // The same content may have been encoding in the other transcode lane, which stored it first.

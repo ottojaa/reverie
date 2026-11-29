@@ -44,7 +44,7 @@ export default async function (fastify: FastifyInstance) {
                 return reply.status(404).send({ error: 'File not found' });
             }
 
-            // Segments never change under their path (a set is keyed by its content hash), so they cache for as long as nginx says.
+            // A signed URL's files don't change while a client holds it (a set that is made again is reached under a new token), so they cache for as long as nginx says.
             reply.header('Cache-Control', 'private, max-age=86400, immutable');
 
             return sendStoredFile(request, reply, `${toSetPrefix(key)}/${rest}`);

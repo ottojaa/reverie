@@ -10,15 +10,14 @@ vi.mock('../queues/redis', () => ({
     getRedisConnectionOptions: () => ({}),
 }));
 
-import { mkdir, writeFile } from 'fs/promises';
 import type { Job } from 'bullmq';
 import { JobEventSchema } from '@reverie/shared';
-import { dirname, join } from 'path';
 import { sql, type Kysely } from 'kysely';
 import type { Database, VideoMetadata } from '../db/schema';
 import { NonRetryableJobError } from '../jobs/job.types';
 import { parseFfprobe } from '../media/video-probe';
 import { dbProxy } from '../testing/db-proxy.js';
+import { createFakeFfmpeg, createFakeStorage, type FakeStorage } from '../testing/fake-transcode';
 import { seedDocument, seedUser } from '../testing/seed.js';
 import { createTestDatabase, type TestDatabase } from '../testing/test-database.js';
 import { describeDb } from '../testing/tool-world.js';
@@ -28,50 +27,6 @@ import { deleteTranscodeSetIfUnused } from './cleanup';
 import { queueTranscode } from './queue-transcode';
 import { findTranscodeSet, insertTranscodeSet, toMasterPath } from './repository';
 import { transcodeDocument, type TranscodeDeps } from './service';
-
-/** An in-memory stand-in for the storage service, with every delete recorded. */
-function createFakeStorage() {
-    const files = new Map<string, Buffer>();
-    const deleted: string[] = [];
-
-    return {
-        files,
-        deleted,
-        writeFile: async (path: string, buffer: Buffer) => void files.set(path, buffer),
-        // Originals are always there; only the renditions are tracked.
-        fileExists: async (path: string) => !path.startsWith('transcode/') || files.has(path),
-        deleteFile: async (path: string) => {
-            deleted.push(path);
-            files.delete(path);
-        },
-        getLocalFilePath: async () => ({ path: '/original/video.mov', cleanup: async () => {} }),
-    };
-}
-
-type FakeStorage = ReturnType<typeof createFakeStorage>;
-
-/** An ffmpeg that writes what the real one would (a master, then a playlist, an init segment and two segments per rung), and records its arguments. */
-function createFakeFfmpeg(durationSeconds = 10) {
-    const runs: string[][] = [];
-
-    const run: TranscodeDeps['runFfmpeg'] = async (args, onSeconds) => {
-        runs.push(args);
-        const outDir = dirname(dirname(args.at(-1)!));
-        const dirs = args[args.indexOf('-var_stream_map') + 1]!.split(' ').map((entry) => entry.split('name:')[1]!);
-
-        await writeFile(join(outDir, 'master.m3u8'), '#EXTM3U\n');
-
-        for (const dir of dirs) {
-            await mkdir(join(outDir, dir), { recursive: true });
-
-            for (const name of ['index.m3u8', 'init.mp4', 'seg_00000.m4s', 'seg_00001.m4s']) await writeFile(join(outDir, dir, name), 'x'.repeat(100));
-        }
-
-        for (let seconds = 1; seconds <= durationSeconds; seconds++) onSeconds(seconds);
-    };
-
-    return { run, runs };
-}
 
 const NO_FACTS = parseFfprobe({});
 
@@ -104,7 +59,7 @@ describeDb('video transcoding', () => {
         storage = createFakeStorage();
         ffmpeg = createFakeFfmpeg();
         capabilities = { nvenc: false, zscale: true };
-        deps = { db, storage, capabilities: async () => capabilities, runFfmpeg: ffmpeg.run, probe: async () => NO_FACTS };
+        deps = { db, storage, capabilities: async () => capabilities, runFfmpeg: ffmpeg.run, probe: async () => NO_FACTS, probeStarts: async () => ({}) };
     });
 
     const statusOf = async (id: string) =>
@@ -148,7 +103,9 @@ describeDb('video transcoding', () => {
             const result = await transcodeDocument(deps, id, async () => {});
             const set = await findTranscodeSet(db, hash);
 
-            expect(result).toMatchObject({ encoder: 'cpu', toneMap: null, shared: false, totalBytes: 1200 + 8 });
+            const bytes = [...storage.files.values()].reduce((sum, buffer) => sum + buffer.length, 0);
+
+            expect(result).toMatchObject({ encoder: 'cpu', toneMap: null, shared: false, totalBytes: bytes });
             expect(result.rungs?.map((rung) => rung.height)).toEqual([1080, 720, 480]);
             expect(await statusOf(id)).toBe('complete');
             expect(set?.files.at(-1)).toBe(toMasterPath(hash));

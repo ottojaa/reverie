@@ -40,7 +40,27 @@ RUN node_modules/.bin/nx run-many -t build --configuration=production
 RUN node .yarn/releases/yarn-4.17.1.cjs workspaces focus @reverie/backend --production
 
 
-# ─── Stage 2: Runtime ────────────────────────────────────────────────────────
+# ─── Stage 2: ffmpeg ────────────────────────────────────────────────────────
+# jellyfin-ffmpeg's portable build. Debian bookworm's 5.1 writes h264_nvenc output whose picture starts about 100 s after
+# the sound, and upstream builds of ffmpeg 8 need a newer NVIDIA driver than the server's 535 (NVENC API 12.1). Before
+# changing the version, check that the new build opens h264_nvenc on that driver, and update both checksums.
+FROM node:22 AS ffmpeg
+ARG TARGETARCH
+RUN set -eu; \
+    version=8.1.3-2; \
+    case "$TARGETARCH" in \
+        amd64) build=linux64; sha256=1df84d04c4322902dba81c290508cdf3d89524d210b9fe03154bea6c4e3bfbb6 ;; \
+        arm64) build=linuxarm64; sha256=6522585818059cc886363fb1dee86ac9b8579fec3b914337fb92974ef9eb9884 ;; \
+        *) echo "No ffmpeg build for TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL --retry 3 -o /tmp/ffmpeg.tar.xz \
+        "https://github.com/jellyfin/jellyfin-ffmpeg/releases/download/v${version}/jellyfin-ffmpeg_${version}_portable_${build}-gpl.tar.xz"; \
+    echo "$sha256  /tmp/ffmpeg.tar.xz" | sha256sum -c -; \
+    mkdir /ffmpeg; \
+    tar -xJf /tmp/ffmpeg.tar.xz -C /ffmpeg ffmpeg ffprobe
+
+
+# ─── Stage 3: Runtime ────────────────────────────────────────────────────────
 # Built FROM reverie-ocr-base, which provides Node 22 (slim) + Python + PaddleOCR
 # and the multi-GB CUDA/cuDNN stack. That base is built separately and rarely (see
 # Dockerfile.ocr-base + scripts/deploy.sh), so ordinary code deploys never rebuild
@@ -48,6 +68,11 @@ RUN node .yarn/releases/yarn-4.17.1.cjs workspaces focus @reverie/backend --prod
 # (OCR_BASE is declared in the global scope at the top of this file.)
 FROM ${OCR_BASE} AS runtime
 WORKDIR /app
+
+# ffmpeg and ffprobe for every caller: /usr/local/bin comes before the base image's /usr/bin on PATH. Running them here
+# fails the build, not a job, if they cannot start.
+COPY --from=ffmpeg /ffmpeg/ffmpeg /ffmpeg/ffprobe /usr/local/bin/
+RUN ffmpeg -version && ffprobe -version
 
 # Copy the focused production node_modules, the built backend, and the workspace lib.
 # node_modules/@reverie/shared is a symlink → ../../libs/shared, so libs/shared (with
