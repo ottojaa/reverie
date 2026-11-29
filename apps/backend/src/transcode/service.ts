@@ -124,7 +124,10 @@ async function encodeAndStore(
             toProgressReporter(document.duration_seconds, report),
         );
 
-        await assertTracksAligned(workDir, ladder.rungs, hasAudio, await deps.probeStarts(original.path));
+        // A silent video has no sound to compare, and the audio probe, finding no stream, could read the whole file.
+        const sourceStarts = hasAudio ? await deps.probeStarts(original.path) : {};
+
+        await assertTracksAligned(workDir, ladder.rungs, hasAudio, sourceStarts);
 
         const stored = await oneAtATime(document.file_hash, async () => {
             // The same content may have been encoding in the other transcode lane, which stored it first.
