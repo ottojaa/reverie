@@ -260,6 +260,19 @@ describeDb('video transcoding', () => {
             expect(ffmpeg.runs[0]!.join(' ')).not.toContain('tonemap');
         });
 
+        it.each([
+            ['a silent video is not probed', null, []],
+            ['a video with sound is probed', 'aac', [['/original/video.mov']]],
+        ])("reads the source's track starts only to compare sound: %s", async (_label, audioCodec, calls) => {
+            const id = await seedVideo({ facts: { audio_codec: audioCodec } });
+            const probeStarts = vi.fn(async () => ({}));
+
+            await transcodeDocument({ ...deps, probeStarts }, id, async () => {});
+
+            expect(probeStarts.mock.calls).toEqual(calls);
+            expect(await statusOf(id)).toBe('complete');
+        });
+
         it('probes the file when the thumbnail step has stored no facts', async () => {
             const id = await seedVideo();
 
