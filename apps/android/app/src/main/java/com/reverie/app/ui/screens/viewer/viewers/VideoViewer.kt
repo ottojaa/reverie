@@ -25,9 +25,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.ForwardingPlayer
-import androidx.media3.common.C
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
@@ -40,7 +37,6 @@ import androidx.media3.ui.PlayerView
 import com.reverie.app.data.repository.SignedUrls
 import com.reverie.app.di.AuthedOkHttpEntryPoint
 import dagger.hilt.android.EntryPointAccessors
-import kotlinx.coroutines.launch
 
 // Start/resume playback once this little is buffered. The DefaultLoadControl default (2500ms) read
 // as "pressed play, nothing happens" on WAN links — the first frame and play-start need far less
@@ -60,26 +56,6 @@ internal const val MAX_BUFFER_BYTES = 32 * 1024 * 1024
 // we leave their position alone. Generous enough to cover keyframe-snap on the initial seek, tight
 // enough that any real scrub lands outside it.
 private const val REWIND_TOLERANCE_MS = 900L
-
-// Signing again and reloading is tried this many times in a row when the stream's token is refused;
-// a successful frame resets the count. Past it we play the original instead of looping on a dead URL.
-private const val MAX_TOKEN_REFRESHES = 2
-
-private fun toStreamItem(hlsUrl: String): MediaItem =
-    MediaItem.Builder().setUri(hlsUrl).setMimeType(MimeTypes.APPLICATION_M3U8).build()
-
-/** Which source the player is on, and how often the stream's token was just refused. Not UI state. */
-private class StreamState {
-    var onOriginal = false
-    var refreshes = 0
-
-    // The original's URL from the latest signing; the composable's own fileUrl is as old as the page.
-    var freshFileUrl: String? = null
-
-    // The rung (by shorter side) the viewer pinned, kept across a reload: signing again builds new
-    // track groups, so the override itself no longer matches and is re-applied from this height.
-    var pinnedHeight: Int? = null
-}
 
 /**
  * The load control for the viewer's players: the default buffer durations, but with the byte cap
@@ -114,12 +90,14 @@ internal fun buildVideoLoadControl(): DefaultLoadControl =
 @Composable
 fun VideoViewer(
     fileUrl: String?,
-    // The HLS master playlist signed with [fileUrl]. When present the video streams its renditions
-    // (adaptive, with a quality choice); null — or a stream that fails — plays [fileUrl], the original.
+    // The HLS master playlist signed with [fileUrl]. When present the video has a quality choice between
+    // its renditions (streamed adaptively) and [fileUrl], the original; null — or a stream that fails —
+    // plays the original.
     hlsUrl: String? = null,
-    // Signs the URLs again after the stream's token was refused (403/410), so playback that outlives
-    // the token resumes in place instead of dropping to the original.
+    // Signs the URLs again after one was refused (403/410), so playback that outlives its signature
+    // resumes in place instead of giving the source up.
     refreshSignedUrls: suspend () -> SignedUrls? = { null },
+    qualityMemory: QualityMemory = QualityMemory(),
     modifier: Modifier = Modifier,
     // The ExoPlayer lives with this composable, so composing it early lets the media fetch/buffer
     // run through the open dive. The PlayerView surface only attaches while this is true — flipped
@@ -147,36 +125,38 @@ fun VideoViewer(
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
-    val player = remember {
-        // Stream through the app's shared OkHttp client (see AuthedOkHttp): the grid's thumbnail
-        // loads keep a warm TLS connection to the same host, so the stream's first byte skips the
-        // cold DNS+TCP+TLS handshake a DefaultHttpDataSource would pay.
+    // Stream through the app's shared OkHttp client (see AuthedOkHttp): the grid's thumbnail
+    // loads keep a warm TLS connection to the same host, so the stream's first byte skips the
+    // cold DNS+TCP+TLS handshake a DefaultHttpDataSource would pay.
+    val dataSources = remember(context) {
         val okHttpClient = EntryPointAccessors
             .fromApplication(context.applicationContext, AuthedOkHttpEntryPoint::class.java)
             .okHttpClient()
+        OkHttpDataSource.Factory(okHttpClient)
+    }
+    val player = remember {
         ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(okHttpClient)))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSources))
             .setLoadControl(buildVideoLoadControl())
             .build()
     }
     val currentOnChromeHidden by rememberUpdatedState(onChromeHidden)
     val currentOnFirstFrame by rememberUpdatedState(onFirstFrameRendered)
     val currentPosterSeekMs by rememberUpdatedState(posterSeekMs)
-    val currentFileUrl by rememberUpdatedState(fileUrl)
     val currentRefresh by rememberUpdatedState(refreshSignedUrls)
+    val currentQualityMemory by rememberUpdatedState(qualityMemory)
     val scope = rememberCoroutineScope()
-    val stream = remember { StreamState() }
-
-    // The ladder's rungs and the viewer's choice (null = Auto), mirrored from the player's tracks.
-    var qualityLevels by remember { mutableStateOf<List<VideoQualityLevel>>(emptyList()) }
-    var pinnedQuality by remember { mutableStateOf<VideoQualityLevel?>(null) }
+    var originalUnplayable by remember { mutableStateOf(false) }
+    val switcher = remember(player) {
+        VideoSwitcher(MediaSourcePlayer(player), scope, { currentRefresh() }) { originalUnplayable = true }
+    }
     var playingQuality by remember { mutableStateOf<String?>(null) }
     var qualityMenuOpen by remember { mutableStateOf(false) }
 
     // What PlayerView's controls drive. Wraps the ExoPlayer so we can intercept the user's FIRST
     // play and rewind to the start (see posterSeekMs) — but only while still parked at the poster
-    // frame, so a scrub-then-play keeps the user's chosen position. The init seek below runs on the
-    // wrapped player directly, so it never counts as a play.
+    // frame, so a scrub-then-play keeps the user's chosen position. The viewer's own loads go to the
+    // wrapped player directly, so they never count as a play.
     val controllablePlayer = remember(player) {
         RewindOnFirstPlayPlayer(player) { currentPosterSeekMs }
     }
@@ -200,73 +180,56 @@ fun VideoViewer(
     val urlKey = hlsUrl?.let(::toHlsSetKey) ?: fileUrl?.substringBefore('?')
     LaunchedEffect(urlKey, active) {
         if (fileUrl == null) return@LaunchedEffect
+        originalUnplayable = false
         if (!active) {
+            switcher.stop()
             player.stop()
             player.clearMediaItems()
             return@LaunchedEffect
         }
+        val preferOriginal = currentQualityMemory.loadPrefersOriginal()
         controllablePlayer.rearm()
-        stream.onOriginal = hlsUrl == null
-        stream.refreshes = 0
-        stream.freshFileUrl = null
-        stream.pinnedHeight = null
-        player.setMediaItem(hlsUrl?.let(::toStreamItem) ?: MediaItem.fromUri(fileUrl))
-        player.prepare()
         player.playWhenReady = false
         // Park the first frame at the poster offset so the crossfade reveals a matching frame; the
-        // wrapper rewinds to 0 on first play. Direct on the wrapped player — not a user play.
-        currentPosterSeekMs?.let { player.seekTo(it) }
+        // wrapper rewinds to 0 on first play.
+        switcher.start(SignedUrls(fileUrl, hlsUrl), preferOriginal, currentPosterSeekMs ?: 0)
+    }
+
+    // On the original the player knows nothing of the ladder, so its rungs come from the playlist.
+    LaunchedEffect(switcher.source, switcher.urls) {
+        if (switcher.source != VideoSource.ORIGINAL || switcher.rungs.isNotEmpty()) return@LaunchedEffect
+        val hls = switcher.urls?.hlsUrl ?: return@LaunchedEffect
+        switcher.rungs = fetchRungs(dataSources, hls)
     }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
             override fun onRenderedFirstFrame() {
-                stream.refreshes = 0
+                switcher.onFirstFrame()
                 currentOnFirstFrame()
             }
 
             override fun onTracksChanged(tracks: Tracks) = syncQuality(tracks)
 
-            override fun onTrackSelectionParametersChanged(parameters: androidx.media3.common.TrackSelectionParameters) =
-                syncQuality(player.currentTracks)
+            override fun onTrackSelectionParametersChanged(
+                parameters: androidx.media3.common.TrackSelectionParameters,
+            ) = syncQuality(player.currentTracks)
 
-            override fun onPlayerError(error: PlaybackException) {
-                if (stream.onOriginal) return
-                val position = player.currentPosition
-                val canRefresh = isTokenRefusal(error) && stream.refreshes < MAX_TOKEN_REFRESHES
-                if (!canRefresh) return fallBackToOriginal(stream.freshFileUrl ?: currentFileUrl, position)
-                stream.refreshes += 1
-                scope.launch {
-                    val fresh = currentRefresh()
-                    fresh?.let { stream.freshFileUrl = it.fileUrl }
-                    val freshHls = fresh?.hlsUrl ?: return@launch fallBackToOriginal(stream.freshFileUrl ?: currentFileUrl, position)
-                    player.setMediaItem(toStreamItem(freshHls), position)
-                    player.prepare()
-                }
-            }
-
-            private fun fallBackToOriginal(url: String?, position: Long) {
-                stream.onOriginal = true
-                url ?: return
-                player.setMediaItem(MediaItem.fromUri(url), position)
-                player.prepare()
-            }
+            override fun onPlayerError(error: PlaybackException) = switcher.onError(isTokenRefusal(error))
 
             private fun syncQuality(tracks: Tracks) {
+                if (switcher.source == VideoSource.ORIGINAL && isPictureUnsupported(tracks)) {
+                    return switcher.onOriginalUnsupported()
+                }
+                if (switcher.source != VideoSource.STREAM) return
                 val levels = toQualityLevels(tracks)
-                val override = player.trackSelectionParameters.overrides.values
-                    .firstOrNull { it.type == C.TRACK_TYPE_VIDEO }
-                qualityLevels = levels
+                if (levels.isEmpty()) return
+                switcher.rungs = levels.map { it.height }
                 playingQuality = toPlayingLabel(tracks)
-                pinnedQuality = override?.let { o ->
-                    levels.firstOrNull { l -> tracks.groups.getOrNull(l.groupIndex)?.mediaTrackGroup == o.mediaTrackGroup && l.trackIndex == o.trackIndices.firstOrNull() }
-                }
-                // A reloaded stream (fresh signature) has new track groups: put the viewer's rung back.
-                val wanted = stream.pinnedHeight
-                if (pinnedQuality == null && wanted != null) {
-                    levels.firstOrNull { it.height == wanted }?.let { selectQuality(player, it) }
-                }
+                // Put the viewer's rung on the stream's tracks, which are new after every load.
+                val wanted = levels.firstOrNull { it.height == switcher.pinnedHeight } ?: return
+                if (!isPinned(player, tracks, wanted)) selectQuality(player, wanted)
             }
         }
         player.addListener(listener)
@@ -337,21 +300,34 @@ fun VideoViewer(
             )
         }
         // Over the video with Media3's own controls (and while its menu is open, so the controls'
-        // auto-hide can't pull the menu away mid-choice). Only a stream with more than one rung has
-        // anything to choose.
-        if (mountSurface && qualityLevels.size > 1 && (controlsVisible || qualityMenuOpen)) {
+        // auto-hide can't pull the menu away mid-choice). Only a video with a ladder has anything to choose.
+        val hasChoice = switcher.source != VideoSource.ONLY_ORIGINAL
+        if (mountSurface && hasChoice && (controlsVisible || qualityMenuOpen)) {
             QualityMenuButton(
-                levels = qualityLevels,
-                pinned = pinnedQuality,
+                rungs = switcher.rungs,
+                choice = switcher.choice,
                 playingLabel = playingQuality,
                 expanded = qualityMenuOpen,
                 onExpandedChange = { qualityMenuOpen = it },
-                onSelect = { level ->
+                onSelect = { choice ->
                     qualityMenuOpen = false
-                    stream.pinnedHeight = level?.height
-                    selectQuality(player, level)
+                    originalUnplayable = false
+                    toRememberedOriginal(choice)?.let(qualityMemory.savePrefersOriginal)
+                    switcher.choose(choice)
+                    // A change within the stream loads nothing, so the rung is set on the tracks in place.
+                    if (switcher.source == VideoSource.STREAM) {
+                        val levels = toQualityLevels(player.currentTracks)
+                        selectQuality(player, levels.firstOrNull { it.height == switcher.pinnedHeight })
+                    }
                 },
                 modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
+            )
+        }
+        if (mountSurface && originalUnplayable) {
+            // Below the quality button.
+            OriginalUnplayableNotice(
+                onDismiss = { originalUnplayable = false },
+                modifier = Modifier.align(Alignment.TopCenter).padding(start = 12.dp, top = 56.dp, end = 12.dp),
             )
         }
     }

@@ -1,6 +1,7 @@
 import { API_BASE } from '@/lib/api/client';
 import { documentsApi } from '@/lib/api/documents';
 import { buildFileUrl } from '@/lib/commonhelpers';
+import { cn } from '@/lib/utils';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
 import type { ViewerProps } from '../viewer-registry';
@@ -15,18 +16,18 @@ export function VideoViewMode({ document, fileUrl }: ViewerProps) {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const documentId = document.id;
 
-    // The renditions' token expires like the file URL's; a refetch signs them again.
-    const refreshHlsUrl = useCallback(async () => {
+    // The renditions' token and the file URL expire; a refetch signs them again.
+    const refreshUrls = useCallback(async () => {
         const fresh = await queryClient.fetchQuery({ queryKey: ['document', documentId], queryFn: () => documentsApi.get(documentId), staleTime: 0 });
 
-        return buildFileUrl(fresh.hls_url);
+        return { hlsUrl: buildFileUrl(fresh.hls_url), originalUrl: buildFileUrl(fresh.file_url) };
     }, [queryClient, documentId]);
 
-    const { src, levels, selected, playingLabel, selectQuality } = useHlsSource({
+    const { src, hasMenu, levels, selected, playingLabel, isOriginalUnplayable, selectQuality } = useHlsSource({
         videoRef,
         hlsUrl: buildFileUrl(document.hls_url),
         originalUrl: fileUrl,
-        refreshHlsUrl,
+        refreshUrls,
     });
     const isQualityVisible = useIdleVisibility(heroRef, videoRef, isMenuOpen);
 
@@ -68,7 +69,16 @@ export function VideoViewMode({ document, fileUrl }: ViewerProps) {
                         preload="metadata"
                         className="h-full w-full rounded-lg object-contain shadow-2xl"
                     />
-                    {levels.length > 1 && (
+                    <p
+                        role="status"
+                        className={cn(
+                            'pointer-events-none absolute top-14 right-3 left-3 z-10 mx-auto w-fit rounded-full border border-border/20 bg-card/80 px-3 py-1.5 text-center text-xs font-medium text-foreground backdrop-blur-sm',
+                            !isOriginalUnplayable && 'sr-only',
+                        )}
+                    >
+                        {isOriginalUnplayable && 'Couldn’t play the original. Switched to Auto.'}
+                    </p>
+                    {hasMenu && (
                         <QualityMenu
                             levels={levels}
                             selected={selected}

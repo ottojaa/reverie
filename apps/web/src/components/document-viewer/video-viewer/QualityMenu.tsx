@@ -1,7 +1,7 @@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { Settings2 } from 'lucide-react';
-import { AUTO_QUALITY, type QualityLevel } from './hls-playback';
+import { AUTO_QUALITY, ORIGINAL_QUALITY, toButtonLabel, type QualityLevel } from './hls-playback';
 
 interface QualityMenuProps {
     levels: QualityLevel[];
@@ -15,8 +15,7 @@ interface QualityMenuProps {
 }
 
 export function QualityMenu({ levels, selected, playingLabel, visible, onSelect, onOpenChange }: QualityMenuProps) {
-    const current = levels.find((level) => level.index === selected)?.label;
-    const buttonLabel = current ?? (playingLabel ? `Auto · ${playingLabel}` : 'Auto');
+    const buttonLabel = toButtonLabel(levels, selected, playingLabel);
 
     return (
         <DropdownMenu onOpenChange={onOpenChange}>
@@ -41,6 +40,7 @@ export function QualityMenu({ levels, selected, playingLabel, visible, onSelect,
                             {level.label}
                         </DropdownMenuRadioItem>
                     ))}
+                    <DropdownMenuRadioItem value={String(ORIGINAL_QUALITY)}>Original</DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
             </DropdownMenuContent>
         </DropdownMenu>

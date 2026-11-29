@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { isTokenRefusal, toQualityLabel, toQualityLevels, toSetKey } from './hls-playback';
+import {
+    AUTO_QUALITY,
+    isExpiredUrl,
+    isTokenRefusal,
+    ORIGINAL_QUALITY,
+    parseQualityPreference,
+    toButtonLabel,
+    toInitialQuality,
+    toQualityLabel,
+    toQualityLevels,
+    toRememberedPreference,
+    toSetKey,
+} from './hls-playback';
 
 const KEY = 'a'.repeat(64);
 
@@ -44,5 +56,49 @@ describe('toSetKey', () => {
 describe('isTokenRefusal', () => {
     it('is true for an expired or rejected token only', () => {
         expect([403, 410, 404, 500, undefined].map(isTokenRefusal)).toEqual([true, true, false, false, false]);
+    });
+});
+
+describe('the remembered preference', () => {
+    it('reads back Original, and Auto for anything else', () => {
+        expect(['"original"', '"auto"', '"1080p"', '2', 'original', ''].map(parseQualityPreference)).toEqual([
+            'original',
+            'auto',
+            'auto',
+            'auto',
+            'auto',
+            'auto',
+        ]);
+    });
+
+    it('starts a video on the remembered choice', () => {
+        expect(toInitialQuality('auto')).toBe(AUTO_QUALITY);
+        expect(toInitialQuality('original')).toBe(ORIGINAL_QUALITY);
+    });
+
+    it('is set by picking Auto or Original, not a rung', () => {
+        expect([AUTO_QUALITY, ORIGINAL_QUALITY, 0, 2].map(toRememberedPreference)).toEqual(['auto', 'original', null, null]);
+    });
+});
+
+describe('toButtonLabel', () => {
+    const levels = toQualityLevels([{ height: 480 }, { height: 1080 }]);
+
+    it('names the pick, and the rung Auto is playing', () => {
+        expect(toButtonLabel(levels, ORIGINAL_QUALITY, '1080p')).toBe('Original');
+        expect(toButtonLabel(levels, 0, '1080p')).toBe('480p');
+        expect(toButtonLabel(levels, AUTO_QUALITY, '1080p')).toBe('Auto · 1080p');
+        expect(toButtonLabel(levels, AUTO_QUALITY, null)).toBe('Auto');
+    });
+});
+
+describe('isExpiredUrl', () => {
+    it('compares the URL’s own expiry, in seconds, with the clock', () => {
+        expect(isExpiredUrl('/files/users/a.mp4?e=100&s=abc', 99_999)).toBe(false);
+        expect(isExpiredUrl('/files/users/a.mp4?e=100&s=abc', 100_000)).toBe(true);
+    });
+
+    it('is false for a URL that carries no expiry', () => {
+        expect(isExpiredUrl('blob:http://localhost/1', Number.MAX_SAFE_INTEGER)).toBe(false);
     });
 });

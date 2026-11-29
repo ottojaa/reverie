@@ -1,167 +1,115 @@
-import type Hls from 'hls.js';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { AUTO_QUALITY, isTokenRefusal, toQualityLevels, toSetKey, type QualityLevel } from './hls-playback';
+import { AUTO_QUALITY, ORIGINAL_QUALITY, toSetKey, type QualityLevel } from './hls-playback';
+import { playOriginal, type SignedVideoUrls } from './original-player';
+import { playStream, type StreamPlayer } from './stream-player';
+import { useQualityChoice } from './useQualityChoice';
 
-const NATIVE_HLS_TYPE = 'application/vnd.apple.mpegurl';
-
-/** Sign-again attempts in a row before the original takes over (reset once a segment plays). */
-const MAX_TOKEN_REFRESHES = 2;
-
-type Playback = { kind: 'pending' } | { kind: 'hls' } | { kind: 'native'; src: string } | { kind: 'original' };
-
-interface Resume {
-    at: number;
-    playing: boolean;
-}
-
-interface PlayerEvents {
-    onLevels: (levels: QualityLevel[]) => void;
-    onLevelSwitched: (index: number) => void;
-    onTokenRefused: () => void;
-    onSegmentPlayed: () => void;
-    onFatal: () => void;
-}
+/** What the stream is doing; `failed` hands the video to the original file. */
+type Playback = { kind: 'pending' } | { kind: 'hls' } | { kind: 'native'; src: string } | { kind: 'failed' };
 
 interface UseHlsSourceOptions {
     videoRef: RefObject<HTMLVideoElement | null>;
     /** The master playlist URL, or null when the video has no renditions (it then plays the original). */
     hlsUrl: string | null;
     originalUrl: string;
-    /** Signs the set again (a refetch of the document); null when it cannot. */
-    refreshHlsUrl: () => Promise<string | null>;
+    /** Signs the video's URLs again (a refetch of the document). */
+    refreshUrls: () => Promise<SignedVideoUrls | null>;
 }
 
-function openPlayer(HlsClass: typeof Hls, video: HTMLVideoElement, url: string, wanted: number, resume: Resume | null, events: PlayerEvents): Hls {
-    const hls = new HlsClass({ startPosition: resume?.at ?? -1 });
+/**
+ * What the `<video>` carries as `src`. Undefined while a player owns the element: hls.js attaches its own, and the
+ * chosen original is set by hand so that a refetch signing it again does not restart playback.
+ */
+function toSrc(setKey: string | null, isOriginalChosen: boolean, playback: Playback, originalUrl: string): string | undefined {
+    if (!setKey) return originalUrl;
 
-    hls.on(HlsClass.Events.MANIFEST_PARSED, (_event, data) => {
-        events.onLevels(toQualityLevels(data.levels));
+    if (isOriginalChosen) return undefined;
 
-        if (wanted >= 0 && wanted < data.levels.length) hls.currentLevel = wanted;
-
-        if (resume?.playing) void video.play().catch(() => undefined);
-    });
-    hls.on(HlsClass.Events.LEVEL_SWITCHED, (_event, data) => events.onLevelSwitched(data.level));
-    hls.on(HlsClass.Events.FRAG_BUFFERED, events.onSegmentPlayed);
-    hls.on(HlsClass.Events.ERROR, (_event, data) => {
-        if (isTokenRefusal(data.response?.code)) return events.onTokenRefused();
-
-        if (data.fatal) events.onFatal();
-    });
-    hls.loadSource(url);
-    hls.attachMedia(video);
-
-    return hls;
-}
-
-/** What the `<video>` carries as `src`: hls.js attaches its own while it plays, so then (and while deciding) nothing. */
-function toSrc(setKey: string | null, playback: Playback, originalUrl: string): string | undefined {
-    if (!setKey || playback.kind === 'original') return originalUrl;
+    if (playback.kind === 'failed') return originalUrl;
 
     return playback.kind === 'native' ? playback.src : undefined;
 }
 
 /**
- * Plays a video's HLS renditions in `videoRef`: hls.js where the browser has Media Source Extensions, the browser's own
- * HLS where it has only that, the original file otherwise (or when the renditions fail). Returns the `src` the
- * `<video>` must carry (undefined while hls.js owns it) and the rungs to choose between.
+ * Plays a video in `videoRef`: its HLS renditions, or the uploaded file when that is the chosen quality or the
+ * renditions fail. Returns the `src` the `<video>` must carry and what the quality menu shows; `hasMenu` is false for
+ * a video with no renditions to choose between.
  */
-export function useHlsSource({ videoRef, hlsUrl, originalUrl, refreshHlsUrl }: UseHlsSourceOptions) {
+export function useHlsSource({ videoRef, hlsUrl, originalUrl, refreshUrls }: UseHlsSourceOptions) {
     const setKey = toSetKey(hlsUrl);
+    const { selected, selectedRef, resumeRef, isOriginalUnplayable, pick, dropOriginal } = useQualityChoice(videoRef);
+    const isOriginalChosen = selected === ORIGINAL_QUALITY;
     const [playback, setPlayback] = useState<Playback>({ kind: 'pending' });
     const [levels, setLevels] = useState<QualityLevel[]>([]);
-    const [selected, setSelected] = useState(AUTO_QUALITY);
     const [playingLevel, setPlayingLevel] = useState(AUTO_QUALITY);
-    const hlsRef = useRef<Hls | null>(null);
-    const selectedRef = useRef(AUTO_QUALITY);
+    const streamRef = useRef<StreamPlayer | null>(null);
 
-    // A refetch signs the set again; the effect below must not restart playback for it, so it reads these at start only.
-    const latest = useRef({ hlsUrl, refreshHlsUrl });
+    // A refetch signs the URLs again; the effect below must not restart playback for it, so it reads these at start only.
+    const latest = useRef({ hlsUrl, originalUrl, refreshUrls });
 
-    latest.current = { hlsUrl, refreshHlsUrl };
+    latest.current = { hlsUrl, originalUrl, refreshUrls };
+
+    // New renditions: the rungs and the place noted for the old ones no longer apply.
+    useEffect(() => {
+        setLevels([]);
+        resumeRef.current = null;
+    }, [setKey, resumeRef]);
 
     useEffect(() => {
         const video = videoRef.current;
-        const startUrl = latest.current.hlsUrl;
+        const start = latest.current;
 
-        setLevels([]);
         setPlayingLevel(AUTO_QUALITY);
 
-        if (!setKey || !startUrl || !video) return setPlayback({ kind: 'original' });
+        if (!setKey || !start.hlsUrl || !video) return;
 
         setPlayback({ kind: 'pending' });
 
-        let disposed = false;
-        let refreshes = 0;
-        let refreshing = false;
-
-        const fallBack = () => {
-            hlsRef.current?.destroy();
-            hlsRef.current = null;
-            setLevels([]);
-            setPlayback({ kind: 'original' });
-        };
-
-        const start = (HlsClass: typeof Hls, url: string, resume: Resume | null) => {
-            hlsRef.current = openPlayer(HlsClass, video, url, selectedRef.current, resume, {
+        if (isOriginalChosen) {
+            return playOriginal({
+                video,
+                originalUrl: start.originalUrl,
+                hlsUrl: start.hlsUrl,
+                resume: resumeRef.current,
+                refreshUrls: () => latest.current.refreshUrls(),
                 onLevels: setLevels,
-                onLevelSwitched: setPlayingLevel,
-                onSegmentPlayed: () => (refreshes = 0),
-                onFatal: fallBack,
-                onTokenRefused: () => void refreshToken(HlsClass),
+                onUnplayable: dropOriginal,
             });
-        };
+        }
 
-        // The token ran out mid-playback (a paused tab, a long watch): sign the set again and carry on from here.
-        const refreshToken = async (HlsClass: typeof Hls) => {
-            if (refreshing || disposed) return;
+        const stream = playStream({
+            video,
+            url: start.hlsUrl,
+            resume: resumeRef.current,
+            wantedLevel: () => selectedRef.current,
+            refreshUrl: async () => (await latest.current.refreshUrls())?.hlsUrl ?? null,
+            onHls: () => setPlayback({ kind: 'hls' }),
+            onNative: (src) => setPlayback({ kind: 'native', src }),
+            onLevels: setLevels,
+            onLevelSwitched: setPlayingLevel,
+            onFailed: () => setPlayback({ kind: 'failed' }),
+        });
 
-            if (refreshes >= MAX_TOKEN_REFRESHES) return fallBack();
-
-            refreshing = true;
-            refreshes += 1;
-
-            const resume = { at: video.currentTime, playing: !video.paused };
-            const fresh = await latest.current.refreshHlsUrl().catch(() => null);
-
-            refreshing = false;
-
-            if (disposed) return;
-
-            if (!fresh) return fallBack();
-
-            hlsRef.current?.destroy();
-            start(HlsClass, fresh, resume);
-        };
-
-        void import('hls.js').then(({ default: HlsClass }) => {
-            if (disposed) return;
-
-            if (HlsClass.isSupported()) {
-                setPlayback({ kind: 'hls' });
-
-                return start(HlsClass, startUrl, null);
-            }
-
-            setPlayback(video.canPlayType(NATIVE_HLS_TYPE) ? { kind: 'native', src: startUrl } : { kind: 'original' });
-        }, fallBack);
+        streamRef.current = stream;
 
         return () => {
-            disposed = true;
-            hlsRef.current?.destroy();
-            hlsRef.current = null;
+            stream.dispose();
+            streamRef.current = null;
         };
-    }, [setKey, videoRef]);
+    }, [setKey, isOriginalChosen, videoRef, resumeRef, selectedRef, dropOriginal]);
 
-    const selectQuality = useCallback((index: number) => {
-        selectedRef.current = index;
-        setSelected(index);
+    const selectQuality = useCallback(
+        (quality: number) => {
+            pick(quality);
 
-        if (hlsRef.current) hlsRef.current.currentLevel = index;
-    }, []);
+            if (quality !== ORIGINAL_QUALITY) streamRef.current?.setLevel(quality);
+        },
+        [pick],
+    );
 
     const playingLabel = levels.find((level) => level.index === playingLevel)?.label ?? null;
-    const src = toSrc(setKey, playback, originalUrl);
+    const src = toSrc(setKey, isOriginalChosen, playback, originalUrl);
+    const hasMenu = setKey !== null && (isOriginalChosen || playback.kind !== 'failed');
 
-    return { src, levels, selected, playingLabel, selectQuality };
+    return { src, hasMenu, levels, selected, playingLabel, isOriginalUnplayable, selectQuality };
 }
