@@ -9,6 +9,12 @@ export interface TranscodeSetRecord {
     totalBytes: number;
 }
 
+/**
+ * The `encoder` of a stored set that is broken and must be made again (migration 032 writes it). Its row and file list stay,
+ * so a purge still finds the files, and encoding the content again replaces the row.
+ */
+export const STALE_ENCODER = 'nvenc-stale';
+
 /** Where a set of renditions lives: the original's content hash is the key, so identical uploads share one set. */
 export function toSetPrefix(fileHash: string): string {
     return `transcode/${fileHash}`;

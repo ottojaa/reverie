@@ -311,6 +311,19 @@ describeDb('real transcode of synthetic clips', () => {
     );
 
     it.skipIf(!hasFfmpeg)(
+        'stores nothing when the picture comes out 100 s after the sound',
+        async () => {
+            // The shift ffmpeg 5.1 h264_nvenc gave its output, applied to the encoded video packets.
+            const shifted: TranscodeDeps['runFfmpeg'] = (args, onSeconds) =>
+                runFfmpeg([...args.slice(0, -1), '-bsf:v', 'setts=ts=TS+100.2/TB', args.at(-1)!], onSeconds);
+
+            await expect(transcodeClip('shifted', makeSdrClip, { runFfmpeg: shifted })).rejects.toThrow(/^Transcoded .*: v1080/);
+            expect([...stored.keys()].filter((path) => path.startsWith('transcode/hash-shifted/'))).toEqual([]);
+        },
+        300_000,
+    );
+
+    it.skipIf(!hasFfmpeg)(
         'turns a variable-rate screen recording with audio first into constant 25 fps rungs with keyframes every 4 s',
         async () => {
             const source = join(workDir, 'screen-check.mp4');
