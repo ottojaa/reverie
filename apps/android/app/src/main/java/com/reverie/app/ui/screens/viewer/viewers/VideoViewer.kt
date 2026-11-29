@@ -1,12 +1,14 @@
 package com.reverie.app.ui.screens.viewer.viewers
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import android.content.pm.ActivityInfo
+import android.view.View
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -15,15 +17,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -33,6 +32,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.PlayerControlView
 import androidx.media3.ui.PlayerView
 import com.reverie.app.data.repository.SignedUrls
 import com.reverie.app.di.AuthedOkHttpEntryPoint
@@ -124,7 +124,6 @@ fun VideoViewer(
     onFirstFrameRendered: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val activity = remember(context) { context.findActivity() }
     // Stream through the app's shared OkHttp client (see AuthedOkHttp): the grid's thumbnail
     // loads keep a warm TLS connection to the same host, so the stream's first byte skips the
     // cold DNS+TCP+TLS handshake a DefaultHttpDataSource would pay.
@@ -151,7 +150,7 @@ fun VideoViewer(
         VideoSwitcher(MediaSourcePlayer(player), scope, { currentRefresh() }) { originalUnplayable = true }
     }
     var playingQuality by remember { mutableStateOf<String?>(null) }
-    var qualityMenuOpen by remember { mutableStateOf(false) }
+    var settingsOpen by remember { mutableStateOf(false) }
 
     // What PlayerView's controls drive. Wraps the ExoPlayer so we can intercept the user's FIRST
     // play and rewind to the start (see posterSeekMs) — but only while still parked at the poster
@@ -168,9 +167,7 @@ fun VideoViewer(
     var isPlaying by remember { mutableStateOf(false) }
     LaunchedEffect(controlsVisible, isPlaying) { currentOnChromeHidden(controlsVisible || isPlaying) }
 
-    // Fullscreen = rotate to landscape + hide the system bars (and, transitively, the app chrome
-    // that lives behind them). Persisted across config changes so a rotation doesn't drop us out.
-    var fullscreen by rememberSaveable { mutableStateOf(false) }
+    var fullscreen by rememberVideoFullscreen(active)
 
     // The signed file_url is never cached, so it arrives only after the network fetch —
     // on first composition fileUrl is null. Load the media when it lands. Key on the path
@@ -241,30 +238,19 @@ fun VideoViewer(
         }
     }
 
-    // Drive orientation + immersive bars off the fullscreen flag. The onDispose restores portrait
-    // and the system bars, so navigating back (or being replaced) never strands the app in
-    // landscape/immersive.
-    DisposableEffect(activity, fullscreen) {
-        val window = activity?.window
-        val controller = window?.let { WindowInsetsControllerCompat(it, it.decorView) }
-        if (fullscreen && activity != null) {
-            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            controller?.systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller?.hide(WindowInsetsCompat.Type.systemBars())
-        } else if (activity != null) {
-            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            controller?.show(WindowInsetsCompat.Type.systemBars())
-        }
-        onDispose {
-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            controller?.show(WindowInsetsCompat.Type.systemBars())
-        }
-    }
-
     // Dropping the surface mid-playback (dive-back) keeps this composable alive until the page
     // unmounts — pause so the audio doesn't keep running over the shrink.
     LaunchedEffect(mountSurface) { if (!mountSurface) player.pause() }
+
+    fun pickQuality(choice: QualityChoice) {
+        originalUnplayable = false
+        toRememberedOriginal(choice)?.let(qualityMemory.savePrefersOriginal)
+        switcher.choose(choice)
+        // A change within the stream loads nothing, so the rung is set on the tracks in place.
+        if (switcher.source != VideoSource.STREAM) return
+        val levels = toQualityLevels(player.currentTracks)
+        selectQuality(player, levels.firstOrNull { it.height == switcher.pinnedHeight })
+    }
 
     Box(modifier.fillMaxSize()) {
         if (mountSurface) {
@@ -286,51 +272,59 @@ fun VideoViewer(
                         // and return when they dismiss.
                         setControllerVisibilityListener(
                             PlayerView.ControllerVisibilityListener { visibility ->
-                                controlsVisible = visibility == android.view.View.VISIBLE
+                                controlsVisible = visibility == View.VISIBLE
                             },
                         )
                         // Enabling the listener surfaces Media3's built-in fullscreen toggle in the
-                        // controls; it reports the requested state, which we drive orientation +
-                        // immersion from.
+                        // controls; it reports the requested state, which we hide the system
+                        // bars from.
                         setFullscreenButtonClickListener { fullscreen = it }
+                        // The cog opens the viewer's own menu: Media3's settings popup takes no
+                        // rows of ours. Media3 sets its listener once, as the controls inflate.
+                        findViewById<View>(androidx.media3.ui.R.id.exo_settings)
+                            .setOnClickListener { settingsOpen = true }
                     }
                 },
-                update = { view -> view.setFullscreenButtonState(fullscreen) },
+                update = { view ->
+                    view.setFullscreenButtonState(fullscreen)
+                    view.holdController(settingsOpen)
+                },
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        // Over the video with Media3's own controls (and while its menu is open, so the controls'
-        // auto-hide can't pull the menu away mid-choice). Only a video with a ladder has anything to choose.
-        val hasChoice = switcher.source != VideoSource.ONLY_ORIGINAL
-        if (mountSurface && hasChoice && (controlsVisible || qualityMenuOpen)) {
-            QualityMenuButton(
-                rungs = switcher.rungs,
-                choice = switcher.choice,
-                playingLabel = playingQuality,
-                expanded = qualityMenuOpen,
-                onExpandedChange = { qualityMenuOpen = it },
-                onSelect = { choice ->
-                    qualityMenuOpen = false
-                    originalUnplayable = false
-                    toRememberedOriginal(choice)?.let(qualityMemory.savePrefersOriginal)
-                    switcher.choose(choice)
-                    // A change within the stream loads nothing, so the rung is set on the tracks in place.
-                    if (switcher.source == VideoSource.STREAM) {
-                        val levels = toQualityLevels(player.currentTracks)
-                        selectQuality(player, levels.firstOrNull { it.height == switcher.pinnedHeight })
-                    }
-                },
-                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
+        // Only a video with a ladder has a quality to choose.
+        if (mountSurface && settingsOpen) {
+            val quality = toQualitySetting(switcher.rungs, switcher.choice, playingQuality, ::pickQuality)
+                .takeIf { switcher.source != VideoSource.ONLY_ORIGINAL }
+            PlayerSettingsMenu(
+                player = player,
+                quality = quality,
+                onDismiss = { settingsOpen = false },
+                // Above the controls' bottom bar, where the cog is.
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 56.dp),
             )
         }
         if (mountSurface && originalUnplayable) {
-            // Below the quality button.
             OriginalUnplayableNotice(
                 onDismiss = { originalUnplayable = false },
-                modifier = Modifier.align(Alignment.TopCenter).padding(start = 12.dp, top = 56.dp, end = 12.dp),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                    )
+                    // Below the app's toolbar, which can be showing over the video.
+                    .padding(start = 12.dp, top = VIEWER_TOOLBAR_INSET, end = 12.dp),
             )
         }
     }
+}
+
+/** Keeps the controls up while [held], and puts their usual auto-hide back after. */
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun PlayerView.holdController(held: Boolean) {
+    val timeoutMs = if (held) 0 else PlayerControlView.DEFAULT_SHOW_TIMEOUT_MS
+    // Setting it restarts the countdown, so only on a change.
+    if (controllerShowTimeoutMs != timeoutMs) controllerShowTimeoutMs = timeoutMs
 }
 
 /**
@@ -366,14 +360,4 @@ private class RewindOnFirstPlayPlayer(
             player.seekTo(0)
         }
     }
-}
-
-/** Unwrap the (possibly ContextWrapper-wrapped) Compose context to the hosting Activity. */
-private fun Context.findActivity(): Activity? {
-    var ctx: Context = this
-    while (ctx is ContextWrapper) {
-        if (ctx is Activity) return ctx
-        ctx = ctx.baseContext
-    }
-    return null
 }

@@ -2,13 +2,8 @@ package com.reverie.app.ui.screens.viewer.viewers
 
 import android.net.Uri
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -196,51 +191,10 @@ internal fun OriginalUnplayableNotice(onDismiss: () -> Unit, modifier: Modifier 
     }
 }
 
-/**
- * The quality control over the video: a glass pill with the current choice, opening Auto, one entry
- * per rung and Original. [playingLabel] is the rung Auto currently plays.
- */
-@Composable
-internal fun QualityMenuButton(
-    rungs: List<Int>,
-    choice: QualityChoice,
-    playingLabel: String?,
-    expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
-    onSelect: (QualityChoice) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier,
-        shape = CircleShape,
-        color = Color.Black.copy(alpha = 0.55f),
-        contentColor = Color.White,
-    ) {
-        Row(Modifier.clickable { onExpandedChange(true) }.padding(horizontal = 12.dp, vertical = 6.dp)) {
-            Text(toButtonLabel(choice, playingLabel), style = MaterialTheme.typography.labelMedium)
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { onExpandedChange(false) }) {
-            QualityItems(rungs, choice, onSelect)
-        }
-    }
-}
-
-internal fun toButtonLabel(choice: QualityChoice, playingLabel: String?): String =
+/** A choice's name; Auto with the rung it plays, when one is given. */
+internal fun toChoiceLabel(choice: QualityChoice, playingLabel: String?): String =
     when (choice) {
         QualityChoice.Auto -> listOfNotNull(AUTO_QUALITY_LABEL, playingLabel).joinToString(" · ")
         is QualityChoice.Rung -> "${choice.height}p"
         QualityChoice.Original -> ORIGINAL_QUALITY_LABEL
     }
-
-/** The menu's entries, in order. */
-@Composable
-internal fun QualityItems(rungs: List<Int>, choice: QualityChoice, onSelect: (QualityChoice) -> Unit) {
-    val choices = listOf(QualityChoice.Auto) + rungs.map(QualityChoice::Rung) + QualityChoice.Original
-    choices.forEach { entry ->
-        DropdownMenuItem(
-            text = { Text(toButtonLabel(entry, playingLabel = null)) },
-            leadingIcon = { RadioButton(selected = entry == choice, onClick = null) },
-            onClick = { onSelect(entry) },
-        )
-    }
-}
