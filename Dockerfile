@@ -60,7 +60,26 @@ RUN set -eu; \
     tar -xJf /tmp/ffmpeg.tar.xz -C /ffmpeg ffmpeg ffprobe
 
 
-# ─── Stage 3: Runtime ────────────────────────────────────────────────────────
+# ─── Stage 3: Places ────────────────────────────────────────────────────────
+# The dataset that names where a photo was taken, built from the GeoNames dumps (https://www.geonames.org, CC BY 4.0).
+# Only the build script is copied in, and only after the download (about 400 MB), so neither a commit nor a change to the
+# script fetches the dumps again. Change GEONAMES_DATE to take newer dumps; the backend then looks every photo up again.
+FROM node:22 AS places
+WORKDIR /places
+ARG GEONAMES_DATE=2026-11-30
+RUN set -eu; \
+    echo "GeoNames dumps as of $GEONAMES_DATE"; \
+    mkdir dumps; \
+    for file in allCountries.zip admin1CodesASCII.txt admin2Codes.txt countryInfo.txt; do \
+        curl -fsSL --retry 3 -o "dumps/$file" "https://download.geonames.org/export/dump/$file"; \
+    done; \
+    unzip -q dumps/allCountries.zip -d dumps; \
+    rm dumps/allCountries.zip
+COPY apps/backend/src/scripts/build-places.ts ./
+RUN node --max-old-space-size=4096 --experimental-strip-types build-places.ts dumps places.bin
+
+
+# ─── Stage 4: Runtime ────────────────────────────────────────────────────────
 # Built FROM reverie-ocr-base, which provides Node 22 (slim) + Python + PaddleOCR
 # and the multi-GB CUDA/cuDNN stack. That base is built separately and rarely (see
 # Dockerfile.ocr-base + scripts/deploy.sh), so ordinary code deploys never rebuild
@@ -82,6 +101,9 @@ COPY --from=builder /app/apps/backend/dist ./apps/backend/dist
 COPY --from=builder /app/libs/shared ./libs/shared
 COPY --from=builder /app/package.json ./package.json
 
+# The place dataset (see the places stage). Without it photos are stored with no place name.
+COPY --from=places /places/places.bin ./data/places.bin
+
 # Copy OCR runner script.
 # Must be at apps/backend/ocr_service/ relative to WORKDIR (/app) because
 # paddleocr.client.ts resolves: join(process.cwd(), 'apps/backend/ocr_service/ocr_runner.py')
@@ -89,6 +111,7 @@ COPY --from=builder /app/apps/backend/ocr_service ./apps/backend/ocr_service
 
 ENV NODE_ENV=production
 ENV PYTHON_PATH=/opt/paddleocr-env/bin/python3
+ENV PLACES_DATA_PATH=/app/data/places.bin
 # Threads shared by sharp and file writes. Thumbnail and OCR jobs keep up to 14 sharp tasks going, which on the default of
 # 4 makes an upload's writes wait for seconds. It has to be in the environment before node starts.
 ENV UV_THREADPOOL_SIZE=16

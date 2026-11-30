@@ -1,6 +1,7 @@
 import { sql, type Kysely } from 'kysely';
 import type { Database } from '../db/schema';
-import { lookupPlace } from '../ocr/exif-extractor';
+import { lookupPlace } from '../places/lookup-place';
+import { toPlaceColumns } from '../places/place-columns';
 import { fillMissingPhotoColumns, type PhotoMetadataValues } from './photo-metadata.repository';
 import type { VideoProbe } from './video-probe';
 
@@ -10,8 +11,7 @@ async function toCaptureValues(capture: VideoProbe['capture']): Promise<PhotoMet
     const values: PhotoMetadataValues = {
         ...(capture.latitude !== null && { latitude: capture.latitude }),
         ...(capture.longitude !== null && { longitude: capture.longitude }),
-        ...(place?.city != null && { city: place.city }),
-        ...(place?.country != null && { country: place.country }),
+        ...(place && toPlaceColumns(place)),
         ...(capture.takenAt !== null && { taken_at: capture.takenAt }),
         ...(capture.takenAtOffset !== null && { taken_at_offset: capture.takenAtOffset }),
     };

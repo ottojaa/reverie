@@ -4,6 +4,7 @@ import { join } from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Database } from '../db/schema';
 import { buildExifJpeg, type ExifFixture } from '../testing/exif-fixture';
+import { useFixturePlaces } from '../testing/places-fixture';
 import { seedDocument, seedUser } from '../testing/seed.js';
 import { createTestDatabase, type TestDatabase } from '../testing/test-database.js';
 import { describeDb } from '../testing/tool-world.js';
@@ -38,6 +39,7 @@ describeDb('reading EXIF and video facts from the stored file', () => {
     let db: Kysely<Database>;
     let userId: string;
     let probed: string[];
+    let removePlaces: () => void;
     const bytes = async () => buildExifJpeg(EXIF);
     const deps = (overrides: Partial<MediaReadDeps> = {}): MediaReadDeps => ({
         db,
@@ -51,12 +53,14 @@ describeDb('reading EXIF and video facts from the stored file', () => {
     });
 
     beforeAll(async () => {
+        removePlaces = await useFixturePlaces();
         database = await createTestDatabase();
         db = database.db;
         userId = await seedUser(db, 'owner');
     }, 60_000);
     afterAll(async () => {
         await database?.close();
+        removePlaces?.();
     });
     beforeEach(async () => {
         await db.deleteFrom('documents').execute();
@@ -242,7 +246,7 @@ describeDb('reading EXIF and video facts from the stored file', () => {
             expect(processed_at).toBeInstanceOf(Date);
             expect(await db.selectFrom('video_metadata').selectAll().execute()).toHaveLength(1);
             expect(facts).toMatchObject({ video_codec: 'hevc' });
-            expect(await metadata(id)).toMatchObject({ city: 'Stored city', country: 'Finland' });
+            expect(await metadata(id)).toMatchObject({ city: 'Stored city', country: null });
         });
 
         it('treats a missing or unreadable file as final: marked read, nothing stored', async () => {

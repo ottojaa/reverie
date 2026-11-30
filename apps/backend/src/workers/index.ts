@@ -3,6 +3,7 @@ export { createBackgroundThumbnailWorker, createThumbnailWorker } from './thumbn
 export { createLlmWorker } from './llm.worker';
 export { createTrimWorker } from './trim.worker';
 export { createTrashWorker } from './trash.worker';
+export { createPlacesWorker } from './places.worker';
 export { createEmbedWorker, startEmbedWorker } from './embed.worker';
 export { createBackgroundTranscodeWorker, createTranscodeWorker } from './transcode.worker';
 export * from './worker.utils';
@@ -12,6 +13,7 @@ import { createBackgroundThumbnailWorker, createThumbnailWorker } from './thumbn
 import { createLlmWorker } from './llm.worker';
 import { createTrimWorker } from './trim.worker';
 import { createTrashWorker } from './trash.worker';
+import { createPlacesWorker } from './places.worker';
 import { startEmbedWorker } from './embed.worker';
 import { createBackgroundTranscodeWorker, createTranscodeWorker } from './transcode.worker';
 import { createWorkerLogger } from './worker.utils';
@@ -32,6 +34,7 @@ export function startAllWorkers() {
     const llmWorker = createLlmWorker();
     const trimWorker = createTrimWorker();
     const trashWorker = createTrashWorker();
+    const placesWorker = createPlacesWorker();
     const embedWorker = startEmbedWorker();
     const transcodeWorker = createTranscodeWorker();
     const backgroundTranscodeWorker = createBackgroundTranscodeWorker();
@@ -47,6 +50,7 @@ export function startAllWorkers() {
             llmWorker.close(),
             trimWorker.close(),
             trashWorker.close(),
+            placesWorker.close(),
             embedWorker?.close(),
             transcodeWorker.close(),
             backgroundTranscodeWorker.close(),

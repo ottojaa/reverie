@@ -15,7 +15,7 @@ interface Count {
 /** Document type as the rows show it: `photo` only for camera photos, otherwise the classifier category. */
 const typeExpr = sql<string>`(CASE WHEN ${isPhotoSql()} THEN 'photo' ELSE coalesce(d.document_category, 'other') END)`;
 const yearExpr = sql<string>`coalesce(extract(year FROM ${shownDateSql()})::text, 'unknown')`;
-const placeExpr = sql<string>`coalesce(nullif(concat_ws(', ', pm.city, pm.country), ''), 'none')`;
+const placeExpr = sql<string>`coalesce(nullif(pm.place, ''), 'none')`;
 const folderExpr = sql<string>`coalesce(f.path, 'none')`;
 
 async function countBy(vis: Visibility, expr: RawBuilder<string>, limit: number): Promise<Count[]> {

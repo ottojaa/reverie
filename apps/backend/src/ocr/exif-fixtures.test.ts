@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildExifJpeg } from '../testing/exif-fixture';
+import { useFixturePlaces } from '../testing/places-fixture';
 import { extractExifMetadata } from './exif-extractor';
 
 /** The extractor on real JPEG bytes, with a real (offline) geocoder: no mocks between the file and the result. */
@@ -24,6 +25,13 @@ const FULL = {
 } as const;
 
 describe('extractExifMetadata on fixture images', () => {
+    let removePlaces: () => void;
+
+    beforeAll(async () => {
+        removePlaces = await useFixturePlaces();
+    });
+    afterAll(() => removePlaces());
+
     it('reads every field of a fully tagged photo', async () => {
         const exif = await extractExifMetadata(await buildExifJpeg({ ...FULL, exposureTime: [1, 120], fNumber: [178, 100], focalLength: [686, 100] }));
 

@@ -24,8 +24,7 @@ export const DOCUMENT_ROW_COLUMNS = [
     'pm.camera_make as camera_make',
     'pm.camera_model as camera_model',
     'pm.lens_model as lens_model',
-    'pm.city as city',
-    'pm.country as country',
+    'pm.place as place',
 ] as const;
 
 export interface DocumentRowSource {
@@ -42,8 +41,7 @@ export interface DocumentRowSource {
     camera_make: string | null;
     camera_model: string | null;
     lens_model: string | null;
-    city: string | null;
-    country: string | null;
+    place: string | null;
 }
 
 export interface DocumentRow {
@@ -56,10 +54,8 @@ export interface DocumentRow {
     tags: string[];
 }
 
-export function toPlace(source: Pick<DocumentRowSource, 'city' | 'country'>): string | undefined {
-    const place = [source.city, source.country].filter(Boolean).join(', ');
-
-    return place === '' ? undefined : place;
+export function toPlace(source: Pick<DocumentRowSource, 'place'>): string | undefined {
+    return source.place || undefined;
 }
 
 /**

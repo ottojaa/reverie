@@ -1,29 +1,11 @@
-import { createRevGeocoder } from '@webkitty/geo-rev';
 import exifr from 'exifr';
+import { lookupPlace } from '../places/lookup-place';
+import { toPlaceColumns } from '../places/place-columns';
+import type { PhotoMetadataValues } from '../media/photo-metadata.repository';
 import { EXPOSURE_AND_TIME_TAGS, readCaptureTime, readExposureFacts } from './exif-tags';
 import type { ExifMetadata } from './types';
 
 export type { ExifMetadata };
-
-let geocoderPromise: ReturnType<typeof createRevGeocoder> | null = null;
-
-function getGeocoder() {
-    if (!geocoderPromise) {
-        geocoderPromise = createRevGeocoder();
-    }
-
-    return geocoderPromise;
-}
-
-const displayNames = new Intl.DisplayNames(['en'], { type: 'region' });
-
-function countryCodeToName(code: string): string {
-    try {
-        return displayNames.of(code.toUpperCase()) ?? code;
-    } catch {
-        return code;
-    }
-}
 
 /** An EXIF string field, trimmed; null when absent or blank (some devices write padding or empty tags). */
 function toExifText(value: unknown): string | null {
@@ -35,22 +17,14 @@ function toExifText(value: unknown): string | null {
     return text === '' ? null : text.slice(0, 200);
 }
 
-/** The city and country nearest a coordinate, from the bundled offline geocoder; nulls when none is close. */
-export async function lookupPlace(latitude: number, longitude: number): Promise<{ city: string | null; country: string | null }> {
-    const geocoder = await getGeocoder();
-    const geo = geocoder.lookup({ latitude, longitude });
-
-    if (!geo?.record) return { city: null, country: null };
-
-    return { city: geo.record.name, country: countryCodeToName(geo.record.countryCode) };
-}
-
 function emptyExifMetadata(): ExifMetadata {
     return {
         latitude: null,
         longitude: null,
+        district: null,
         city: null,
         country: null,
+        placeVersion: null,
         takenAt: null,
         takenAtOffset: null,
         cameraMake: null,
@@ -87,7 +61,8 @@ export async function extractExifMetadata(buffer: Buffer): Promise<ExifMetadata>
         if (Number.isFinite(exif.latitude) && Number.isFinite(exif.longitude)) {
             result.latitude = exif.latitude;
             result.longitude = exif.longitude;
-            Object.assign(result, await lookupPlace(exif.latitude, exif.longitude));
+            const { place_version, ...place } = await lookupPlace(exif.latitude, exif.longitude);
+            Object.assign(result, place, { placeVersion: place_version });
         }
 
         result.cameraMake = toExifText(exif.Make);
@@ -107,14 +82,13 @@ export async function extractExifMetadata(buffer: Buffer): Promise<ExifMetadata>
 }
 
 /** The `photo_metadata` columns to write for an image's EXIF: only the fields it has, or null when it has none at all. */
-export function toPhotoMetadataValues(exif: ExifMetadata | null | undefined): Record<string, string | number | boolean | Date> | null {
+export function toPhotoMetadataValues(exif: ExifMetadata | null | undefined): PhotoMetadataValues | null {
     if (!exif) return null;
 
     const values = {
         ...(exif.latitude != null && { latitude: exif.latitude }),
         ...(exif.longitude != null && { longitude: exif.longitude }),
-        ...(exif.city != null && { city: exif.city }),
-        ...(exif.country != null && { country: exif.country }),
+        ...toPlaceColumns({ district: exif.district, city: exif.city, country: exif.country, place_version: exif.placeVersion }),
         ...(exif.takenAt != null && { taken_at: exif.takenAt }),
         ...(exif.takenAtOffset != null && { taken_at_offset: exif.takenAtOffset }),
         ...(exif.cameraMake != null && { camera_make: exif.cameraMake }),

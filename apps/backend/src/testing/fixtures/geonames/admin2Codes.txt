@@ -1,0 +1,7 @@
+FI.01.011	Helsinki sub-region	Helsinki sub-region	9610677
+FI.07.071	Lahti	Lahti	9610689
+FJ.03.03	Cakaudrove Province	Cakaudrove Province	2197820
+SE.26.0180	Stockholms Kommun	Stockholms Kommun	2673723
+US.MA.017	Middlesex County	Middlesex County	4943909
+US.MA.025	Suffolk County	Suffolk County	4952349
+US.NY.061	New York County	New York County	5128594

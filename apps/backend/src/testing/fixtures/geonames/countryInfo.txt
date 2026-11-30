@@ -1,0 +1,5 @@
+DE	DEU	276	GM	Germany	Berlin	357021	83491249	EU	.de	EUR	Euro	49	#####	^(\d{5})$	de	2921044	CH,PL,NL,DK,BE,CZ,LU,FR,AT	
+FI	FIN	246	FI	Finland	Helsinki	337030	5646436	EU	.fi	EUR	Euro	358	#####	^(?:FI)*(\d{5})$	fi-FI,sv-FI,smn	660013	NO,RU,SE	
+FJ	FJI	242	FJ	Fiji	Suva	18270	933154	OC	.fj	FJD	Dollar	679			en-FJ,fj	2205218		
+SE	SWE	752	SW	Sweden	Stockholm	449964	10596620	EU	.se	SEK	Krona	46	### ##	^(?:SE)?\d{3}\s\d{2}$	sv-SE,se,sma,fi-SE	2661886	NO,FI	
+US	USA	840	US	United States	Washington	9629091	341784857	NA	.us	USD	Dollar	1	#####-####	^\d{5}(-\d{4})?$	en-US,es-US,haw,fr	6252001	CA,MX,CU	

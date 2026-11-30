@@ -23,6 +23,9 @@ export { getLlmQueue, addLlmJob, closeLlmQueue, type LlmJobData, type LlmJobResu
 // Trash purge queue
 export { getTrashQueue, scheduleTrashPurge, closeTrashQueue, type TrashPurgeJobResult } from './trash.queue';
 
+// Place backfill queue
+export { getPlacesQueue, schedulePlaceBackfill, closePlacesQueue, type PlaceBackfillData } from './places.queue';
+
 // Embed Queue
 export { getEmbedQueue, addEmbedJob, addEmbedBackfillJob, closeEmbedQueue, EMBED_JOBS, type EmbedJobData, type EmbedBackfillData } from './embed.queue';
 
@@ -49,6 +52,7 @@ import { closeThumbnailQueue } from './thumbnail.queue';
 import { closeLlmQueue } from './llm.queue';
 import { closeTrimQueue } from './trim.queue';
 import { closeTrashQueue } from './trash.queue';
+import { closePlacesQueue } from './places.queue';
 import { closeEmbedQueue } from './embed.queue';
 import { closeTranscodeQueue } from './transcode.queue';
 import { closeRedisConnections } from './redis';
@@ -61,6 +65,7 @@ export async function closeAllQueues(): Promise<void> {
         closeLlmQueue(),
         closeTrimQueue(),
         closeTrashQueue(),
+        closePlacesQueue(),
         closeEmbedQueue(),
         closeTranscodeQueue(),
         closeRedisConnections(),

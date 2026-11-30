@@ -65,7 +65,7 @@ describe('applySearchFilters', () => {
         expect(sql).toContain('"d"."size_bytes" >=');
         expect(sql).toContain('SELECT document_id FROM document_tags');
         expect(sql).toContain("llm.metadata->'entities'");
-        expect(sql).toContain('pm.country ILIKE');
+        expect(sql).toContain('"pm"."country" ILIKE');
     });
 
     it('restricts Photo to images, so videos and text files do not leak into it', () => {

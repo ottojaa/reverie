@@ -30,8 +30,7 @@ interface DocumentRow {
     llm_processing_type: string | null;
     folder_path: string | null;
     raw_text: string | null;
-    photo_city: string | null;
-    photo_country: string | null;
+    photo_place: string | null;
     relevance?: number | null;
 }
 
@@ -57,8 +56,7 @@ export async function fetchDocumentDetails(userId: string, ids: string[], parsed
         sql<string | null>`llm.metadata->>'type'`.as('llm_processing_type'),
         'f.path as folder_path',
         'ocr.raw_text',
-        'pm.city as photo_city',
-        'pm.country as photo_country',
+        'pm.place as photo_place',
     ]);
 
     const tsQuery = parsed.fullText ? buildPrefixTsQuery(parsed.fullText) : null;
@@ -160,8 +158,7 @@ function computeDisplayName(row: {
     llm_title: string | null;
     llm_summary: string | null;
     llm_processing_type: string | null;
-    photo_city: string | null;
-    photo_country: string | null;
+    photo_place: string | null;
 }): string {
     // 1. LLM title for text-processed documents and for images the image call has looked at
     if (row.llm_title && (row.llm_processing_type === 'text_summary' || row.llm_processing_type === 'image_understanding')) {
@@ -171,14 +168,12 @@ function computeDisplayName(row: {
     // 2. EXIF location + date for photos
     const isPhoto = row.document_category === 'photo' || row.document_category === 'screenshot' || row.document_category === 'graphic';
 
-    if (isPhoto && (row.photo_city || row.photo_country)) {
-        const location = row.photo_city ?? row.photo_country;
-
+    if (isPhoto && row.photo_place) {
         if (row.shown_date) {
-            return `Photo in ${location}, ${formatShortDate(row.shown_date)}`;
+            return `Photo in ${row.photo_place}, ${formatShortDate(row.shown_date)}`;
         }
 
-        return `Photo in ${location}`;
+        return `Photo in ${row.photo_place}`;
     }
 
     if (isPhoto && row.shown_date) {

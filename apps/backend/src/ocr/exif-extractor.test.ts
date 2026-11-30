@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const parse = vi.hoisted(() => vi.fn());
 
 vi.mock('exifr', () => ({ default: { parse } }));
-vi.mock('@webkitty/geo-rev', () => ({ createRevGeocoder: async () => ({ lookup: () => ({ record: { name: 'Helsinki', countryCode: 'FI' } }) }) }));
+vi.mock('../places/lookup-place', () => ({
+    lookupPlace: async () => ({ district: 'Kamppi', city: 'Helsinki', country: 'Finland', place_version: 'v1' }),
+}));
 
 import { extractExifMetadata, toPhotoMetadataValues } from './exif-extractor';
 import type { ExifMetadata } from './types';
@@ -11,8 +13,10 @@ import type { ExifMetadata } from './types';
 const EMPTY: ExifMetadata = {
     latitude: null,
     longitude: null,
+    district: null,
     city: null,
     country: null,
+    placeVersion: null,
     takenAt: null,
     takenAtOffset: null,
     cameraMake: null,
@@ -59,8 +63,10 @@ describe('extractExifMetadata: camera facts', () => {
 
         expect(await extractExifMetadata(Buffer.from('x'))).toMatchObject({
             latitude: 60.17,
+            district: 'Kamppi',
             city: 'Helsinki',
             country: 'Finland',
+            placeVersion: 'v1',
             takenAt: new Date('2025-06-01T10:00:00Z'),
             cameraMake: null,
         });
@@ -92,8 +98,10 @@ describe('toPhotoMetadataValues', () => {
             toPhotoMetadataValues({
                 latitude: 1,
                 longitude: 2,
+                district: 'Pokkinen',
                 city: 'Oulu',
                 country: 'Finland',
+                placeVersion: 'v1',
                 takenAt,
                 takenAtOffset: '+03:00',
                 cameraMake: 'Apple',
@@ -112,8 +120,10 @@ describe('toPhotoMetadataValues', () => {
         ).toEqual({
             latitude: 1,
             longitude: 2,
+            district: 'Pokkinen',
             city: 'Oulu',
             country: 'Finland',
+            place_version: 'v1',
             taken_at: takenAt,
             taken_at_offset: '+03:00',
             camera_make: 'Apple',
@@ -130,6 +140,19 @@ describe('toPhotoMetadataValues', () => {
             pixel_height: 3024,
         });
         expect(toPhotoMetadataValues({ ...EMPTY, lensModel: 'wide' })).toEqual({ lens_model: 'wide' });
+    });
+
+    it('writes all four place columns for a dataset answer, so an old district never stays under a new city', () => {
+        expect(toPhotoMetadataValues({ ...EMPTY, city: 'Sysmä', country: 'Finland', placeVersion: 'v1' })).toEqual({
+            district: null,
+            city: 'Sysmä',
+            country: 'Finland',
+            place_version: 'v1',
+        });
+    });
+
+    it('writes only the place that is known when no dataset named it, so nothing stored is erased', () => {
+        expect(toPhotoMetadataValues({ ...EMPTY, city: 'Kallio', country: 'Finland' })).toEqual({ city: 'Kallio', country: 'Finland' });
     });
 
     it('keeps a flash that did not fire and a zero-valued coordinate, which are facts rather than gaps', () => {

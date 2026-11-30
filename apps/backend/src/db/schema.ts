@@ -259,7 +259,14 @@ export interface PhotoMetadataTable {
     latitude: number | null;
     longitude: number | null;
     country: string | null;
+    /** The municipality. */
     city: string | null;
+    /** A neighbourhood of the city, only when one is close to the coordinate. */
+    district: string | null;
+    /** The place dataset that named district, city and country; the four are always written together. */
+    place_version: string | null;
+    /** Generated from district, city and country (migration 033). */
+    place: ColumnType<string | null, never, never>;
     /** The clock reading as if it were UTC; the instant is taken_at minus taken_at_offset when the offset is known. Photos and videos alike. */
     taken_at: Date | null;
     /** The UTC offset the capture clock was in ('+02:00'), when the file says so. */

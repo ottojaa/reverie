@@ -28,6 +28,8 @@ data class DocumentPhotoMetadata(
     val longitude: Double? = null,
     val city: String? = null,
     val country: String? = null,
+    // "Oulunkylä, Helsinki" or "Helsinki, Finland".
+    val place: String? = null,
     val taken_at: String? = null,
     // Camera and exposure facts from the file's EXIF; absent on photos stored before they were read.
     val camera_make: String? = null,
