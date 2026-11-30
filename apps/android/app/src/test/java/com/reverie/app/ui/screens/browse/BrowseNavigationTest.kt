@@ -76,6 +76,7 @@ class BrowseNavigationTest {
             links = LibraryLinks(
                 onOpenFolder = {}, onOpenList = { nav.navigate("kind") }, onOpenMyFiles = {}, onOpenFavourites = {}, onSearch = {},
                 onOpenTrash = {},
+                onOpenBackup = {},
             ),
             actions = LibraryActions(actions, actions, onLoadMore = {}, onNewFolder = {}, onFocusConsumed = {}),
             day = LibraryDay(today, zone),

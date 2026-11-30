@@ -9,6 +9,7 @@ import com.reverie.app.di.ApplicationScope
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
@@ -46,6 +47,22 @@ class ConnectivityMonitor @Inject constructor(
     }
         .distinctUntilChanged()
         .stateIn(scope, SharingStarted.Eagerly, currentlyOnline())
+
+    /** Whether the network in use is metered, or there is none, as that changes: what "Wi-Fi only" holds back for. */
+    fun observeMetered(): Flow<Boolean> = callbackFlow {
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+                trySend(!networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
+            }
+
+            override fun onLost(network: Network) {
+                trySend(true)
+            }
+        }
+        manager.registerDefaultNetworkCallback(callback)
+        trySend(manager.isActiveNetworkMetered)
+        awaitClose { manager.unregisterNetworkCallback(callback) }
+    }.distinctUntilChanged()
 
     fun currentlyOnline(): Boolean {
         val network = manager.activeNetwork ?: return false

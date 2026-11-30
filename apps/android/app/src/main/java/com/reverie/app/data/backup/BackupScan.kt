@@ -16,6 +16,10 @@ private const val RETRY_MAX_MS = 6 * 60 * 60_000L
 fun scanPending(items: List<BackupMedia>, bucketIds: Set<Long>, ledgerIds: Set<Long>, addedAfter: Long): List<BackupMedia> =
     items.filter { it.bucketId in bucketIds && it.addedAt >= addedAfter && it.id !in ledgerIds }
 
+/** The files parked as too big for a background run: they wait for one the user starts with the app open. */
+fun parkedIds(retries: List<BackupRetryEntity>): Set<Long> =
+    retries.filter { it.cutOffs >= CUT_OFF_PARKED }.map { it.mediaId }.toSet()
+
 /**
  * The pending files a pass may work on now, in the order to work on them: anything that was cut off
  * goes first (it gets a full run to itself), the rest keep [pending]'s newest-first order. Files

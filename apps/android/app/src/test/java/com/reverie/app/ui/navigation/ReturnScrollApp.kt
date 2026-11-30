@@ -26,6 +26,7 @@ import com.reverie.app.data.auth.TokenBundle
 import com.reverie.app.data.auth.TokenStore
 import com.reverie.app.data.backup.BackupMedia
 import com.reverie.app.data.backup.BackupMediaSource
+import com.reverie.app.data.backup.BackupProgressMonitor
 import com.reverie.app.data.backup.BackupScheduler
 import com.reverie.app.data.backup.BackupSettingsRepository
 import com.reverie.app.data.backup.BackupStatusSource
@@ -114,9 +115,10 @@ internal class ReturnScrollApp(private val context: Context, private val world: 
     )
 
     /** Backup is never switched on here, so the phone's photos are never asked for. */
+    private val backupSettings = BackupSettingsRepository(context)
     private val backup = BackupStatusSource(
-        BackupSettingsRepository(context), BackupScheduler(context), database.backupDao(), NoPhotos, context,
-        Dispatchers.Unconfined,
+        backupSettings, BackupScheduler(context), database.backupDao(), NoPhotos,
+        BackupProgressMonitor(backupSettings), deps.connectivity, context, Dispatchers.Unconfined,
     )
 
     fun close() {
@@ -158,6 +160,7 @@ internal class ReturnScrollApp(private val context: Context, private val world: 
                 onOpenFavourites = { nav.navigate(Routes.FAVOURITES) },
                 onSearch = {},
                 onOpenTrash = {},
+                onOpenBackup = {},
             ),
             onDocumentClick = { id, aspect, section -> nav.openDocument(entry, id, aspect, section) },
             account = {},

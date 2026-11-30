@@ -42,6 +42,10 @@ fun formatTimeOfDay(iso: String?): String? {
     }.getOrNull()
 }
 
+/** Local "HH:mm" of a moment given in epoch milliseconds. */
+fun formatClockTime(epochMillis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
+    Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalTime().format(timeOfDayFormatter)
+
 /**
  * Coarse "how long ago" for a detail row's secondary line: today / yesterday / N days ago /
  * N weeks ago; null once it's older than ~a month (the absolute date already carries it) or unparseable.

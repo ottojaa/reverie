@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
@@ -25,12 +26,27 @@ class BackupSettingsRepository internal constructor(private val store: DataStore
     @Inject
     constructor(@ApplicationContext context: Context) : this(context.backupDataStore)
 
-    val settings: Flow<BackupSettings> = store.data.map(::toBackupSettings)
+    /** Kept in the same file as [tally], which changes with every file backed up, so repeats are dropped. */
+    val settings: Flow<BackupSettings> = store.data.map(::toBackupSettings).distinctUntilChanged()
+
+    /** What the backup under way has done; empty when none is. */
+    val tally: Flow<BackupTally> = store.data.map { it.tally() }.distinctUntilChanged()
 
     suspend fun current(): BackupSettings = settings.first()
 
+    /** Turning backup off drops the backup under way. */
     suspend fun setEnabled(enabled: Boolean) {
-        store.edit { it[BackupKeys.enabled] = enabled }
+        store.edit {
+            it[BackupKeys.enabled] = enabled
+            if (!enabled) it.remove(BackupKeys.tally)
+        }
+    }
+
+    suspend fun updateTally(change: (BackupTally) -> BackupTally): BackupTally =
+        store.edit { it.putTally(change(it.tally())) }.tally()
+
+    suspend fun clearTally() {
+        store.edit { it.remove(BackupKeys.tally) }
     }
 
     /** Sets the albums to back up. One that was ticked or unticked is no longer new to the user. */
@@ -157,11 +173,12 @@ class BackupSettingsRepository internal constructor(private val store: DataStore
         store.edit { it[BackupKeys.serverWait] = Json.encodeToString(wait) }
     }
 
-    /** Takes [key] as the library backup now uploads to. A wait another server or user was told doesn't hold for it. */
+    /** Takes [key] as the library backup now uploads to. Another library's wait and tally don't hold for it. */
     suspend fun setLibraryKey(key: String) {
         store.edit {
             it[BackupKeys.libraryKey] = key
             it.remove(BackupKeys.serverWait)
+            it.remove(BackupKeys.tally)
         }
     }
 }

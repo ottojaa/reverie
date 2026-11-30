@@ -89,7 +89,7 @@ class MediaStoreBackupTransport @Inject constructor(
     override suspend fun checkContent(files: List<CheckContentFile>): List<CheckContentResult> =
         reportingNetwork { documentsApi.checkContentInBatches(DocumentScope.All, files) }
 
-    override suspend fun upload(media: BackupMedia, folderId: String): String? {
+    override suspend fun upload(media: BackupMedia, folderId: String, onProgress: (sent: Long, total: Long) -> Unit): String? {
         val uri = media.toUri()
         val response = try {
             uploadApi.uploadStream(
@@ -102,6 +102,7 @@ class MediaStoreBackupTransport @Inject constructor(
                 size = media.sizeBytes.takeIf { it > 0 },
                 // A backup must not slow down what the user uploads by hand.
                 lane = "background",
+                onProgress = onProgress,
                 // Same opener as the hash, so what is uploaded is what was checked (original, GPS included).
                 openStream = { openForUpload(uri, media.mimeType) },
             )

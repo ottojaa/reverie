@@ -51,6 +51,7 @@ class UploadApi @Inject constructor(
      * disk. [size] is the byte count when known; null sends the body without a declared length.
      * [openStream] is called once per attempt and the stream is closed when the body has been sent.
      * [lane] `background` has the server process the file behind everything else; null means normally.
+     * [onProgress] hears how many bytes have been sent.
      */
     suspend fun uploadStream(
         sessionId: String,
@@ -60,6 +61,7 @@ class UploadApi @Inject constructor(
         conflictStrategy: String?,
         size: Long?,
         lane: String? = null,
+        onProgress: (sent: Long, total: Long) -> Unit = { _, _ -> },
         openStream: () -> InputStream,
     ): UploadResponse = submit(
         sessionId = sessionId,
@@ -69,7 +71,7 @@ class UploadApi @Inject constructor(
         conflictStrategy = conflictStrategy,
         size = size,
         body = { openStream().toByteReadChannel() },
-        onProgress = { _, _ -> },
+        onProgress = { sent, total -> onProgress(sent, total) },
         lane = lane,
         // A big video can take far longer than the client's 60 s request limit; the socket limit still catches a stalled transfer.
         unlimitedRequestTime = true,

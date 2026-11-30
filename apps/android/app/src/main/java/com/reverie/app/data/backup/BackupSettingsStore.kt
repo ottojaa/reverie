@@ -26,6 +26,7 @@ internal object BackupKeys {
     val lastSuccessAt = longPreferencesKey("last_success_at")
     val lastError = stringPreferencesKey("last_error")
     val serverWait = stringPreferencesKey("server_wait")
+    val tally = stringPreferencesKey("tally")
     val libraryKey = stringPreferencesKey("library_key")
     val version = intPreferencesKey("settings_version")
 }
@@ -67,6 +68,13 @@ internal fun Preferences.albumProblems(): Map<Long, AlbumBlock> =
 
 internal fun MutablePreferences.putAlbumProblems(problems: Map<Long, AlbumBlock>) {
     this[BackupKeys.albumProblems] = Json.encodeToString(problems)
+}
+
+internal fun Preferences.tally(): BackupTally =
+    this[BackupKeys.tally]?.let { Json.decodeFromString<BackupTally>(it) } ?: BackupTally()
+
+internal fun MutablePreferences.putTally(tally: BackupTally) {
+    this[BackupKeys.tally] = Json.encodeToString(tally)
 }
 
 private const val SETTINGS_VERSION = 1

@@ -50,7 +50,7 @@ class ReorderShortcutsTest {
             LibraryBody(
                 state = state,
                 marks = LibraryMarks(favouriteCount = 5, shortcutOrder = order),
-                links = LibraryLinks({}, {}, {}, {}, {}, {}),
+                links = LibraryLinks({}, {}, {}, {}, {}, {}, {}),
                 actions = LibraryActions(
                     rows, rows, onLoadMore = {}, onNewFolder = {}, onFocusConsumed = {},
                     // What the view model does with a move, without the disk.
