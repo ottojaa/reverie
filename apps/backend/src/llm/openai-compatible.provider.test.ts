@@ -24,7 +24,7 @@ const ANALYSIS = {
 };
 const IMAGE_ANSWER = {
     kind: 'screenshot',
-    app_or_source: 'Lunamux terminal',
+    app_or_source: 'Terminal',
     title: 'Terminal',
     summary: 'A terminal.',
     document_type: null,

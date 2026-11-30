@@ -16,10 +16,11 @@ import { groundEntities } from './entity-grounding';
 import { prepareImageForModel, understandImage } from './image-call';
 import type { LookKind } from './image-look';
 import { buildImagePrompt } from './image-prompt';
+import { fetchKnownSources } from './known-sources';
 import type { LlmEntity } from './llm-response.schema';
 import { upsertLlmResult, updateSearchIndex } from './llm-store';
 import { isCapabilityAvailable } from './provider-config';
-import { sanitizeTag } from './tag-sanitizer';
+import { toSourceKey, toSourceName, withAppOrSource } from './source-names';
 import { buildSpellingCorrector, correctText, type SpellingCorrector } from './spelling-corrector';
 import type { DocumentLlmResult, EnhancedMetadata } from './types';
 
@@ -43,26 +44,17 @@ export function toCategoryAfterLook(kind: LookKind, documentType: string | null)
     return documentType && documentType !== 'other' ? documentType : KIND_TO_CATEGORY[kind];
 }
 
-/** The app or source goes in as an entity and as the first tag, so it is searchable like any other. */
 /**
- * The app or source as it is stored: cleaned the way a tag is, so the metadata, the entity and the tag all hold the same
- * text. One the tag rules reject (too long, too many words) is dropped everywhere, not kept in the metadata alone: the
- * web chip searches by it as a tag.
+ * The app or source as it is stored: cleaned the way a tag is, without a trailing "app", and in the library's existing
+ * spelling when it has one, so the metadata, the entity and the tag all hold the same text. One the tag rules reject (too
+ * long, too many words) is dropped everywhere, not kept in the metadata alone: the web chip searches by it as a tag.
  */
-function toAppOrSource(raw: string | null): string | undefined {
-    return (raw === null ? null : sanitizeTag(raw)) ?? undefined;
-}
+function toAppOrSource(raw: string | null, known: ReadonlyMap<string, string>): string | undefined {
+    const name = raw === null ? null : toSourceName(raw);
 
-function addAppOrSource(name: string | undefined, entities: Entity[], tags: string[]): { entities: Entity[]; tags: string[] } {
-    if (!name) return { entities, tags };
+    if (name === null) return undefined;
 
-    const known = entities.some((entity) => entity.canonical_name.toLowerCase() === name.toLowerCase());
-    const entity: Entity = { type: 'product', raw_text: name, canonical_name: name };
-
-    return {
-        entities: known ? entities : [...entities, entity],
-        tags: [name, ...tags.filter((tag) => tag.toLowerCase() !== name.toLowerCase())],
-    };
+    return known.get(toSourceKey(name)) ?? name;
 }
 
 /**
@@ -100,11 +92,17 @@ export async function processImageUnderstanding(document: Document, ocrResult: O
     assertFitsInMemory(document.size_bytes, 'describe');
 
     const image = await prepareImageForModel(await getStorageService().getFile(document.file_path));
-    const prompt = buildImagePrompt({ filename: document.original_filename, kind: look, ocrResult: ocrResult ?? null });
+    const known = await fetchKnownSources(db, document.user_id, document.id);
+    const prompt = buildImagePrompt({
+        filename: document.original_filename,
+        kind: look,
+        ocrResult: ocrResult ?? null,
+        knownSources: [...known.values()],
+    });
     const { result, tokenCount } = await understandImage(image, prompt, { lane: document.processing_lane });
     const { entities: checked, fix } = checkAgainstOcr(result.entities, ocrResult);
-    const appOrSource = toAppOrSource(result.app_or_source);
-    const withApp = addAppOrSource(appOrSource, checked, result.tags.map(fix));
+    const appOrSource = toAppOrSource(result.app_or_source, known);
+    const withApp = withAppOrSource(appOrSource, checked, result.tags.map(fix));
     const summary = fix(result.summary);
     const topics = result.topics.map(fix);
     const title = result.title ? fix(result.title) : null;
