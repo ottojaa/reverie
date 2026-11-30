@@ -35,7 +35,7 @@ import { checkLlmEligibility } from '../llm/eligibility';
 import { shutdownPaddleOcr } from '../ocr/paddleocr.client';
 import { addOcrJob, closeAllQueues, getLlmQueue } from '../queues';
 import { dbProxy } from '../testing/db-proxy.js';
-import { HAS_LIBREOFFICE, NO_LIBREOFFICE_REASON, OFFICE_FIXTURES, readOfficeFixture } from '../testing/libreoffice';
+import { HAS_LIBREOFFICE, OFFICE_FIXTURES, readOfficeFixture } from '../testing/libreoffice';
 import { toPdf } from '../testing/pdf-fixture';
 import type { QueueEnv } from '../testing/queue-env.js';
 import { seedDocument, seedUser } from '../testing/seed.js';
@@ -183,7 +183,7 @@ describeDb('OCR of Office documents', () => {
         );
     });
 
-    describe.skipIf(!HAS_LIBREOFFICE)(`converted by LibreOffice (${NO_LIBREOFFICE_REASON})`, () => {
+    describe.skipIf(!HAS_LIBREOFFICE)('converted by LibreOffice', () => {
         it.each(OFFICE_FIXTURES)(
             'gives $name its text, which makes it eligible for the AI step',
             async ({ name, mime, words }) => {

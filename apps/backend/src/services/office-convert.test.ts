@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NonRetryableJobError } from '../jobs/job.types';
 import { extractPdfTextLayer } from '../ocr/pdf-text-layer';
-import { HAS_LIBREOFFICE, NO_LIBREOFFICE_REASON, OFFICE_FIXTURES, readOfficeFixture } from '../testing/libreoffice';
+import { HAS_LIBREOFFICE, OFFICE_FIXTURES, readOfficeFixture } from '../testing/libreoffice';
 import { toPdf } from '../testing/pdf-fixture';
 import { convertOfficeToPdf } from './office-convert';
 
@@ -115,7 +115,7 @@ describe('convertOfficeToPdf', () => {
     });
 });
 
-describe.skipIf(!HAS_LIBREOFFICE)(`text of Office files converted by LibreOffice (${NO_LIBREOFFICE_REASON})`, () => {
+describe.skipIf(!HAS_LIBREOFFICE)('text of Office files converted by LibreOffice', () => {
     it.each(OFFICE_FIXTURES)(
         'reads the words in $name',
         async ({ name, words }) => {

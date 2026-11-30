@@ -16,7 +16,8 @@ function findLibreOffice(): boolean {
 
 export const HAS_LIBREOFFICE = findLibreOffice();
 
-export const NO_LIBREOFFICE_REASON = 'skipped without LibreOffice: put soffice on PATH or set LIBREOFFICE_BIN';
+// A skipped test is only counted in the output, so the reason is said here.
+if (!HAS_LIBREOFFICE) console.warn('Skipping the tests that need LibreOffice: put soffice on PATH or set LIBREOFFICE_BIN');
 
 /** The committed fixtures, with words each one holds. */
 export const OFFICE_FIXTURES = [
