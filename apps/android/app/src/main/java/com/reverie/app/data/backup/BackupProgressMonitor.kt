@@ -2,9 +2,9 @@ package com.reverie.app.data.backup
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -24,12 +24,16 @@ class BackupProgressMonitor @Inject constructor(private val settings: BackupSett
     private val live = MutableStateFlow<Live?>(null)
 
     /**
-     * Null while no pass has files in hand. Of several uploads side by side, the one that started first is
-     * shown until it ends, so the name doesn't jump between them.
+     * What the latest pass had in hand, kept after it ends so the next one has it to show while it looks for
+     * its files. Null before a first pass, and once the backup is finished or its stored count dropped (backup
+     * switched off, library changed). Of several uploads side by side, the one that started first is shown
+     * until it ends, so the name doesn't jump between them.
      */
-    val progress: Flow<BackupProgress?> = live
-        .map { state -> state?.let { BackupProgress(it.tally, it.total, it.sending.firstOrNull()?.upload) } }
-        .distinctUntilChanged()
+    val progress: Flow<BackupProgress?> = combine(live, settings.tally) { state, stored ->
+        state
+            ?.takeUnless { it.tally.done > 0 && stored.done == 0 }
+            ?.let { BackupProgress(it.tally, it.total, it.sending.firstOrNull()?.upload) }
+    }.distinctUntilChanged()
 
     /** A pass has [queue] ahead of it. */
     suspend fun queued(queue: Collection<BackupMedia>) {
@@ -40,7 +44,8 @@ class BackupProgressMonitor @Inject constructor(private val settings: BackupSett
     /** Adds one file's outcome to the tally. */
     suspend fun count(outcome: (BackupTally) -> BackupTally) {
         val tally = settings.updateTally(outcome)
-        live.update { it?.copy(tally = tally) }
+        // Of uploads side by side, an earlier count can get here after a later one.
+        live.update { state -> state?.copy(tally = maxOf(tally, state.tally, compareBy(BackupTally::done))) }
     }
 
     /** Shows [media] as going up while [send] runs; [send] reports the bytes sent, from any thread. */
@@ -59,9 +64,9 @@ class BackupProgressMonitor @Inject constructor(private val settings: BackupSett
         settings.clearTally()
     }
 
-    /** The pass is over, with the backup finished or not. */
+    /** The pass is over, with the backup finished or not: nothing is going up any more. */
     fun endPass() {
-        live.value = null
+        live.update { it?.copy(sending = emptyList()) }
     }
 
     private fun showSent(mediaId: Long, percent: Int?) = live.update { state ->

@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -227,6 +229,20 @@ class BackupStatusTest {
             phone.now = 68_000
             phone.checks.value = 1
             assertEquals(BackupStatus.NeedsAttention, phone.status)
+        }
+
+    @Test fun `the server's wait running out is said with nothing else changing`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val phone = watch {
+                settings.value = ready.copy(serverWait = ServerWait(since = 10_000, lengthMs = 60_000))
+                photos = listOf(photo(2), photo(1))
+            }
+
+            phone.now = 70_000
+            advanceTimeBy(60_000)
+            runCurrent()
+
+            assertEquals(BackupStatus.Waiting(1), phone.status)
         }
 
     @Test fun `being off Wi-Fi is said ahead of the server's wait`() = runTest(UnconfinedTestDispatcher()) {

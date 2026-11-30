@@ -8,12 +8,13 @@ import com.reverie.app.di.IoDispatcher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -84,7 +85,7 @@ private data class Snapshot(
 /**
  * The status as it changes. The phone's photos are only read when nothing else decides the answer, and
  * are read again whenever [BackupSignals.checks] emits (a photo taken since the last look is a file
- * waiting). A run's progress changes many times a second, so it is added last and reads nothing.
+ * waiting). Nothing announces the end of a wait the server asked for, so it is timed here. A run's progress changes many times a second, so it is added last and reads nothing.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun backupStatus(
@@ -93,15 +94,12 @@ internal fun backupStatus(
     loadMedia: suspend () -> List<BackupMedia>,
     now: () -> Long,
 ): Flow<BackupStatus> = snapshots(signals)
-    .mapLatest { snapshot ->
-        val settings = snapshot.settings
-        val config = settings.toConfig()
-        when {
-            !settings.enabled -> BackupStatus.Off
-            config == null -> BackupStatus.NotSetUp
-            snapshot.isRunning -> BackupStatus.Running()
-            settings.hasAlbumProblem || access() != MediaAccess.Full -> BackupStatus.NeedsAttention
-            else -> photoStatus(snapshot, config, loadMedia, now)
+    .transformLatest { snapshot ->
+        while (true) {
+            val status = toStatus(snapshot, access, loadMedia, now)
+            emit(status)
+            val busy = (status as? BackupStatus.Paused)?.reason as? PauseReason.ServerBusy ?: break
+            delay(busy.resumesAt - now())
         }
     }
     .combine(signals.progress) { status, progress ->
@@ -114,6 +112,23 @@ private fun snapshots(signals: BackupSignals): Flow<Snapshot> {
     val files = combine(signals.ledgerIds, signals.retries, signals.tally, ::Triple)
     return combine(run, files, signals.checks) { (settings, running, metered), (uploaded, retries, tally), _ ->
         Snapshot(settings, running, metered, uploaded.toSet(), parkedIds(retries), tally)
+    }
+}
+
+private suspend fun toStatus(
+    snapshot: Snapshot,
+    access: () -> MediaAccess,
+    loadMedia: suspend () -> List<BackupMedia>,
+    now: () -> Long,
+): BackupStatus {
+    val settings = snapshot.settings
+    val config = settings.toConfig()
+    return when {
+        !settings.enabled -> BackupStatus.Off
+        config == null -> BackupStatus.NotSetUp
+        snapshot.isRunning -> BackupStatus.Running()
+        settings.hasAlbumProblem || access() != MediaAccess.Full -> BackupStatus.NeedsAttention
+        else -> photoStatus(snapshot, config, loadMedia, now)
     }
 }
 

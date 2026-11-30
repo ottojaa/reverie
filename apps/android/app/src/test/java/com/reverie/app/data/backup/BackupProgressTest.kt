@@ -58,7 +58,8 @@ class BackupProgressTest {
         assertEquals(PassEnd.OutOfTime, pass(budgetMs = 1_000))
         assertEquals(showing(1, BackupTally(), total = 5), shown[1])
         assertEquals(BackupTally(uploaded = 3), settings.tally.first())
-        assertNull(monitor.progress.first())
+        // Between passes the count stays, with nothing going up.
+        assertEquals(BackupProgress(BackupTally(uploaded = 3), total = 5), monitor.progress.first())
 
         assertEquals(PassEnd.Completed, pass())
         assertEquals(showing(4, BackupTally(uploaded = 3), total = 5), shown[4])
@@ -159,6 +160,16 @@ class BackupProgressTest {
         settings.updateTally { it.withUploaded(1) }
         settings.setLibraryKey("another")
         assertEquals(BackupTally(), settings.tally.first())
+    }
+
+    @Test fun `a count dropped between passes takes what was on show with it`() = runTest {
+        setUp()
+        transport.uploadCost = 600
+        pass(budgetMs = 1_000)
+
+        settings.setLibraryKey("another")
+
+        assertNull(monitor.progress.first())
     }
 
     @Test fun `counting a file does not announce the settings again`() = runTest(UnconfinedTestDispatcher()) {
