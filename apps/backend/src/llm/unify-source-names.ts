@@ -102,7 +102,7 @@ function toReport(changes: Change[]): string {
     }
 
     return [...counts]
-        .sort(([a], [b]) => a.localeCompare(b))
+        .sort(([a], [b]) => a.localeCompare(b, 'en'))
         .map(([line, count]) => `${line}  (documents: ${count})\n`)
         .join('');
 }

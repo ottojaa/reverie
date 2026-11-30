@@ -66,7 +66,7 @@ export type LlmDocumentType = z.infer<typeof LlmDocumentTypeSchema>;
  */
 export const LlmImageUnderstandingSchema = z.object({
     kind: z.enum(['screenshot', 'document', 'receipt', 'diagram']),
-    // The app, site or source the picture shows ("Lunamux terminal", "Gmail", "Nordea statement"); null when there is none.
+    // The app, site or source the picture shows ("Gmail", "Wikipedia", "IKEA"); null when there is none.
     app_or_source: z.string().nullable(),
     title: z.string().nullable(),
     summary: z.string(),
