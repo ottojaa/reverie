@@ -14,7 +14,7 @@ export { getImageSize, isProcessableImage, preprocessImage, validateImageForOcr 
 // Text detection
 export { detectTextPresence, shouldFlagForReview, shouldSkipLlmProcessing } from './text-detector';
 
-// Text extraction (PDF/TXT)
+// Text extraction (PDF/Office/TXT)
 export { isTextExtractable } from './text-extractor';
 
 // Category classification (non-text images only)

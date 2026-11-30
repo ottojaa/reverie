@@ -1,18 +1,16 @@
 import type { ProcessingLane } from '@reverie/shared';
-import { mkdtemp, rm, writeFile } from 'fs/promises';
-import { tmpdir } from 'os';
-import { join } from 'path';
 import { env } from '../config/env';
 import { db } from '../db/kysely';
 import type { Document } from '../db/schema';
-import { assertFitsInMemory, getStorageService, MAX_IN_MEMORY_FILE_BYTES } from '../services/storage.service';
+import { assertFitsInMemory, getStorageService } from '../services/storage.service';
 import { classifyNonTextImage, detectScreenshot } from './category-classifier';
 import { extractExifMetadata } from './exif-extractor';
 import { getImageMetadata, getImageSize, isProcessableImage, preprocessImage, validateImageForOcr } from './image-preprocessor';
-import { recognizeFromFilePath, recognizeText as recognizeWithPaddleOcr } from './paddleocr.client';
+import { handleNonImageFile } from './non-image-file';
+import { saveOcrResult } from './ocr-store';
+import { recognizeText as recognizeWithPaddleOcr } from './paddleocr.client';
 import { recognizeText as recognizeWithTesseract, terminateWorker } from './tesseract.client';
 import { detectTextPresence, shouldFlagForReview, shouldSkipLlmProcessing } from './text-detector';
-import { extractTextFromBuffer, isTextExtractable } from './text-extractor';
 import { logOcrTimings } from './timings';
 import type { DocumentCategory, OcrOutput, OcrProcessingResult } from './types';
 
@@ -165,122 +163,6 @@ export async function processDocument(documentId: string, options: ProcessDocume
     logOcrTimings(documentId, timings);
 
     return result;
-}
-
-/**
- * Handle non-image files: PDF (via PaddleOCR) or TXT/MD/CSV (direct extraction)
- */
-async function handleNonImageFile(documentId: string, document: Document, lane: ProcessingLane | undefined): Promise<OcrProcessingResult> {
-    const category = document.mime_type.startsWith('video/') ? 'video' : 'other';
-    const baseResult: OcrProcessingResult = {
-        rawText: '',
-        confidenceScore: 0,
-        textDensity: 0,
-        hasMeaningfulText: false,
-        category,
-        needsReview: false,
-        ocrEngine: 'none',
-    };
-
-    if (!isTextExtractable(document.mime_type)) {
-        await saveOcrResult(documentId, baseResult);
-
-        return baseResult;
-    }
-
-    // Text extraction needs the whole file in memory; skip files too big for that
-    if (Number(document.size_bytes) > MAX_IN_MEMORY_FILE_BYTES) {
-        await saveOcrResult(documentId, baseResult);
-
-        return baseResult;
-    }
-
-    const storageService = getStorageService();
-    const buffer = await storageService.getFile(document.file_path);
-
-    // PDF: PaddleOCR only (skip when tesseract)
-    if (document.mime_type === 'application/pdf') {
-        if (env.OCR_ENGINE !== 'paddleocr') {
-            await saveOcrResult(documentId, baseResult);
-
-            return baseResult;
-        }
-
-        const tempDir = await mkdtemp(join(tmpdir(), 'reverie-pdf-'));
-        const tempPath = join(tempDir, `input-${Date.now()}.pdf`);
-        await writeFile(tempPath, buffer);
-
-        try {
-            const ocrOutput = await recognizeFromFilePath(tempPath, lane);
-            const result: OcrProcessingResult = {
-                ...baseResult,
-                rawText: ocrOutput.text,
-                confidenceScore: ocrOutput.confidence,
-                hasMeaningfulText: ocrOutput.text.trim().length > 0,
-                ocrEngine: ocrOutput.engine ?? 'paddleocr',
-            };
-            await saveOcrResult(documentId, result);
-
-            return result;
-        } finally {
-            await rm(tempDir, { recursive: true, force: true }).catch(() => {});
-        }
-    }
-
-    // TXT/MD/CSV: direct text extraction
-    const { text } = await extractTextFromBuffer(buffer, document.mime_type);
-    const result: OcrProcessingResult = {
-        ...baseResult,
-        rawText: text,
-        confidenceScore: 100,
-        hasMeaningfulText: text.trim().length > 0,
-        ocrEngine: 'text_extract',
-    };
-    await saveOcrResult(documentId, result);
-
-    return result;
-}
-
-/**
- * Save OCR result to database
- */
-async function saveOcrResult(documentId: string, result: OcrProcessingResult): Promise<void> {
-    // Upsert OCR result
-    const existing = await db.selectFrom('ocr_results').select('id').where('document_id', '=', documentId).executeTakeFirst();
-
-    if (existing) {
-        await db
-            .updateTable('ocr_results')
-            .set({
-                raw_text: result.rawText,
-                confidence_score: result.confidenceScore,
-                metadata: null, // Metadata now comes from LLM phase
-                ocr_engine: result.ocrEngine,
-            })
-            .where('document_id', '=', documentId)
-            .execute();
-    } else {
-        await db
-            .insertInto('ocr_results')
-            .values({
-                document_id: documentId,
-                raw_text: result.rawText,
-                confidence_score: result.confidenceScore,
-                metadata: null,
-                ocr_engine: result.ocrEngine,
-            })
-            .execute();
-    }
-
-    // Update document
-    await db
-        .updateTable('documents')
-        .set({
-            ocr_status: 'complete',
-            document_category: result.category,
-        })
-        .where('id', '=', documentId)
-        .execute();
 }
 
 /**

@@ -7,6 +7,7 @@
 
 import { env } from '../config/env';
 import type { Document, OcrResult } from '../db/schema';
+import { isOfficeFile } from '../services/thumbnail-strategy';
 import type { FileCategory, LlmEligibility, LlmSkipReason, SkippedMetadata } from './types';
 
 /**
@@ -51,7 +52,7 @@ export function checkLlmEligibility(
     }
 
     // 2. Check file type
-    const category = getFileCategory(document.mime_type);
+    const category = getFileCategory(document.mime_type, document.original_filename);
 
     if (category === 'binary' || category === 'media') {
         return {
@@ -124,16 +125,16 @@ export function checkLlmEligibility(
 }
 
 /**
- * Categorize a file by its MIME type
+ * Categorize a file by its MIME type; an Office document may be known only by its filename's extension
  */
-export function getFileCategory(mimeType: string): FileCategory {
+export function getFileCategory(mimeType: string, filename: string): FileCategory {
     if (mimeType.startsWith('image/')) return 'image';
 
     if (mimeType.startsWith('video/') || mimeType.startsWith('audio/')) return 'media';
 
     if (mimeType === 'application/pdf') return 'document';
 
-    if (mimeType.startsWith('application/vnd.openxmlformats')) return 'document'; // Office docs
+    if (isOfficeFile(mimeType, filename)) return 'document';
 
     if (mimeType === 'text/plain' || mimeType === 'text/markdown' || mimeType === 'text/csv') return 'text';
 
