@@ -439,49 +439,29 @@ async function suggestCategories(prefix: string, limit: number, { userId, privat
 }
 
 /**
- * Suggest locations (cities and countries from photo metadata)
+ * Suggest locations (cities, districts and countries from photo metadata)
  */
 async function suggestLocations(prefix: string, limit: number, { userId, privateFolderIds, folderId }: SuggestScope): Promise<string[]> {
     const pattern = `%${prefix}%`;
 
-    const citiesQuery = db
-        .selectFrom('photo_metadata as pm')
-        .innerJoin('documents as d', 'd.id', 'pm.document_id')
-        .select('pm.city')
-        .distinct()
-        .where('d.user_id', '=', userId)
-        .where('pm.city', 'is not', null)
-        .where('pm.city', 'ilike', pattern)
-        .where(withinFolderSql('d.folder_id', userId, folderId))
-        .orderBy('pm.city', 'asc')
-        .limit(limit);
+    function fetchNames(column: 'pm.city' | 'pm.district' | 'pm.country') {
+        const query = db
+            .selectFrom('photo_metadata as pm')
+            .innerJoin('documents as d', 'd.id', 'pm.document_id')
+            .select((eb) => eb.ref(column).as('name'))
+            .distinct()
+            .where('d.user_id', '=', userId)
+            .where(column, 'is not', null)
+            .where(column, 'ilike', pattern)
+            .where(withinFolderSql('d.folder_id', userId, folderId))
+            .orderBy(column, 'asc')
+            .limit(limit);
 
-    const countriesQuery = db
-        .selectFrom('photo_metadata as pm')
-        .innerJoin('documents as d', 'd.id', 'pm.document_id')
-        .select('pm.country')
-        .distinct()
-        .where('d.user_id', '=', userId)
-        .where('pm.country', 'is not', null)
-        .where('pm.country', 'ilike', pattern)
-        .where(withinFolderSql('d.folder_id', userId, folderId))
-        .orderBy('pm.country', 'asc')
-        .limit(limit);
-
-    const [cities, countries] = await Promise.all([
-        excludeTrashed(excludePrivateDocuments(citiesQuery, privateFolderIds, 'd.'), 'd.').execute(),
-        excludeTrashed(excludePrivateDocuments(countriesQuery, privateFolderIds, 'd.'), 'd.').execute(),
-    ]);
-
-    const results = new Set<string>();
-
-    for (const row of cities) {
-        if (row.city) results.add(row.city);
+        return excludeTrashed(excludePrivateDocuments(query, privateFolderIds, 'd.'), 'd.').execute();
     }
 
-    for (const row of countries) {
-        if (row.country) results.add(row.country);
-    }
+    const found = await Promise.all([fetchNames('pm.city'), fetchNames('pm.district'), fetchNames('pm.country')]);
+    const names = found.flat().flatMap((row) => (row.name ? [row.name] : []));
 
-    return Array.from(results).slice(0, limit);
+    return Array.from(new Set(names)).slice(0, limit);
 }

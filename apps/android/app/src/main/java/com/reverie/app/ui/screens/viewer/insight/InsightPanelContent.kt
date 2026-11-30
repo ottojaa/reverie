@@ -147,9 +147,7 @@ private fun InsightSummarySection(
  * "Helsinki, Finland" rather than a camera-roll filename), else the filename, else the category.
  */
 private fun fallbackTitle(document: DocumentDto): String {
-    val place = listOfNotNull(document.photo_metadata?.city, document.photo_metadata?.country)
-        .joinToString(", ")
-        .ifBlank { null }
+    val place = document.photo_metadata?.let(::placeName)
     val isVisual = document.document_category in DocumentCategory.NON_TEXT ||
         document.mime_type.startsWith("image/") ||
         document.mime_type.startsWith("video/")
@@ -167,9 +165,13 @@ private fun LocationSection(photo: DocumentPhotoMetadata?) {
     LocationMapCard(latitude = photo.latitude, longitude = photo.longitude, placeName = label)
 }
 
-/** "city, country" when present, else formatted coordinates, else null (no card). Ports web toLocationText. */
+/** The server's place text, else "city, country" from a server that sends none. */
+internal fun placeName(photo: DocumentPhotoMetadata): String? =
+    photo.place?.ifBlank { null } ?: listOfNotNull(photo.city, photo.country).joinToString(", ").ifBlank { null }
+
+/** The place name when present, else formatted coordinates, else null (no card). Ports web toLocationText. */
 private fun locationLabel(photo: DocumentPhotoMetadata): String? {
-    val place = listOfNotNull(photo.city, photo.country).joinToString(", ").ifBlank { null }
+    val place = placeName(photo)
     if (place != null) return place
     val lat = photo.latitude
     val lng = photo.longitude

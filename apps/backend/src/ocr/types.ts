@@ -63,8 +63,12 @@ export interface OcrProcessingResult {
 export interface ExifMetadata {
     latitude: number | null;
     longitude: number | null;
+    district: string | null;
+    /** The municipality. */
     city: string | null;
     country: string | null;
+    /** The place dataset that named the three above; null when none did. */
+    placeVersion: string | null;
     /** The capture clock reading as if it were UTC (see `takenAtOffset`). */
     takenAt: Date | null;
     /** The UTC offset the capture clock was in ('+02:00'), when the file says so. */

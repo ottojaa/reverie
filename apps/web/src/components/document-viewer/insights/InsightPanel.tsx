@@ -35,7 +35,8 @@ function Section({ delay, className, children }: { delay: number; className?: st
 function toLocationText(photo: Document['photo_metadata']): string | null {
     if (!photo) return null;
 
-    const place = [photo.city, photo.country].filter(Boolean).join(', ');
+    // `place` is absent from a server that predates it.
+    const place = photo.place || [photo.city, photo.country].filter(Boolean).join(', ');
 
     if (place) return place;
 

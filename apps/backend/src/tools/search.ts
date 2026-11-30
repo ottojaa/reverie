@@ -24,7 +24,7 @@ const searchSchema = z.object({
     formats: z.array(z.string().min(1).max(10)).optional().describe('File formats, e.g. pdf, jpg'),
     date: z.string().max(40).optional().describe('Document date: 2024, 2022-2024, 2024-01..2024-06, 2024-07-15, 2024-07-01..2024-07-15 or last-month'),
     uploaded: z.string().max(40).optional().describe('Upload date, same forms as date'),
-    location: z.string().max(100).optional().describe('City or country of a photo'),
+    location: z.string().max(100).optional().describe('District, city or country of a photo'),
     folder: z.string().max(300).optional().describe('A folder by its whole path (starts with /) or its name, ignoring case. Includes everything beneath it.'),
     folder_id: z.string().uuid().optional().describe('Only documents in this folder and the folders beneath it'),
     similar_to: z

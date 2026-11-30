@@ -139,6 +139,7 @@ async function processOcrJob(job: Job<OcrJobData>): Promise<OcrJobResult> {
             logger.info('Stored EXIF metadata', {
                 documentId,
                 hasGps: exif.latitude !== null,
+                district: exif.district,
                 city: exif.city,
                 country: exif.country,
                 takenAt: exif.takenAt,

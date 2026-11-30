@@ -35,7 +35,7 @@ function hasContentPredicate(parsed: ParsedQuery): boolean {
 
 /** Everything the tools show about a document in text form: filename, folder path, place, tags. */
 const visibleTextVector = sql`to_tsvector('english',
-    regexp_replace(d.original_filename, '[^[:alnum:]]+', ' ', 'g') || ' ' || coalesce(f.path, '') || ' ' || coalesce(pm.city, '') || ' ' || coalesce(pm.country, '') || ' ' ||
+    regexp_replace(d.original_filename, '[^[:alnum:]]+', ' ', 'g') || ' ' || coalesce(f.path, '') || ' ' || coalesce(pm.place, '') || ' ' ||
     coalesce((SELECT string_agg(t.tag, ' ') FROM document_tags t WHERE t.document_id = d.id), ''))`;
 
 /** `base` with the guard's conditions added; pass the result as the base query of the search builders. */

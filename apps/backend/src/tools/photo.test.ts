@@ -108,7 +108,7 @@ describeDb('the SQL forms of the photo rule', () => {
             expect(row.sql_photo, row.id).toBe(isPhoto(facts));
             expect(row.sql_withholds, row.id).toBe(withholdsImageContent(facts));
             expect(row.sql_date, row.id).toBe(
-                toDisplayDate({ ...facts, extracted_date: row.extracted_date, original_filename: '', folder_path: null, city: null, country: null }),
+                toDisplayDate({ ...facts, extracted_date: row.extracted_date, original_filename: '', folder_path: null, place: null }),
             );
         }
     });

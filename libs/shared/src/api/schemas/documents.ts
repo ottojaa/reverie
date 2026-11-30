@@ -95,8 +95,11 @@ export type Entity = z.infer<typeof EntitySchema>;
 export const DocumentPhotoMetadataSchema = z.object({
     latitude: z.number().nullable(),
     longitude: z.number().nullable(),
+    // The municipality.
     city: z.string().nullable(),
     country: z.string().nullable(),
+    // The place as it reads ("Oulunkylä, Helsinki" or "Helsinki, Finland"); optional for responses built before it.
+    place: z.string().nullable().optional(),
     // The clock reading as if it were UTC; the instant is this minus `taken_at_offset` when that is known.
     taken_at: z.string().nullable(),
     // The UTC offset the capture clock was in ('+02:00'), when the file says so.

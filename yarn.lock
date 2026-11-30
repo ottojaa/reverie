@@ -6157,7 +6157,6 @@ __metadata:
     "@types/pg": "npm:^8.11.10"
     "@types/prompts": "npm:^2.4.9"
     "@types/yargs": "npm:^17.0.35"
-    "@webkitty/geo-rev": "npm:^1.1.1"
     bcrypt: "npm:^6.0.0"
     blurhash: "npm:^2.0.5"
     bullmq: "npm:^5.66.6"
@@ -8936,15 +8935,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@webkitty/geo-rev@npm:^1.1.1":
-  version: 1.1.1
-  resolution: "@webkitty/geo-rev@npm:1.1.1"
-  dependencies:
-    static-kdtree: "npm:^1.0.2"
-  checksum: 10c0/0b4781cebb133097e7091adba91035ca4e4f4cb20c30a1da8dd0780d63197072f2b0daed920c44723c75fea71a1fdc84961be7b032e763bad5516a6294e9bca4
-  languageName: node
-  linkType: hard
-
 "@xmldom/xmldom@npm:^0.8.8":
   version: 0.8.13
   resolution: "@xmldom/xmldom@npm:0.8.13"
@@ -9841,20 +9831,6 @@ __metadata:
   version: 5.2.2
   resolution: "big.js@npm:5.2.2"
   checksum: 10c0/230520f1ff920b2d2ce3e372d77a33faa4fa60d802fe01ca4ffbc321ee06023fe9a741ac02793ee778040a16b7e497f7d60c504d1c402b8fdab6f03bb785a25f
-  languageName: node
-  linkType: hard
-
-"bit-twiddle@npm:^1.0.0":
-  version: 1.0.2
-  resolution: "bit-twiddle@npm:1.0.2"
-  checksum: 10c0/edd86fdaeb27fb5acb9dbde247a71e511ebb6c5406ed645038974203dce8c87ef0359f5d5b60212c2a54d0a52ab16a27c4cc3b1cd4e06256a33881ed77f03d7a
-  languageName: node
-  linkType: hard
-
-"bit-twiddle@npm:~0.0.1":
-  version: 0.0.2
-  resolution: "bit-twiddle@npm:0.0.2"
-  checksum: 10c0/970db80be3c4c890cb40f16213dcf2041fd07a607d7b38072049fe24cd93ee6a77c5c647a6ffbdd86a6c5ba30ae0c7f433e50c54064a44b2e2378952fdb04b1f
   languageName: node
   linkType: hard
 
@@ -10952,15 +10928,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"cwise-compiler@npm:^1.0.0, cwise-compiler@npm:^1.1.2":
-  version: 1.1.3
-  resolution: "cwise-compiler@npm:1.1.3"
-  dependencies:
-    uniq: "npm:^1.0.0"
-  checksum: 10c0/91f38981c4c311cb55f2652d7f7cb31ab2d0bdcca556ac58d7085d43130713dfc19a1d4f5461a751e081ff112a4ada9ff01fa9566ad1c4461323ac7516e1f5cf
-  languageName: node
-  linkType: hard
-
 "dashdash@npm:^1.12.0":
   version: 1.14.1
   resolution: "dashdash@npm:1.14.1"
@@ -11409,13 +11376,6 @@ __metadata:
     es-errors: "npm:^1.3.0"
     gopd: "npm:^1.2.0"
   checksum: 10c0/199f2a0c1c16593ca0a145dbf76a962f8033ce3129f01284d48c45ed4e14fea9bbacd7b3610b6cdc33486cef20385ac054948fefc6272fcce645c09468f93031
-  languageName: node
-  linkType: hard
-
-"dup@npm:^1.0.0":
-  version: 1.0.0
-  resolution: "dup@npm:1.0.0"
-  checksum: 10c0/990cde73bbecf90ff58101d2fd96016930fbefd03f047a041a3cc83fcfa22e04c7a02ee4747707b5dabe87fc3a78814d95a9b20d9e6dc98738bd2388efde6f64
   languageName: node
   linkType: hard
 
@@ -14015,15 +13975,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"inorder-tree-layout@npm:^1.0.0":
-  version: 1.0.0
-  resolution: "inorder-tree-layout@npm:1.0.0"
-  dependencies:
-    bit-twiddle: "npm:~0.0.1"
-  checksum: 10c0/4c1ed2cc66b80230f33b9017e4467958c588a192972e1fbf4e3e1d93428e664d482dd774e62d0d60c5836150132c4f7d24d7f3b3e829c252a28d65b0fd1f9152
-  languageName: node
-  linkType: hard
-
 "ioredis@npm:5.10.1":
   version: 5.10.1
   resolution: "ioredis@npm:5.10.1"
@@ -14053,13 +14004,6 @@ __metadata:
     redis-parser: "npm:3.0.0"
     standard-as-callback: "npm:2.1.0"
   checksum: 10c0/a8b27043cf2c045dfc93f40a32ce24cf9f8b57799a37f4234c4b925c365ccf131629590f94a512f546fda2ba8ed034009c94c4933ecd44c50bc166636d929fd6
-  languageName: node
-  linkType: hard
-
-"iota-array@npm:^1.0.0":
-  version: 1.0.0
-  resolution: "iota-array@npm:1.0.0"
-  checksum: 10c0/a6bfc7d5bf0338ade227b302eda52cea3db44cc6dd5803154147cdcee28e9cb65ca76c5859ab2bfe21d91ecc945c57a0dd446bbc657581bbdf92cda9c24def56
   languageName: node
   linkType: hard
 
@@ -14119,13 +14063,6 @@ __metadata:
   version: 0.3.4
   resolution: "is-arrayish@npm:0.3.4"
   checksum: 10c0/1fa672a2f0bedb74154440310f616c0b6e53a95cf0625522ae050f06626d1cabd1a3d8085c882dc45c61ad0e7df2529aff122810b3b4a552880bf170d6df94e0
-  languageName: node
-  linkType: hard
-
-"is-buffer@npm:^1.0.2":
-  version: 1.1.6
-  resolution: "is-buffer@npm:1.1.6"
-  checksum: 10c0/ae18aa0b6e113d6c490ad1db5e8df9bdb57758382b313f5a22c9c61084875c6396d50bbf49315f5b1926d142d74dfb8d31b40d993a383e0a158b15fea7a82234
   languageName: node
   linkType: hard
 
@@ -16645,53 +16582,6 @@ __metadata:
   version: 1.4.0
   resolution: "natural-compare@npm:1.4.0"
   checksum: 10c0/f5f9a7974bfb28a91afafa254b197f0f22c684d4a1731763dda960d2c8e375b36c7d690e0d9dc8fba774c537af14a7e979129bca23d88d052fbeb9466955e447
-  languageName: node
-  linkType: hard
-
-"ndarray-ops@npm:^1.2.1":
-  version: 1.2.2
-  resolution: "ndarray-ops@npm:1.2.2"
-  dependencies:
-    cwise-compiler: "npm:^1.0.0"
-  checksum: 10c0/7391bfcc5d4f0142110c8c478332ea33d358bb3d6df8134d187ec5fb533fd2e034f919372f43c594e12609ce327e626cde52d23f966dcbc7c6f50c5710e4c2fd
-  languageName: node
-  linkType: hard
-
-"ndarray-pack@npm:^1.1.0":
-  version: 1.2.1
-  resolution: "ndarray-pack@npm:1.2.1"
-  dependencies:
-    cwise-compiler: "npm:^1.1.2"
-    ndarray: "npm:^1.0.13"
-  checksum: 10c0/1e312c4f00033f076c7b5702a7ec3a56135e25dd277409791b8b89d928561190600dd12749c698990acad3d6098031a0f22f9aba075933a750893cb531c48a6e
-  languageName: node
-  linkType: hard
-
-"ndarray-scratch@npm:^1.0.0":
-  version: 1.2.0
-  resolution: "ndarray-scratch@npm:1.2.0"
-  dependencies:
-    ndarray: "npm:^1.0.14"
-    ndarray-ops: "npm:^1.2.1"
-    typedarray-pool: "npm:^1.0.2"
-  checksum: 10c0/3ec57d10433642b51e7cc0e1d7344326a3a5fe89b85a57c3809bff30e54261be69244d4505d2afd3fdceb2c6438d6bac398029b2e653a582968740d39ac15d1a
-  languageName: node
-  linkType: hard
-
-"ndarray-select@npm:^1.0.0":
-  version: 1.0.1
-  resolution: "ndarray-select@npm:1.0.1"
-  checksum: 10c0/276ed90a724fa4882736c51287a95d80e6e9b741bbc66252deef98e13b0de620b59987df18b80bb19a4426f3bbca577399ad2530626fccf852eda9589968a2e8
-  languageName: node
-  linkType: hard
-
-"ndarray@npm:^1.0.13, ndarray@npm:^1.0.14":
-  version: 1.0.19
-  resolution: "ndarray@npm:1.0.19"
-  dependencies:
-    iota-array: "npm:^1.0.0"
-    is-buffer: "npm:^1.0.2"
-  checksum: 10c0/e5929a845dae326052ff024f4f624b5f81e0be750224495baa0c7a02afd4e1117198452465c052f0bd111358b05c15655a797ec959dbbbe042c6ae573de09046
   languageName: node
   linkType: hard
 
@@ -19777,22 +19667,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"static-kdtree@npm:^1.0.2":
-  version: 1.0.2
-  resolution: "static-kdtree@npm:1.0.2"
-  dependencies:
-    bit-twiddle: "npm:^1.0.0"
-    inorder-tree-layout: "npm:^1.0.0"
-    ndarray: "npm:^1.0.13"
-    ndarray-ops: "npm:^1.2.1"
-    ndarray-pack: "npm:^1.1.0"
-    ndarray-scratch: "npm:^1.0.0"
-    ndarray-select: "npm:^1.0.0"
-    typedarray-pool: "npm:^1.0.0"
-  checksum: 10c0/14539c4e93fef3a427ceee7dea3bc073c21e92479f09cf8f49a50311135878e0ef129baea8bba409a70cb2b091f5be0189509007aee79d15229dd50e21271cf4
-  languageName: node
-  linkType: hard
-
 "stats-gl@npm:^2.2.8":
   version: 2.4.2
   resolution: "stats-gl@npm:2.4.2"
@@ -20705,16 +20579,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"typedarray-pool@npm:^1.0.0, typedarray-pool@npm:^1.0.2":
-  version: 1.2.0
-  resolution: "typedarray-pool@npm:1.2.0"
-  dependencies:
-    bit-twiddle: "npm:^1.0.0"
-    dup: "npm:^1.0.0"
-  checksum: 10c0/1e1050e51470f58bd01a82cc0ab881c148e29863e3eaf7bc115033016214fc8588e6fd21354be8ef449062e5a83bfc85434c788c378b62234aa3d391fffc2957
-  languageName: node
-  linkType: hard
-
 "typescript@npm:~5.9.2":
   version: 5.9.3
   resolution: "typescript@npm:5.9.3"
@@ -20831,13 +20695,6 @@ __metadata:
   dependencies:
     qs: "npm:^6.4.0"
   checksum: 10c0/9ac158d99991063180e56f408f5991e808fa07594713439c098116da09215c154672ee8c832e16a6b39b037609c08bcaff8ff07c1e3e46c3cc622897972af2aa
-  languageName: node
-  linkType: hard
-
-"uniq@npm:^1.0.0":
-  version: 1.0.1
-  resolution: "uniq@npm:1.0.1"
-  checksum: 10c0/369dca4a07fdd8de9e48378b9d4b6861722ca71d5f496e91687916bd4b48b8cf3d6db1677be1b40eea63bc6d4728efb4b4e0bd7a89c5fd2d23e7a2cff8009c7a
   languageName: node
   linkType: hard
 

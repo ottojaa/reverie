@@ -104,6 +104,7 @@ function toDocumentPhotoMetadata(photoMeta: PhotoMetadata): DocumentPhotoMetadat
         longitude: Number.isFinite(photoMeta.longitude) ? photoMeta.longitude : null,
         city: photoMeta.city || null,
         country: photoMeta.country || null,
+        place: photoMeta.place || null,
         taken_at: photoMeta.taken_at ? photoMeta.taken_at.toISOString() : null,
         taken_at_offset: photoMeta.taken_at_offset,
         camera_make: photoMeta.camera_make,

@@ -96,6 +96,7 @@ See [.env.example](.env.example) for the full reference. Key variables:
 - `ANTHROPIC_API_KEY`, `LLM_ENABLED` for AI features
 - `OCR_ENGINE` (paddleocr/tesseract), `OCR_DEVICE` (cpu / gpu:0)
 - `JWT_SECRET`, `FILE_URL_SECRET` (min 32 chars)
+- `PLACES_DATA_PATH`: the offline place-name dataset (set in the Docker image; see [Place names](#place-names))
 - `OIDC_PROVIDERS`, `API_PUBLIC_URL`, or `GOOGLE_CLIENT_ID` etc. for external sign-in (see below)
 
 ## Sign-in with OpenID Connect
@@ -268,6 +269,21 @@ image and prints the speedup.
 **Background documents** (a phone's photo backup) are read by the same process with faster settings, so a manual
 upload waits less behind one: `OCR_BACKGROUND_DOC_UNWARPING`, `OCR_BACKGROUND_DOC_ORIENTATION` and
 `OCR_BACKGROUND_DET_MAX_SIDE` in [.env.example](.env.example).
+
+### Place names
+
+Where a photo or video was taken ("Oulunkylä, Helsinki") is looked up on the server from its coordinates, which never
+leave it. The Docker build makes the dataset from the [GeoNames](https://www.geonames.org) dumps (data by GeoNames,
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). To take newer dumps, change the `GEONAMES_DATE` build
+argument in the `Dockerfile`; the backend then looks every stored photo up again.
+
+On a development machine, build it once and point `PLACES_DATA_PATH` at the result. Without it, no place is looked up
+and stored places are left as they are. With the four files (`allCountries.txt` unzipped, `admin1CodesASCII.txt`,
+`admin2Codes.txt`, `countryInfo.txt`) from <https://download.geonames.org/export/dump/> in one directory (Node 22+):
+
+```sh
+node --max-old-space-size=4096 --experimental-strip-types apps/backend/src/scripts/build-places.ts <dumps dir> places.bin
+```
 
 ### In-app agent: one-time Claude sign-in
 

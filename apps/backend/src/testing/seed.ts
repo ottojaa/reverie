@@ -38,6 +38,7 @@ export interface SeedDocument {
         takenAt?: Date | null;
         latitude?: number | null;
         longitude?: number | null;
+        district?: string | null;
         city?: string | null;
         country?: string | null;
         cameraMake?: string | null;
@@ -153,6 +154,7 @@ export async function seedDocument(db: Kysely<Database>, doc: SeedDocument): Pro
                 longitude: doc.photo.longitude ?? null,
                 country: doc.photo.country ?? null,
                 city: doc.photo.city ?? null,
+                district: doc.photo.district ?? null,
                 taken_at: doc.photo.takenAt ?? null,
                 taken_at_offset: doc.photo.takenAtOffset ?? null,
                 iso: doc.photo.iso ?? null,

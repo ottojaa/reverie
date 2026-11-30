@@ -3,7 +3,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 const parse = vi.hoisted(() => vi.fn());
 
 vi.mock('exifr', () => ({ default: { parse } }));
-vi.mock('@webkitty/geo-rev', () => ({ createRevGeocoder: async () => ({ lookup: () => null }) }));
 
 import type { Kysely } from 'kysely';
 import type { Database } from '../db/schema';

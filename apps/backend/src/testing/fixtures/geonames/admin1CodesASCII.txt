@@ -1,0 +1,7 @@
+DE.16	State of Berlin	State of Berlin	2950157
+FI.01	Uusimaa	Uusimaa	830709
+FI.07	Paijat-Hame	Paijat-Hame	831040
+FJ.03	Northern	Northern	2199295
+SE.26	Stockholm	Stockholm	2673722
+US.NY	New York	New York	5128638
+US.MA	Massachusetts	Massachusetts	6254926

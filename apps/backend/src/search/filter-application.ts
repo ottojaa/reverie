@@ -378,11 +378,11 @@ export function applySearchFilters(
         });
     }
 
-    // Location filter (matches city or country in photo_metadata)
+    // Location filter (matches district, city or country in photo_metadata)
     if (!omit?.has('locations') && parsed.locations?.length) {
         query = query.where((eb) => {
             const conditions = parsed.locations!.map((loc) =>
-                eb.or([sql<SqlBool>`pm.city ILIKE ${'%' + loc + '%'}`, sql<SqlBool>`pm.country ILIKE ${'%' + loc + '%'}`]),
+                eb.or(['pm.district', 'pm.city', 'pm.country'].map((column) => sql<SqlBool>`${sql.ref(column)} ILIKE ${'%' + loc + '%'}`)),
             );
 
             return eb.and(conditions);

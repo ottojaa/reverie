@@ -9,6 +9,7 @@ export const QUEUE_NAMES = {
     LLM: 'llm-queue',
     TRIM: 'trim-queue',
     TRASH: 'trash-queue',
+    PLACES: 'places-queue',
     EMBED: 'embed-queue',
     TRANSCODE: 'transcode-queue',
     TRANSCODE_BACKGROUND: 'transcode-background',

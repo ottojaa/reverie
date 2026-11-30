@@ -5,8 +5,10 @@ import type { Database } from '../db/schema';
 const FILLABLE = [
     'latitude',
     'longitude',
+    'district',
     'city',
     'country',
+    'place_version',
     'taken_at',
     'taken_at_offset',
     'camera_make',
@@ -23,7 +25,17 @@ const FILLABLE = [
     'pixel_height',
 ] as const;
 
-export type PhotoMetadataValues = Record<string, string | number | boolean | Date>;
+export type PhotoMetadataValues = Record<string, string | number | boolean | Date | null>;
+
+/** The columns that together say where: they are filled as one, so one reading's district never joins another's city. */
+const PLACE_COLUMNS: readonly string[] = ['district', 'city', 'country', 'place_version'];
+const HAS_NO_PLACE = PLACE_COLUMNS.map((column) => `photo_metadata.${column} is null`).join(' and ');
+
+function toFillExpression(column: string): string {
+    if (!PLACE_COLUMNS.includes(column)) return `coalesce(photo_metadata.${column}, excluded.${column})`;
+
+    return `case when ${HAS_NO_PLACE} then excluded.${column} else photo_metadata.${column} end`;
+}
 
 /**
  * Stores the values in photo_metadata, keeping any column that already has a value (OCR may have stored it, and a value
@@ -32,9 +44,7 @@ export type PhotoMetadataValues = Record<string, string | number | boolean | Dat
 export async function fillMissingPhotoColumns(db: Kysely<Database>, documentId: string, values: PhotoMetadataValues | null): Promise<void> {
     if (!values) return;
 
-    const keep = Object.fromEntries(
-        FILLABLE.filter((column) => column in values).map((column) => [column, sql.raw(`coalesce(photo_metadata.${column}, excluded.${column})`)]),
-    );
+    const keep = Object.fromEntries(FILLABLE.filter((column) => column in values).map((column) => [column, sql.raw(toFillExpression(column))]));
 
     await db
         .insertInto('photo_metadata')
