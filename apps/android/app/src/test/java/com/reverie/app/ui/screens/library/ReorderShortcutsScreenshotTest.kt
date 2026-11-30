@@ -33,6 +33,7 @@ class ReorderShortcutsScreenshotTest {
 
     private val links = LibraryLinks(
         onOpenFolder = {}, onOpenList = {}, onOpenMyFiles = {}, onOpenFavourites = {}, onSearch = {}, onOpenTrash = {},
+        onOpenBackup = {},
     )
 
     private val marks = LibraryMarks(favouriteCount = 5)

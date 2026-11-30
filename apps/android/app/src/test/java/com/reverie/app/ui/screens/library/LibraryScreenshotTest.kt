@@ -24,7 +24,12 @@ import com.reverie.app.data.api.model.FileTotalsDto
 import com.reverie.app.data.api.model.KindCountsDto
 import com.reverie.app.data.api.model.KindTotalsDto
 import com.reverie.app.data.api.model.QuickFilter
+import com.reverie.app.data.backup.BackupCount
+import com.reverie.app.data.backup.BackupProgress
 import com.reverie.app.data.backup.BackupStatus
+import com.reverie.app.data.backup.BackupTally
+import com.reverie.app.data.backup.CurrentUpload
+import com.reverie.app.data.backup.PauseReason
 import com.reverie.app.ui.BLURHASHES
 import com.reverie.app.ui.components.AccountButton
 import com.reverie.app.ui.components.LIBRARY_NAME
@@ -46,6 +51,8 @@ import com.reverie.app.ui.snapshotThemes
 import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 /**
@@ -132,7 +139,7 @@ class LibraryScreenshotTest {
                 LibraryBody(
                     state = state,
                     marks = LibraryMarks(covers, starredFolderIds = setOf("Coding", "Photos"), favouriteCount = 5, backup = backup),
-                    links = LibraryLinks(onOpenFolder = {}, onOpenList = {}, onOpenMyFiles = {}, onOpenFavourites = {}, onSearch = {}, onOpenTrash = {}),
+                    links = LibraryLinks(onOpenFolder = {}, onOpenList = {}, onOpenMyFiles = {}, onOpenFavourites = {}, onSearch = {}, onOpenTrash = {}, onOpenBackup = {}),
                     actions = LibraryActions(
                         rows, rows, onLoadMore = {}, onNewFolder = {}, onFocusConsumed = {},
                         folders = RowSelection(selectedIds),
@@ -149,6 +156,10 @@ class LibraryScreenshotTest {
 
     private fun shoot(name: String, state: LibraryState, backup: BackupStatus = BackupStatus.Complete) =
         paparazzi.snapshotThemes(name) { Page(state, backup) }
+
+    /** The moment that reads as [hour]:[minute] on the machine taking the picture. */
+    private fun localMillis(hour: Int, minute: Int): Long =
+        LocalDateTime.of(2026, 11, 26, hour, minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
     private fun resize(width: Int, height: Int, dpi: Density) = paparazzi.unsafeUpdateConfig(
         DeviceConfig.PIXEL_5.copy(screenWidth = width, screenHeight = height, xdpi = dpi.dpiValue, ydpi = dpi.dpiValue, density = dpi),
@@ -196,6 +207,41 @@ class LibraryScreenshotTest {
             ),
             BackupStatus.NeedsAttention,
         )
+    }
+
+    private val running = BackupStatus.Running(
+        BackupProgress(
+            BackupTally(uploaded = 98, skipped = 44),
+            total = 412,
+            current = CurrentUpload("IMG_20261130_141233.jpg", 64),
+        ),
+    )
+
+    @Test fun backupRunning() = shoot("backupRunning", full, running)
+
+    @Test fun backupWifi() =
+        shoot("backupWifi", full, BackupStatus.Paused(PauseReason.Wifi, BackupCount(done = 142, total = 412)))
+
+    @Test fun backupServerBusy() = shoot(
+        "backupServerBusy",
+        full,
+        BackupStatus.Paused(PauseReason.ServerBusy(resumesAt = localMillis(14, 5)), BackupCount(done = 142, total = 412)),
+    )
+
+    @Test fun backupLargeVideos() =
+        shoot("backupLargeVideos", full, BackupStatus.Paused(PauseReason.LargeVideos(2)))
+
+    @Test fun backupDone() = shoot("backupDone", full, BackupStatus.Complete)
+
+    /** A 320dp-wide phone with a long file name, large counts and failures. */
+    @Test fun backupRunningNarrow() {
+        resize(width = 640, height = 1200, dpi = Density.XHIGH)
+        val progress = BackupProgress(
+            BackupTally(uploaded = 98_412, skipped = 24_044, failedIds = (1L..137L).toSet()),
+            total = 128_406,
+            current = CurrentUpload("Screen_Recording_2026-11-30-23-59-59-123_com.example.longappname.mp4", 100),
+        )
+        shoot("backupRunningNarrow", full, BackupStatus.Running(progress))
     }
 
     @Test fun recentTypes() {

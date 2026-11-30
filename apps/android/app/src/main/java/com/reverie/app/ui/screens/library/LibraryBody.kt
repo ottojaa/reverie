@@ -57,6 +57,7 @@ class LibraryLinks(
     /** Opens search over the whole library with [query] filled in. */
     val onSearch: (query: String) -> Unit,
     val onOpenTrash: () -> Unit,
+    val onOpenBackup: () -> Unit,
 )
 
 /** What the Library shows beside its own contents. */
@@ -115,7 +116,7 @@ fun LibraryBody(
     ReturnScroll(state, focus, listState, recentRowState, actions.onFocusConsumed)
     LazyColumn(state = listState, contentPadding = slot.contentPadding, modifier = slot.modifier.fillMaxSize()) {
         // Every item up to Recently added is always there, if empty, so the places below it stay put.
-        item(key = "backup") { BackupLine(marks.backup, state.total) }
+        item(key = "backup") { BackupHeader(marks.backup, state.total, links.onOpenBackup) }
         item(key = "kinds") {
             LibraryBento(state.summary, state.covers, onOpen = { links.onOpenList(FeedSource.of(it)) })
         }

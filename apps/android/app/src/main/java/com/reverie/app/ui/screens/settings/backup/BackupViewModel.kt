@@ -9,13 +9,13 @@ import com.reverie.app.data.backup.BackupMediaSource
 import com.reverie.app.data.backup.BackupScheduler
 import com.reverie.app.data.backup.BackupSettings
 import com.reverie.app.data.backup.BackupSettingsRepository
-import com.reverie.app.data.backup.CUT_OFF_PARKED
 import com.reverie.app.data.backup.INCLUDE_EXISTING
 import com.reverie.app.data.backup.MediaAccess
 import com.reverie.app.data.backup.canReadLocation
 import com.reverie.app.data.backup.isCameraAlbum
 import com.reverie.app.data.backup.mediaAccess
 import com.reverie.app.data.backup.newAlbums
+import com.reverie.app.data.backup.parkedIds
 import com.reverie.app.data.backup.scanPending
 import com.reverie.app.data.backup.toAlbums
 import com.reverie.app.data.local.dao.BackupDao
@@ -123,7 +123,7 @@ class BackupViewModel @Inject constructor(
         val buckets = settings.bucketIds.orEmpty()
         val unhandled = scanPending(snapshot.media, buckets, ledgerIds, INCLUDE_EXISTING)
         val pending = scanPending(snapshot.media, buckets, ledgerIds, settings.addedAfter ?: INCLUDE_EXISTING)
-        val parked = retries.filter { it.cutOffs >= CUT_OFF_PARKED }.map { it.mediaId }.toSet()
+        val parked = parkedIds(retries)
         return BackupUiState(
             settings = settings,
             albums = toAlbums(snapshot.media),

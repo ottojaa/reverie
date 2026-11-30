@@ -145,7 +145,7 @@ class DocumentDiveTest {
                 unfiled = FeedDocuments(documents, total = 3, fetched = true),
             ),
             marks = LibraryMarks(),
-            links = LibraryLinks(onOpenFolder = {}, onOpenList = {}, onOpenMyFiles = {}, onOpenFavourites = {}, onSearch = {}, onOpenTrash = {}),
+            links = LibraryLinks(onOpenFolder = {}, onOpenList = {}, onOpenMyFiles = {}, onOpenFavourites = {}, onSearch = {}, onOpenTrash = {}, onOpenBackup = {}),
             actions = LibraryActions(
                 recent = opening(null), unfiled = opening(UNFILED_SECTION),
                 onLoadMore = {}, onNewFolder = {}, onFocusConsumed = {},

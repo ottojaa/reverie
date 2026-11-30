@@ -28,11 +28,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.reverie.app.data.backup.BackupStatus
+import com.reverie.app.ui.components.backupCard
 import com.reverie.app.ui.components.backupIcon
 import com.reverie.app.ui.components.backupLine
 
+/** Where backup stands: a card while files are going up or on hold, otherwise one line. */
 @Composable
-internal fun BackupLine(status: BackupStatus, total: Int?) {
+internal fun BackupHeader(status: BackupStatus, total: Int?, onOpenBackup: () -> Unit) {
+    val card = backupCard(status)
+    if (card == null) return BackupLine(status, total)
+    BackupCard(card, backupIcon(status), onOpenBackup)
+}
+
+@Composable
+private fun BackupLine(status: BackupStatus, total: Int?) {
     val text = backupLine(status, total) ?: return
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     Row(

@@ -32,7 +32,10 @@ import com.reverie.app.data.api.model.DocumentSummaryDto
 import com.reverie.app.data.api.model.KindCountsDto
 import com.reverie.app.data.api.model.KindTotalsDto
 import com.reverie.app.data.api.model.QuickFilter
+import com.reverie.app.data.backup.BackupProgress
 import com.reverie.app.data.backup.BackupStatus
+import com.reverie.app.data.backup.BackupTally
+import com.reverie.app.data.backup.CurrentUpload
 import com.reverie.app.ui.screens.browse.ChromeSlot
 import com.reverie.app.ui.screens.browse.FeedDocuments
 import com.reverie.app.ui.screens.browse.FeedSource
@@ -73,6 +76,7 @@ class LibraryBodyTest {
         ),
     )
     private var focus by mutableStateOf(LibraryFocus())
+    private var backup by mutableStateOf<BackupStatus>(BackupStatus.Complete)
     private var slotModifier: Modifier = Modifier
     private val calls = mutableListOf<String>()
 
@@ -86,7 +90,7 @@ class LibraryBodyTest {
         ReverieTheme {
             LibraryBody(
                 state = state,
-                marks = LibraryMarks(starredFolderIds = setOf("Travel"), favouriteCount = 5, backup = BackupStatus.Complete),
+                marks = LibraryMarks(starredFolderIds = setOf("Travel"), favouriteCount = 5, backup = backup),
                 links = LibraryLinks(
                     onOpenFolder = { calls += "folder:$it" },
                     onOpenList = { calls += "list:$it" },
@@ -94,6 +98,7 @@ class LibraryBodyTest {
                     onOpenFavourites = { calls += "favourites" },
                     onSearch = { calls += "search:$it" },
                     onOpenTrash = { calls += "trash" },
+                    onOpenBackup = { calls += "backup" },
                 ),
                 actions = LibraryActions(
                     recent = rowActions("recent"),
@@ -136,6 +141,24 @@ class LibraryBodyTest {
         compose.onNodeWithText("49").assertIsDisplayed()
         compose.onNodeWithText("12 photos").assertIsDisplayed()
         compose.onAllNodesWithContentDescription("Favourite").assertCountEquals(1)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun `the backup card opens the backup settings by tap and by Enter, and folds back when done`() {
+        val progress = BackupProgress(BackupTally(uploaded = 1), total = 3, current = CurrentUpload("IMG_2.jpg", 40))
+        backup = BackupStatus.Running(progress)
+        show()
+        compose.onNodeWithText("1 of 3").assertIsDisplayed()
+
+        tap("Backing up")
+        compose.onNodeWithText("Backing up").performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.onNodeWithText("Backing up").performKeyInput { pressKey(Key.Enter) }
+        assertEquals(listOf("backup", "backup"), calls)
+
+        backup = BackupStatus.Complete
+
+        compose.onNodeWithText("Backing up").assertDoesNotExist()
+        compose.onNodeWithText("Backup complete · 175 files").assertIsDisplayed()
     }
 
     @Test fun `each kind card opens its list`() {

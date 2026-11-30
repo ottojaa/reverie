@@ -84,6 +84,7 @@ private fun NavHostController.libraryLinks() = LibraryLinks(
     onOpenFavourites = { navigate(Routes.FAVOURITES) },
     onSearch = { navigate(Routes.search(query = it)) },
     onOpenTrash = { navigate(Routes.TRASH) },
+    onOpenBackup = { navigate(Routes.SETTINGS_BACKUP) },
 )
 
 private fun NavHostController.accountLinks() = AccountLinks(

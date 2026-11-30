@@ -47,6 +47,7 @@ class BackupRunner internal constructor(
     private val budget: UploadBudget = UploadBudget(),
     /** Must run one thing at a time: a pass keeps its sets and counts without locks while uploads overlap. */
     private val passContext: CoroutineContext = EmptyCoroutineContext,
+    private val progress: BackupProgressMonitor = BackupProgressMonitor(settings),
     private val now: () -> Long,
 ) {
     @Inject
@@ -57,9 +58,11 @@ class BackupRunner internal constructor(
         folders: BackupFolders,
         settings: BackupSettingsRepository,
         manualUploads: ManualUploads,
+        progress: BackupProgressMonitor,
     ) : this(
         source, transport, dao, folders, settings, manualUploads,
         passContext = Dispatchers.Default.limitedParallelism(1),
+        progress = progress,
         now = System::currentTimeMillis,
     )
 
@@ -73,6 +76,7 @@ class BackupRunner internal constructor(
             if (waiting != null) return PassResult(waiting)
             return withContext(passContext) { Pass(request).run() }
         } finally {
+            progress.endPass()
             lock.unlock()
         }
     }
@@ -113,7 +117,11 @@ class BackupRunner internal constructor(
         private suspend fun workUntilDone(): PassEnd {
             while (true) {
                 val queue = loadQueue()
-                if (queue.isEmpty()) return PassEnd.Completed
+                if (queue.isEmpty()) {
+                    progress.finishBackup()
+                    return PassEnd.Completed
+                }
+                progress.queued(queue)
                 if (!drain(queue)) return PassEnd.OutOfTime
             }
         }
@@ -244,7 +252,9 @@ class BackupRunner internal constructor(
             }
             val isFirstUpload = uploadsStarted++ == 0
             try {
-                val documentId = folders.useFolder(media.bucketId, media.bucketName) { transport.upload(media, it) }
+                val documentId = progress.sending(media) { onBytes ->
+                    folders.useFolder(media.bucketId, media.bucketName) { transport.upload(media, it, onBytes) }
+                }
                 uploadedHashes[hash] = documentId
                 ledger(media, hash, documentId, BackupLedgerEntity.OUTCOME_UPLOADED)
             } catch (e: CancellationException) {
@@ -275,7 +285,9 @@ class BackupRunner internal constructor(
 
         private suspend fun ledger(media: BackupMedia, hash: String, documentId: String?, outcome: String) {
             dao.markHandled(BackupLedgerEntity(media.id, hash, documentId, outcome, now()))
-            if (outcome == BackupLedgerEntity.OUTCOME_SKIPPED) skipped++ else uploaded++
+            val isSkipped = outcome == BackupLedgerEntity.OUTCOME_SKIPPED
+            if (isSkipped) skipped++ else uploaded++
+            progress.count { if (isSkipped) it.withSkipped(media.id) else it.withUploaded(media.id) }
         }
 
         private suspend fun recordFailure(media: BackupMedia, message: String) {
@@ -287,6 +299,7 @@ class BackupRunner internal constructor(
             failedThisPass += media.id
             failed++
             if (firstFailure == null) firstFailure = message
+            progress.count { it.withFailed(media.id) }
         }
 
         /**

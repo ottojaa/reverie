@@ -109,7 +109,8 @@ internal open class FakeFolderTransport(val server: FakeFolderServer = FakeFolde
 
     override suspend fun checkContent(files: List<CheckContentFile>): List<CheckContentResult> = error("not a folder call")
 
-    override suspend fun upload(media: BackupMedia, folderId: String): String? = error("not a folder call")
+    override suspend fun upload(media: BackupMedia, folderId: String, onProgress: (Long, Long) -> Unit): String? =
+        error("not a folder call")
 }
 
 /** A photo; album 1 is the camera's. */
@@ -146,6 +147,10 @@ internal class FakeTransport(private val pass: (milliseconds: Long) -> Unit = {}
     val checked = mutableListOf<List<CheckContentFile>>()
     var uploadCost = 0L
     var onUpload: suspend (BackupMedia) -> Unit = {}
+    /** The byte counts reported for a file while it goes up, out of its size. */
+    var sentSteps: List<Long> = emptyList()
+    /** Called after each of [sentSteps]. */
+    var onSent: suspend (BackupMedia) -> Unit = {}
     var checkFailure: ReverieApiException? = null
     var shortAnswer = false
 
@@ -161,7 +166,11 @@ internal class FakeTransport(private val pass: (milliseconds: Long) -> Unit = {}
         return if (shortAnswer) results.dropLast(1) else results
     }
 
-    override suspend fun upload(media: BackupMedia, folderId: String): String? {
+    override suspend fun upload(media: BackupMedia, folderId: String, onProgress: (Long, Long) -> Unit): String? {
+        sentSteps.forEach {
+            onProgress(it, media.sizeBytes)
+            onSent(media)
+        }
         onUpload(media)
         server.assertTakesFiles(folderId)
         uploaded += media.id
