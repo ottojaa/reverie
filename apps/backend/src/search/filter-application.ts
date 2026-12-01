@@ -5,6 +5,7 @@ import type { Database } from '../db/schema';
 import { inNamedFoldersSql, outsideNamedFoldersSql, withinFolderSql } from '../services/folders/scope';
 import { isMediaSql, isOfKind } from '../services/document-list-filters';
 import { excludePrivateDocuments, excludeTrashed } from '../services/privacy';
+import { isAnyTag } from '../tags/tag-spelling';
 import { shownDateSql } from '../tools/photo';
 import { toLocalDay } from '../utils/date';
 import { resolveRelativeDate } from './query-parser';
@@ -218,13 +219,7 @@ function applyNegations<T extends SearchQueryBase>(
 
     // Negated tags
     if (!omit?.has('tags') && negations.tags?.length) {
-        const tagsArray = negations.tags;
-        query = query.where(
-            sql<SqlBool>`d.id NOT IN (SELECT document_id FROM document_tags WHERE tag = ANY(ARRAY[${sql.join(
-                tagsArray.map((t) => sql`${t}`),
-                sql`, `,
-            )}]::text[]))`,
-        ) as T;
+        query = query.where(sql<SqlBool>`d.id NOT IN (SELECT document_id FROM document_tags WHERE ${isAnyTag('tag', negations.tags)})`) as T;
     }
 
     // Negated categories
@@ -359,7 +354,7 @@ export function applySearchFilters(
     if (!omit?.has('tags') && parsed.tags?.length) {
         // Document must have ALL specified tags
         for (const tag of parsed.tags) {
-            query = query.where(sql<SqlBool>`d.id IN (SELECT document_id FROM document_tags WHERE tag = ${tag})`);
+            query = query.where(sql<SqlBool>`d.id IN (SELECT document_id FROM document_tags WHERE ${isAnyTag('tag', [tag])})`);
         }
     }
 

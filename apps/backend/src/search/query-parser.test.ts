@@ -163,8 +163,8 @@ describe('parseQuery size:', () => {
 });
 
 describe('parseQuery tag:, entity:, company:, location:', () => {
-    it('collects lowercased tags', () => {
-        expect(parseQuery('tag:Important tag:tax')).toEqual({ tags: ['important', 'tax'] });
+    it('collects tags as written; matching them ignores case', () => {
+        expect(parseQuery('tag:Important tag:tax')).toEqual({ tags: ['Important', 'tax'] });
     });
 
     it('collects entities from entity: and company: preserving case', () => {

@@ -248,7 +248,7 @@ async function processTextSummary(
         .execute();
 
     // Update search index with enhanced data (spelling-corrected tags/topics)
-    await updateSearchIndex(document.id, { tags: proposedTags, topics, entities: groundedEntities });
+    await updateSearchIndex(document, { tags: proposedTags, topics, entities: groundedEntities });
 
     await rebuildSearchVector(db, document.id);
     // The summary is part of the embedded text, so embed again now that it exists.

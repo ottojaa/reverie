@@ -1,6 +1,6 @@
-import { sql } from 'kysely';
 import { z } from 'zod';
 import { sanitizeTag } from '../llm/tag-sanitizer';
+import { isAnyTag, toLibrarySpellings, toTagKey } from '../tags/tag-spelling';
 import { deleteExclusions, planExclusions, type Exclusion } from '../taught-labels/exclusions';
 import { addExclusions } from '../taught-labels/taught-labels.repository';
 import type { Undoer } from './undo-types';
@@ -8,19 +8,19 @@ import { defineTool, ToolError } from './types';
 import { assertVisibleDocuments } from './visibility';
 import { dryRunShape, documentTargetShape, PREVIEW_SAMPLE_SIZE, rebuildSearchVectors, resolveDocumentIds, runWrite, type PlannedWrite } from './write';
 
-/** add_tags / remove_tags, and the undo of each. Tags are stored lowercase (the q-DSL lowercases `tag:` values). */
+/** add_tags / remove_tags, and the undo of each. Tags match ignoring case, and one that is added takes the library's spelling. */
 
 const tagsShape = {
     tags: z.array(z.string().min(1).max(60)).min(1).max(10).describe('Tags: short keywords of at most four words'),
 };
 
 function toTags(raw: string[]): string[] {
-    const cleaned = raw.map((tag) => ({ tag, clean: sanitizeTag(tag)?.toLowerCase() }));
-    const invalid = cleaned.find((entry) => entry.clean === undefined);
+    const cleaned = raw.map((tag) => ({ tag, clean: sanitizeTag(tag) }));
+    const invalid = cleaned.find((entry) => entry.clean === null);
 
     if (invalid) throw new ToolError('Invalid tag: ' + invalid.tag);
 
-    return Array.from(new Set(cleaned.map((entry) => entry.clean!)));
+    return cleaned.map((entry) => entry.clean!);
 }
 
 /** document id -> tags */
@@ -48,12 +48,12 @@ function toSample(byDocument: Record<string, unknown[]>, filenames: Map<string, 
 }
 
 async function loadExistingTags(trx: Parameters<PlannedWrite['apply']>[0], ids: string[], tags: string[]) {
-    return trx
-        .selectFrom('document_tags')
-        .select(['document_id', 'tag', 'source'])
-        .where('document_id', 'in', ids)
-        .where(sql<boolean>`lower(tag) = ANY(${tags}::text[])`)
-        .execute();
+    return trx.selectFrom('document_tags').select(['document_id', 'tag', 'source']).where('document_id', 'in', ids).where(isAnyTag('tag', tags)).execute();
+}
+
+/** One tag on one document, whatever its case. */
+function toTagSlot(documentId: string, tag: string): string {
+    return documentId + '\0' + toTagKey(tag);
 }
 
 const addTagsSchema = z.object({ ...documentTargetShape, ...tagsShape, ...dryRunShape });
@@ -74,12 +74,13 @@ export const addTags = defineTool({
             dryRun: input.dry_run,
             plan: async (trx, vis) => {
                 const docs = await assertVisibleDocuments(trx, vis, ids);
-                const existing = await loadExistingTags(trx, ids, tags);
-                const has = new Set(existing.map((row) => row.document_id + '\0' + row.tag.toLowerCase()));
+                const spelled = await toLibrarySpellings(trx, ctx.user.id, tags);
+                const existing = await loadExistingTags(trx, ids, spelled);
+                const has = new Set(existing.map((row) => toTagSlot(row.document_id, row.tag)));
                 const added: TagsByDocument = {};
 
                 for (const doc of docs) {
-                    const missing = tags.filter((tag) => !has.has(doc.id + '\0' + tag));
+                    const missing = spelled.filter((tag) => !has.has(toTagSlot(doc.id, tag)));
 
                     if (missing.length > 0) added[doc.id] = missing;
                 }
@@ -102,7 +103,7 @@ export const addTags = defineTool({
                         await t
                             .insertInto('document_tags')
                             .values(rows)
-                            .onConflict((oc) => oc.columns(['document_id', 'tag']).doNothing())
+                            .onConflict((oc) => oc.doNothing())
                             .execute();
                         await rebuildSearchVectors(t, Object.keys(added));
                     },
@@ -188,8 +189,8 @@ export const undoAddTags: Undoer = async (trx, vis, entry) => {
     const ids = Object.keys(added);
     const docs = await assertVisibleDocuments(trx, vis, ids);
     const present = await trx.selectFrom('document_tags').select(['document_id', 'tag']).where('document_id', 'in', ids).execute();
-    const has = new Set(present.map((row) => row.document_id + '\0' + row.tag));
-    const gone = ids.flatMap((id) => added[id]!.filter((tag) => !has.has(id + '\0' + tag)));
+    const has = new Set(present.map((row) => toTagSlot(row.document_id, row.tag)));
+    const gone = ids.flatMap((id) => added[id]!.filter((tag) => !has.has(toTagSlot(id, tag))));
 
     if (gone.length > 0) throw new ToolError('Cannot undo: ' + gone.length + ' of the added tags are no longer on their documents (e.g. ' + gone[0] + ')');
 
@@ -202,7 +203,7 @@ export const undoAddTags: Undoer = async (trx, vis, entry) => {
         after: entry.before,
         apply: async (t) => {
             for (const [documentId, list] of Object.entries(added)) {
-                await t.deleteFrom('document_tags').where('document_id', '=', documentId).where('tag', 'in', list).execute();
+                await t.deleteFrom('document_tags').where('document_id', '=', documentId).where(isAnyTag('tag', list)).execute();
             }
 
             await rebuildSearchVectors(t, ids);
@@ -210,13 +211,29 @@ export const undoAddTags: Undoer = async (trx, vis, entry) => {
     };
 };
 
+/** Puts removed tags back, each under the spelling the library holds by now. */
+async function restoreTags(trx: Parameters<PlannedWrite['apply']>[0], userId: string, removed: Record<string, RemovedTag[]>): Promise<void> {
+    const names = Object.values(removed).flatMap((list) => list.map((entry) => entry.tag));
+    const spellings = new Map((await toLibrarySpellings(trx, userId, names)).map((tag) => [toTagKey(tag), tag]));
+    const rows = Object.entries(removed).flatMap(([document_id, list]) =>
+        list.map(({ tag, source }) => ({ document_id, tag: spellings.get(toTagKey(tag))!, source })),
+    );
+
+    // Two removed rows can differ only in case; a document takes the first.
+    await trx
+        .insertInto('document_tags')
+        .values(rows)
+        .onConflict((oc) => oc.doNothing())
+        .execute();
+}
+
 export const undoRemoveTags: Undoer = async (trx, vis, entry) => {
     const { removed, exclusions = [] } = entry.before as RemoveTagsState;
     const ids = Object.keys(removed);
     const docs = await assertVisibleDocuments(trx, vis, ids);
     const present = await trx.selectFrom('document_tags').select(['document_id', 'tag']).where('document_id', 'in', ids).execute();
-    const has = new Set(present.map((row) => row.document_id + '\0' + row.tag));
-    const back = ids.flatMap((id) => removed[id]!.filter((entryTag) => has.has(id + '\0' + entryTag.tag)));
+    const has = new Set(present.map((row) => toTagSlot(row.document_id, row.tag)));
+    const back = ids.flatMap((id) => removed[id]!.filter((entryTag) => has.has(toTagSlot(id, entryTag.tag))));
 
     if (back.length > 0) throw new ToolError('Cannot undo: ' + back.length + ' of the removed tags were added again since (e.g. ' + back[0]!.tag + ')');
 
@@ -228,9 +245,7 @@ export const undoRemoveTags: Undoer = async (trx, vis, entry) => {
         before: entry.after,
         after: entry.before,
         apply: async (t) => {
-            const rows = Object.entries(removed).flatMap(([document_id, list]) => list.map(({ tag, source }) => ({ document_id, tag, source })));
-
-            await t.insertInto('document_tags').values(rows).execute();
+            await restoreTags(t, vis.userId, removed);
             await deleteExclusions(t, exclusions);
             await rebuildSearchVectors(t, ids);
         },

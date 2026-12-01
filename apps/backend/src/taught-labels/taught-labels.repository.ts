@@ -1,6 +1,7 @@
 import { sql, type Kysely } from 'kysely';
 import type { Database, TaughtLabel } from '../db/schema';
 import { excludePrivateDocuments } from '../services/privacy';
+import { isAnyTag, isSameTag } from '../tags/tag-spelling';
 
 type Conn = Kysely<Database>;
 
@@ -13,7 +14,12 @@ export async function loadLabel(conn: Conn, userId: string, labelId: string): Pr
 }
 
 export async function loadLabelByName(conn: Conn, userId: string, name: string): Promise<TaughtLabel | undefined> {
-    return conn.selectFrom('taught_labels').selectAll().where('user_id', '=', userId).where('name', '=', name).executeTakeFirst();
+    return conn
+        .selectFrom('taught_labels')
+        .selectAll()
+        .where('user_id', '=', userId)
+        .where(isAnyTag('name', [name]))
+        .executeTakeFirst();
 }
 
 export async function insertLabel(conn: Conn, userId: string, name: string, threshold: number): Promise<TaughtLabel> {
@@ -88,7 +94,7 @@ export async function loadVisibleMatchIds(conn: Conn, label: TaughtLabel, privat
         .selectFrom('document_tags as t')
         .innerJoin('documents as d', 'd.id', 't.document_id')
         .select('t.document_id')
-        .where('t.tag', '=', label.name)
+        .where(isAnyTag('t.tag', [label.name]))
         .where('t.source', '=', 'taught')
         .where('d.user_id', '=', label.user_id)
         .where('d.deleted_at', 'is', null)
@@ -125,7 +131,7 @@ export async function countVisible(conn: Conn, userId: string, privateFolderIds:
     const matches = await visible(
         conn
             .selectFrom('taught_labels as l')
-            .innerJoin('document_tags as t', (join) => join.onRef('t.tag', '=', 'l.name').on('t.source', '=', 'taught'))
+            .innerJoin('document_tags as t', (join) => join.on(isSameTag('t.tag', 'l.name')).on('t.source', '=', 'taught'))
             .innerJoin('documents as d', (join) => join.onRef('d.id', '=', 't.document_id').onRef('d.user_id', '=', 'l.user_id'))
             .select(['l.id as label_id', sql<number>`count(*)::int`.as('n')])
             .where('l.user_id', '=', userId)
@@ -158,7 +164,7 @@ export async function loadDocumentTags(
 ): Promise<{ name: string; source: 'user' | 'auto' | 'taught'; label_id: string | null }[]> {
     const rows = await conn
         .selectFrom('document_tags as t')
-        .leftJoin('taught_labels as l', (join) => join.onRef('l.name', '=', 't.tag').on('l.user_id', '=', userId).on('t.source', '=', 'taught'))
+        .leftJoin('taught_labels as l', (join) => join.on(isSameTag('l.name', 't.tag')).on('l.user_id', '=', userId).on('t.source', '=', 'taught'))
         .select(['t.tag', 't.source', 'l.id as label_id'])
         .where('t.document_id', '=', documentId)
         .orderBy('t.tag')

@@ -219,9 +219,9 @@ async function getTagFacets(parsed: ParsedQuery, userId: string, privateFolderId
 
     const results = await db
         .selectFrom('document_tags as dt')
-        .select(['dt.tag', sql<number>`count(DISTINCT dt.document_id)::int`.as('count')])
+        .select([sql<string>`mode() WITHIN GROUP (ORDER BY dt.tag)`.as('tag'), sql<number>`count(DISTINCT dt.document_id)::int`.as('count')])
         .where('dt.document_id', 'in', matchingDocumentIds)
-        .groupBy('dt.tag')
+        .groupBy(sql`lower(dt.tag)`)
         .orderBy(sql`count(DISTINCT dt.document_id)`, 'desc')
         .limit(20)
         .execute();
@@ -229,10 +229,10 @@ async function getTagFacets(parsed: ParsedQuery, userId: string, privateFolderId
     const items = results.map((row) => ({
         name: row.tag,
         count: row.count,
-        selected: parsed.tags?.includes(row.tag) ?? false,
+        selected: parsed.tags?.some((value) => caseInsensitiveMatch(row.tag, value)) ?? false,
     }));
 
-    return appendMissingSelected(items, parsed.tags);
+    return appendMissingSelected(items, parsed.tags, caseInsensitiveMatch);
 }
 
 /**
