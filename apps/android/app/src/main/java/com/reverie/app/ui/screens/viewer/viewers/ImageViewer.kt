@@ -146,7 +146,7 @@ fun ImageViewer(
                         )?.bitmap?.asImageBitmap()
                 }
             }
-            SubSamplingImageSource.file(currentFile.absolutePath.toPath(), preview = preview)
+            SubSamplingImageSource.file(currentFile.absolutePath.toPath(), preview = preview).toSdr()
         }
         rememberSubSamplingImageState(source, zoomableState)
     } else {
