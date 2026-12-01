@@ -69,6 +69,8 @@ export interface ExifMetadata {
     country: string | null;
     /** The place dataset that named the three above; null when none did. */
     placeVersion: string | null;
+    /** The instant the position was fixed, which may be well before the capture; null without coordinates. */
+    gpsAt: Date | null;
     /** The capture clock reading as if it were UTC (see `takenAtOffset`). */
     takenAt: Date | null;
     /** The UTC offset the capture clock was in ('+02:00'), when the file says so. */

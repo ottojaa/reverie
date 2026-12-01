@@ -51,13 +51,19 @@ async function readVideo(deps: MediaReadDeps, document: ReadTarget): Promise<Med
     return 'video';
 }
 
-/** Marks an image's EXIF as read: `camera_read_at` only the first time, so the photo-or-screenshot rules see no change. */
-function markImageRead(db: Kysely<Database>, documentId: string): Promise<unknown> {
-    return db
-        .updateTable('documents')
-        .set({ media_read_at: sql<Date>`now()`, camera_read_at: sql<Date>`coalesce(camera_read_at, now())` })
-        .where('id', '=', documentId)
-        .execute();
+/**
+ * Marks an image's EXIF as read: `camera_read_at` only the first time, so the photo-or-screenshot rules see no change.
+ * Reading a file is not a change to the document, so `updated_at` stays (migration 033).
+ */
+function markImageRead(db: Kysely<Database>, documentId: string): Promise<void> {
+    return db.transaction().execute(async (trx) => {
+        await sql`SELECT set_config('reverie.keep_updated_at', 'on', true)`.execute(trx);
+        await trx
+            .updateTable('documents')
+            .set({ media_read_at: sql<Date>`now()`, camera_read_at: sql<Date>`coalesce(camera_read_at, now())` })
+            .where('id', '=', documentId)
+            .execute();
+    });
 }
 
 async function readImage(deps: MediaReadDeps, document: ReadTarget): Promise<MediaReadOutcome> {

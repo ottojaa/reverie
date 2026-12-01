@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildExifJpeg } from '../testing/exif-fixture';
+import { buildExifJpeg, type ExifFixture } from '../testing/exif-fixture';
 import { useFixturePlaces } from '../testing/places-fixture';
 import { extractExifMetadata } from './exif-extractor';
 
@@ -114,6 +114,67 @@ describe('extractExifMetadata on fixture images', () => {
         const exif = await extractExifMetadata(await buildExifJpeg({ dateTimeOriginal: '0000:00:00 00:00:00' }));
 
         expect(exif.takenAt).toBeNull();
+    });
+
+    describe('the GPS time', () => {
+        const gps = { latitude: 60.1699, longitude: 24.9384 };
+        const stamp = {
+            gpsDateStamp: '2026:11:27',
+            gpsTimeStamp: [
+                [15, 1],
+                [23, 1],
+                [34, 1],
+            ],
+        } as const;
+        const readGpsAt = async (fixture: ExifFixture) => (await extractExifMetadata(await buildExifJpeg(fixture))).gpsAt;
+
+        it('is read as UTC, whatever zone the camera clock was in', async () => {
+            const gpsAt = await readGpsAt({ gps, ...stamp, dateTimeOriginal: '2026:11:27 21:47:26', offsetTimeOriginal: '+02:00' });
+
+            expect(gpsAt?.toISOString()).toBe('2026-11-27T15:23:34.000Z');
+        });
+
+        it('drops a fraction of a second', async () => {
+            const gpsTimeStamp = [
+                [15, 1],
+                [23, 1],
+                [3475, 100],
+            ] as const;
+
+            expect((await readGpsAt({ gps, ...stamp, gpsTimeStamp }))?.toISOString()).toBe('2026-11-27T15:23:34.000Z');
+        });
+
+        it('is null when the file has no GPS time, or only half of one', async () => {
+            expect(await readGpsAt({ gps })).toBeNull();
+            expect(await readGpsAt({ gps, gpsDateStamp: stamp.gpsDateStamp })).toBeNull();
+            expect(await readGpsAt({ gps, gpsTimeStamp: stamp.gpsTimeStamp })).toBeNull();
+        });
+
+        it('is null when either tag is malformed, and the position is still read', async () => {
+            const noSuchDay = await extractExifMetadata(await buildExifJpeg({ gps, ...stamp, gpsDateStamp: '2026:02:30' }));
+            const blankDate = await readGpsAt({ gps, ...stamp, gpsDateStamp: '    :  :  ' });
+            const zeroDivision = [
+                [15, 0],
+                [23, 1],
+                [34, 1],
+            ] as const;
+            const noSuchHour = [
+                [24, 1],
+                [0, 1],
+                [0, 1],
+            ] as const;
+
+            expect(await readGpsAt({ gps, ...stamp, gpsDateStamp: '2026:11:27 01:02:03' })).toBeNull();
+            expect(noSuchDay.gpsAt).toBeNull();
+            expect(noSuchDay.latitude).toBeCloseTo(gps.latitude, 3);
+            expect(blankDate).toBeNull();
+            expect(await readGpsAt({ gps, ...stamp, gpsTimeStamp: zeroDivision })).toBeNull();
+            expect(await readGpsAt({ gps, ...stamp, gpsTimeStamp: noSuchHour })).toBeNull();
+        });
+
+        it('is left out when the file has no position for it to date', async () => {
+            expect(await readGpsAt(stamp)).toBeNull();
+        });
     });
 
     it('reads southern and western coordinates as negative', async () => {

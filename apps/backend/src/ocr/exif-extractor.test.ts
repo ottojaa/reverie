@@ -19,6 +19,7 @@ const EMPTY: ExifMetadata = {
     placeVersion: null,
     takenAt: null,
     takenAtOffset: null,
+    gpsAt: null,
     cameraMake: null,
     cameraModel: null,
     lensModel: null,
@@ -93,6 +94,7 @@ describe('toPhotoMetadataValues', () => {
 
     it('maps every field, and only the fields present', () => {
         const takenAt = new Date('2025-06-01');
+        const gpsAt = new Date('2025-05-31T20:00:00Z');
 
         expect(
             toPhotoMetadataValues({
@@ -104,6 +106,7 @@ describe('toPhotoMetadataValues', () => {
                 placeVersion: 'v1',
                 takenAt,
                 takenAtOffset: '+03:00',
+                gpsAt,
                 cameraMake: 'Apple',
                 cameraModel: 'iPhone',
                 lensModel: 'wide',
@@ -126,6 +129,7 @@ describe('toPhotoMetadataValues', () => {
             place_version: 'v1',
             taken_at: takenAt,
             taken_at_offset: '+03:00',
+            gps_at: gpsAt,
             camera_make: 'Apple',
             camera_model: 'iPhone',
             lens_model: 'wide',

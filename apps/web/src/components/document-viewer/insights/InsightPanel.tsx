@@ -5,7 +5,7 @@ import { useRemoveLabelMatch } from '@/lib/api/taught-labels';
 import { useUser } from '@/lib/api/users';
 import { formatDateTime, formatFileSize } from '@/lib/commonhelpers';
 import { cn } from '@/lib/utils';
-import { addFilter, type Document } from '@reverie/shared';
+import { addFilter, formatPositionNote, type Document } from '@reverie/shared';
 import { useNavigate } from '@tanstack/react-router';
 import { Sparkles, Tag, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -75,6 +75,7 @@ export function InsightPanel({ document, isOpen, onClose }: InsightPanelProps) {
     const aiSummary = isFallbackLlmMetadata(document.llm_metadata) ? null : document.llm_summary;
     const hasAiContent = !!aiSummary || !!document.document_category || entities.length > 0 || topics.length > 0;
     const locationText = toLocationText(document.photo_metadata);
+    const positionNote = formatPositionNote(document.photo_metadata?.taken_at, document.photo_metadata?.position_age_seconds);
     // Camera and exposure for a photo, codec and frame rate for a video: only what the file carried
     const mediaFacts = [...toPhotoFacts(document.photo_metadata), ...toVideoFacts(document.video_metadata, document.duration_seconds)];
 
@@ -248,7 +249,7 @@ export function InsightPanel({ document, isOpen, onClose }: InsightPanelProps) {
                                         value={formatCaptureTime(document.photo_metadata.taken_at, document.photo_metadata.taken_at_offset)}
                                     />
                                 )}
-                                {locationText && <MetaCell label="Location" value={locationText} />}
+                                {locationText && <MetaCell label="Location" value={locationText} note={positionNote} />}
                                 <MetaCell label="Uploaded" value={formatDateTime(document.created_at)} />
                                 <MetaCell label="Modified" value={formatDateTime(document.updated_at)} />
                             </Section>

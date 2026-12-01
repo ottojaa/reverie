@@ -1,3 +1,4 @@
+import { formatPositionAge, formatPositionNote, toPositionAgeSeconds } from '@reverie/shared';
 import { db } from '../db/kysely';
 import { formatClockDate, formatDateOnly } from '../utils/date';
 import { isPhoto, withholdsImageContent } from './photo';
@@ -19,6 +20,8 @@ export const DOCUMENT_ROW_COLUMNS = [
     'f.path as folder_path',
     'd.camera_read_at as camera_read_at',
     'pm.taken_at as taken_at',
+    'pm.taken_at_offset as taken_at_offset',
+    'pm.gps_at as gps_at',
     'pm.latitude as latitude',
     'pm.longitude as longitude',
     'pm.camera_make as camera_make',
@@ -36,6 +39,8 @@ export interface DocumentRowSource {
     folder_path: string | null;
     camera_read_at: Date | null;
     taken_at: Date | null;
+    taken_at_offset: string | null;
+    gps_at: Date | null;
     latitude: number | null;
     longitude: number | null;
     camera_make: string | null;
@@ -51,8 +56,13 @@ export interface DocumentRow {
     date: string | null;
     folder: string | null;
     place?: string;
+    /** Set when the place comes from a position fixed well before or after the photo: "4 h before". */
+    position_age?: string;
     tags: string[];
 }
+
+/** One document in detail says when such a position was fixed, in full. */
+export type DetailedDocumentRow = Omit<DocumentRow, 'position_age'> & { position_note?: string };
 
 export function toPlace(source: Pick<DocumentRowSource, 'place'>): string | undefined {
     return source.place || undefined;
@@ -76,7 +86,11 @@ export function toDocumentType(source: DocumentRowSource): string {
     return source.document_category ?? 'other';
 }
 
-export function toDocumentRow(source: DocumentRowSource, tags: string[]): DocumentRow {
+function toPositionAge(source: DocumentRowSource): number | null {
+    return toPositionAgeSeconds(source.taken_at, source.taken_at_offset, source.gps_at);
+}
+
+function toBaseRow(source: DocumentRowSource, tags: string[]): DocumentRow {
     const row: DocumentRow = {
         id: source.id,
         filename: source.original_filename,
@@ -88,6 +102,20 @@ export function toDocumentRow(source: DocumentRowSource, tags: string[]): Docume
     const place = toPlace(source);
 
     return place === undefined ? row : { ...row, place };
+}
+
+export function toDocumentRow(source: DocumentRowSource, tags: string[]): DocumentRow {
+    const row = toBaseRow(source, tags);
+    const age = formatPositionAge(toPositionAge(source));
+
+    return row.place && age ? { ...row, position_age: age } : row;
+}
+
+export function toDetailedDocumentRow(source: DocumentRowSource, tags: string[]): DetailedDocumentRow {
+    const row = toBaseRow(source, tags);
+    const note = formatPositionNote(source.taken_at?.toISOString(), toPositionAge(source));
+
+    return row.place && note ? { ...row, position_note: note } : row;
 }
 
 /** Tags per document id (alphabetical, so the few a row shows are stable). */

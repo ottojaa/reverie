@@ -9,6 +9,7 @@ const FILLABLE = [
     'city',
     'country',
     'place_version',
+    'gps_at',
     'taken_at',
     'taken_at_offset',
     'camera_make',

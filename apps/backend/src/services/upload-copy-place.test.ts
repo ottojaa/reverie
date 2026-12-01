@@ -34,11 +34,12 @@ describeDb('writing the place of a photo', () => {
     const seedPhoto = (photo: { city?: string; country?: string; district?: string }) =>
         seedDocument(ctx.world().db, { userId: ctx.world().alice, name: crypto.randomUUID() + '.jpg', mime: 'image/jpeg', photo });
 
-    it('copies all four place columns to a saved copy', async () => {
+    it('copies all four place columns, and when the position was fixed, to a saved copy', async () => {
         const { db, alice } = ctx.world();
         const source = await seedPhoto(OULUNKYLA);
+        const gpsAt = new Date('2026-11-27T15:23:34Z');
 
-        await db.updateTable('photo_metadata').set({ place_version: 'v2' }).where('document_id', '=', source).execute();
+        await db.updateTable('photo_metadata').set({ place_version: 'v2', gps_at: gpsAt }).where('document_id', '=', source).execute();
         await db.updateTable('users').set({ storage_quota_bytes: 100_000_000, storage_path: 'users/alice' }).where('id', '=', alice).execute();
 
         const tempPath = join(storageRoot, 'edited.tmp');
@@ -55,6 +56,10 @@ describeDb('writing the place of a photo', () => {
         );
 
         expect(await placeOf(documents[0]!.id)).toEqual({ ...OULUNKYLA, place: 'Oulunkylä, Helsinki' });
+
+        const copied = await db.selectFrom('photo_metadata').select('gps_at').where('document_id', '=', documents[0]!.id).executeTakeFirstOrThrow();
+
+        expect(copied.gps_at).toEqual(gpsAt);
     });
 
     it('fills the place of a row that has none', async () => {
