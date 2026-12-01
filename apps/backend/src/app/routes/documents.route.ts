@@ -338,7 +338,12 @@ export default async function (fastify: FastifyInstance) {
                     id: UuidSchema,
                     size: z.enum(['sm', 'md', 'lg']),
                 }),
-                querystring: z.object({ v: z.string().max(64).optional() }),
+                querystring: z.object({
+                    v: z
+                        .string()
+                        .regex(/^[0-9a-f]{6,64}$/)
+                        .optional(),
+                }),
             },
         },
         async function (request, reply) {

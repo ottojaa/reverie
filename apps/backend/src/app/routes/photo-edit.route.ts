@@ -1,4 +1,5 @@
 import { DocumentSchema, PhotoEditSaveFieldsSchema, UuidSchema, type Document } from '@reverie/shared';
+import type { Multipart } from '@fastify/multipart';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { loadOpenDocument } from '../../services/document-access';
@@ -11,18 +12,26 @@ interface ReceivedEdit {
     fields: Record<string, string>;
 }
 
-/** Reads the multipart body into a temp file and the text fields, whatever order the client sent them in. */
-async function receiveEditParts(parts: AsyncIterable<{ type: string; fieldname: string; value?: unknown }>): Promise<ReceivedEdit> {
+/**
+ * Reads the multipart body into a temp file and the text fields, whatever order the client sent them in. Any other file
+ * part is drained: an unread file stream would stall the iterator and hang the request.
+ */
+async function receiveEditParts(parts: AsyncIterableIterator<Multipart>): Promise<ReceivedEdit> {
     const received: ReceivedEdit = { file: null, fields: {} };
 
     try {
         for await (const part of parts) {
             if (part.type === 'file' && part.fieldname === 'file' && !received.file) {
-                received.file = await receiveUploadedFile(part as unknown as Parameters<typeof receiveUploadedFile>[0]);
+                received.file = await receiveUploadedFile(part);
                 continue;
             }
 
-            if (part.type === 'field' && typeof part.value === 'string') received.fields[part.fieldname] = part.value;
+            if (part.type === 'file') {
+                part.file.resume();
+                continue;
+            }
+
+            if (typeof part.value === 'string') received.fields[part.fieldname] = part.value;
         }
     } catch (err) {
         if (received.file) await discardUploadedFiles([received.file]);

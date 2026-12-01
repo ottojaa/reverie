@@ -460,6 +460,46 @@ describeDb('editing a photo keeps its original', () => {
         expect(bodyOf(replaced).file_hash).toBe(sha256(replacement));
     });
 
+    it('never loses the original when a replace and an edit of the same photo run together', async () => {
+        const original = await uploaded();
+        const rendition = await photo(32, 24);
+        const replacement = await photo();
+        const replace = app.inject({
+            method: 'PATCH',
+            url: `/documents/${original.id}/file`,
+            headers: { ...headers(), 'content-type': 'multipart/form-data; boundary=' + BOUNDARY },
+            payload: toMultipart([{ name: 'file', value: replacement, filename: 'x.jpg', contentType: 'image/jpeg' }]),
+        });
+        const edit = putEdit(original.id, rendition, original.hash);
+        const statuses = (await Promise.all([replace, edit])).map((response) => response.statusCode);
+        const row = await rowOf(original.id);
+
+        // Whichever came first, the files the row points at are all there, and one of the two was refused.
+        expect(statuses.filter((status) => status === 409)).toHaveLength(1);
+        expect(await stored(row.file_path)).not.toBeNull();
+
+        if (row.original_file_path) expect(await stored(row.original_file_path)).toEqual(original.bytes);
+    });
+
+    it('answers a save that carries a second file instead of hanging on it', async () => {
+        const original = await uploaded();
+        const rendition = await photo(32, 24);
+        const response = await app.inject({
+            method: 'PUT',
+            url: `/documents/${original.id}/edit`,
+            headers: { ...headers(), 'content-type': 'multipart/form-data; boundary=' + BOUNDARY },
+            payload: toMultipart([
+                { name: 'file', value: rendition, filename: 'edited.jpg', contentType: 'image/jpeg' },
+                { name: 'extra', value: await photo(), filename: 'extra.jpg', contentType: 'image/jpeg' },
+                { name: 'recipe', value: JSON.stringify(FULL_CROP_RECIPE) },
+                { name: 'base_file_hash', value: original.hash },
+            ]),
+        });
+
+        expect(response.statusCode).toBe(200);
+        expect(bodyOf(response).file_hash).toBe(sha256(rendition));
+    });
+
     it('serves a thumbnail only for the version the client names', async () => {
         const original = await uploaded();
         const rendition = await photo(32, 24);
@@ -490,7 +530,9 @@ describeDb('editing a photo keeps its original', () => {
         expect((await get(`?v=${shown.slice(0, 8)}`)).statusCode).toBe(200);
         expect((await get(`?v=${shown}`)).statusCode).toBe(200);
         expect((await get(`?v=${original.hash.slice(0, 8)}`)).statusCode).toBe(404);
-        expect((await get('?v=zzzz')).statusCode).toBe(404);
+        // Not a hash prefix at all: refused, never matched against every file ('' is a prefix of everything).
+        expect((await get('?v=')).statusCode).toBe(400);
+        expect((await get('?v=zzzz')).statusCode).toBe(400);
     });
 
     it('leaves photo_metadata as it was through a save and a revert', async () => {

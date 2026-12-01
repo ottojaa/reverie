@@ -448,7 +448,13 @@ export class UploadService {
      * Deletes old file and thumbnails, stores new file, updates document record, queues OCR + thumbnail jobs.
      * Photo metadata is preserved (OCR worker won't overwrite when edited file has no EXIF).
      */
-    async replaceDocumentFile(documentId: string, userId: string, file: UploadedFile): Promise<Document> {
+    replaceDocumentFile(documentId: string, userId: string, file: UploadedFile): Promise<Document> {
+        // The key the photo edit service uses: an edit saved while this one stores its file must not have its original
+        // deleted, and a replace that waits for an edit sees the photo as edited and is refused.
+        return oneAtATime('photo-edit:' + documentId, () => this.replaceDocumentFileNow(documentId, userId, file));
+    }
+
+    private async replaceDocumentFileNow(documentId: string, userId: string, file: UploadedFile): Promise<Document> {
         const document = await this.getDocument(documentId, userId);
 
         if (!document) {
