@@ -110,6 +110,12 @@ describe('extractExifMetadata on fixture images', () => {
         expect(malformed.takenAtOffset).toBeNull();
     });
 
+    it("reads a file's -00:00 offset as plain UTC", async () => {
+        const exif = await extractExifMetadata(await buildExifJpeg({ dateTimeOriginal: '2024:05:01 14:03:22', offsetTimeOriginal: '-00:00' }));
+
+        expect(exif.takenAtOffset).toBe('+00:00');
+    });
+
     it('ignores a placeholder date such as the zero date some cameras write', async () => {
         const exif = await extractExifMetadata(await buildExifJpeg({ dateTimeOriginal: '0000:00:00 00:00:00' }));
 

@@ -100,9 +100,10 @@ export const DocumentPhotoMetadataSchema = z.object({
     country: z.string().nullable(),
     // The place as it reads ("Oulunkylä, Helsinki" or "Helsinki, Finland"); optional for responses built before it.
     place: z.string().nullable().optional(),
-    // The clock reading as if it were UTC; the instant is this minus `taken_at_offset` when that is known.
+    // A clock reading as if it were UTC; the instant is this minus `taken_at_offset` when that is known.
     taken_at: z.string().nullable(),
-    // The UTC offset the capture clock was in ('+02:00'), when the file says so.
+    // '+02:00': the local clock as written, in that zone. null: the local clock as written, zone unknown.
+    // '-00:00': only the UTC instant is known and `taken_at` is it (`isUtcOnlyCapture`).
     taken_at_offset: z.string().nullable().optional(),
     // The capture instant minus the GPS fix's, in whole seconds: positive when the position is older than the photo.
     // Null when the offset or either time is unknown.

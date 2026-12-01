@@ -1,5 +1,6 @@
 import type { Document } from '@reverie/shared';
-import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
     formatBitrate,
     formatCamera,
@@ -90,6 +91,39 @@ describe('photo facts', () => {
 
         expect(formatCaptureTime(taken, '+03:00')).toMatch(/(2:03 ?pm|14:03).*\(UTC\+03:00\)$/i);
         expect(formatCaptureTime(taken, null)).not.toContain('UTC+');
+    });
+});
+
+interface CaptureCase {
+    name: string;
+    takenAt: string;
+    offset: string | null;
+    zone: string;
+    date: string;
+    time: string;
+    suffix: string | null;
+}
+
+// The Android port runs the same file (MediaFactsTest.kt)
+const CAPTURE_TIMES = new URL('../../../../../../libs/shared/src/fixtures/capture-times.json', import.meta.url);
+const { cases } = JSON.parse(readFileSync(CAPTURE_TIMES, 'utf8')) as { cases: CaptureCase[] };
+
+describe("capture time in the viewer's zone", () => {
+    const zoneBefore = process.env.TZ;
+
+    afterEach(() => {
+        if (zoneBefore === undefined) delete process.env.TZ;
+        else process.env.TZ = zoneBefore;
+    });
+
+    it.each(cases)('$name', ({ takenAt, offset, zone, date, time, suffix }) => {
+        process.env.TZ = zone;
+        expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(zone);
+
+        // The expected reading goes through the same formatter as a clock with no offset, so no locale is assumed.
+        const reading = formatCaptureTime(`${date}T${time}:00.000Z`, null);
+
+        expect(formatCaptureTime(takenAt, offset)).toBe(suffix ? `${reading} ${suffix}` : reading);
     });
 });
 

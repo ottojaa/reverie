@@ -1,3 +1,4 @@
+import { UTC_ONLY_OFFSET } from '@reverie/shared';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { describe, expect, it } from 'vitest';
@@ -29,9 +30,9 @@ describe('parseFfprobe: H.264 MP4', () => {
         });
     });
 
-    it('takes the UTC creation time as the capture time, with a zero offset, and has no place', () => {
+    it('takes the UTC creation time as the capture time, marked as UTC only, and has no place', () => {
         expect(probe.video.creationTime?.toISOString()).toBe('2024-05-01T11:03:22.000Z');
-        expect(probe.capture).toEqual({ takenAt: new Date('2024-05-01T11:03:22.000Z'), takenAtOffset: '+00:00', latitude: null, longitude: null });
+        expect(probe.capture).toEqual({ takenAt: new Date('2024-05-01T11:03:22.000Z'), takenAtOffset: UTC_ONLY_OFFSET, latitude: null, longitude: null });
     });
 });
 
@@ -124,6 +125,14 @@ describe('parseFfprobe: odd input', () => {
         const probe = parseFfprobe({ streams: [{ codec_type: 'video', tags: { creation_time: '2022-02-02T10:00:00Z', location: '-33.8688+151.2093/' } }] });
 
         expect(probe.capture).toMatchObject({ takenAt: new Date('2022-02-02T10:00:00Z'), latitude: -33.8688, longitude: 151.2093 });
+    });
+
+    it("reads a creation date's zero offset as plain UTC, even written -0000", () => {
+        const offsetOf = (creationDate: string) =>
+            parseFfprobe({ format: { tags: { 'com.apple.quicktime.creationdate': creationDate } } }).capture.takenAtOffset;
+
+        expect(['-0000', '+0000', '-00:00'].map((zone) => offsetOf('2026-11-27T19:47:26' + zone))).toEqual(['+00:00', '+00:00', '+00:00']);
+        expect(offsetOf('2026-11-27T14:47:26-0500')).toBe('-05:00');
     });
 
     it('names the MOV-family containers from the major brand', () => {

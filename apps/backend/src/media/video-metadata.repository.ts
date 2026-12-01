@@ -54,10 +54,14 @@ export async function saveVideoProbe(db: Kysely<Database>, documentId: string, p
     await markMediaRead(db, documentId);
 }
 
-export function markMediaRead(db: Kysely<Database>, documentId: string): Promise<unknown> {
-    return db
-        .updateTable('documents')
-        .set({ media_read_at: sql<Date>`now()` })
-        .where('id', '=', documentId)
-        .execute();
+/** Marks a video's file as read. Reading a file is not a change to the document, so `updated_at` stays (migration 033). */
+export function markMediaRead(db: Kysely<Database>, documentId: string): Promise<void> {
+    return db.transaction().execute(async (trx) => {
+        await sql`SELECT set_config('reverie.keep_updated_at', 'on', true)`.execute(trx);
+        await trx
+            .updateTable('documents')
+            .set({ media_read_at: sql<Date>`now()` })
+            .where('id', '=', documentId)
+            .execute();
+    });
 }

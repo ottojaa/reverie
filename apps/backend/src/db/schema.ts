@@ -271,7 +271,7 @@ export interface PhotoMetadataTable {
     gps_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
     /** The clock reading as if it were UTC; the instant is taken_at minus taken_at_offset when the offset is known. Photos and videos alike. */
     taken_at: Date | null;
-    /** The UTC offset the capture clock was in ('+02:00'), when the file says so. */
+    /** The offset of the capture clock ('+02:00'); null when unknown; '-00:00' when only the UTC instant is known and `taken_at` is it. */
     taken_at_offset: string | null;
     camera_make: string | null;
     camera_model: string | null;

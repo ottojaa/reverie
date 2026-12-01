@@ -65,7 +65,7 @@ private fun FactRows(document: DocumentDto) {
         FactRow(Icons.Outlined.CalendarToday, formatDayDate(date), "Document date · extracted by AI")
     }
 
-    document.photo_metadata?.let { photo -> takenSummary(photo, document.mime_type) }?.let { (primary, secondary) ->
+    document.photo_metadata?.let { photo -> takenSummary(photo) }?.let { (primary, secondary) ->
         FactRow(Icons.Outlined.PhotoCamera, primary, secondary)
     }
 

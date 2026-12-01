@@ -4,6 +4,8 @@
  * pure function of the parsed tags.
  */
 
+import { toFileOffset } from '../utils/date';
+
 export type ExifTags = Record<string, unknown>;
 
 /** The tags these readers need, for exifr's `pick`. */
@@ -99,7 +101,7 @@ export function parseExifClock(value: unknown, subSeconds?: unknown): Date | nul
 
 /** '+02:00' when the tag holds a plausible UTC offset, else null. */
 export function parseUtcOffset(value: unknown): string | null {
-    return typeof value === 'string' && UTC_OFFSET.test(value.trim()) ? value.trim() : null;
+    return typeof value === 'string' && UTC_OFFSET.test(value.trim()) ? toFileOffset(value.trim()) : null;
 }
 
 export interface CaptureTime {

@@ -15,7 +15,7 @@ import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 
-/** The DETAILS card of a photo taken at 21:47 (UTC+02:00), on a phone in Helsinki and on one in New York. */
+/** The DETAILS card of a capture at 21:47 in Helsinki, on a phone there and on one in New York. */
 class InsightFactsScreenshotTest {
     @get:Rule
     val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5)
@@ -36,11 +36,33 @@ class InsightFactsScreenshotTest {
         ),
     )
 
-    /** Both zones are held to the same image, since the capture time must not depend on where the phone is. */
+    /** Both zones are held to the same image, since a recorded clock must not depend on where the phone is. */
     @Test fun takenRow() {
-        listOf("Europe/Helsinki", "America/New_York").forEach { zone ->
-            TimeZone.setDefault(TimeZone.getTimeZone(zone))
-            paparazzi.snapshotThemes("taken") { Box(Modifier.padding(20.dp)) { InsightFactsSection(photo) } }
-        }
+        listOf("Europe/Helsinki", "America/New_York").forEach { snapshotIn(it, "taken", photo) }
+    }
+
+    /** A video that wrote its own clock and offset reads like a photo, in both zones. */
+    @Test fun writtenClockVideoRow() {
+        val video = video(takenAt = "2026-11-27T21:47:26.000Z", offset = "+02:00")
+
+        listOf("Europe/Helsinki", "America/New_York").forEach { snapshotIn(it, "taken", video) }
+    }
+
+    /** A video that recorded only the UTC instant (19:47) reads in the phone's own zone. */
+    @Test fun utcOnlyVideoRow() {
+        val video = video(takenAt = "2026-11-27T19:47:26.000Z", offset = UTC_ONLY_OFFSET)
+
+        snapshotIn("Europe/Helsinki", "helsinki", video)
+        snapshotIn("America/New_York", "newYork", video)
+    }
+
+    private fun video(takenAt: String, offset: String) = photo.copy(
+        id = "video", original_filename = "video.mp4", mime_type = "video/mp4",
+        photo_metadata = DocumentPhotoMetadata(taken_at = takenAt, taken_at_offset = offset),
+    )
+
+    private fun snapshotIn(zone: String, state: String, document: DocumentDto) {
+        TimeZone.setDefault(TimeZone.getTimeZone(zone))
+        paparazzi.snapshotThemes(state) { Box(Modifier.padding(20.dp)) { InsightFactsSection(document) } }
     }
 }
