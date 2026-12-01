@@ -22,6 +22,8 @@ import androidx.compose.ui.platform.LocalContext
 import coil.imageLoader
 import com.reverie.app.data.image.GRID_THUMBNAIL_SIZE
 import com.reverie.app.data.image.thumbnailMemoryCacheKey
+import com.reverie.app.domain.model.ThumbnailRef
+import com.reverie.app.domain.model.thumbnailVersionOf
 import com.reverie.app.domain.model.ThumbnailSize
 import com.reverie.app.ui.navigation.LocalSharedTransitionScope
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -102,6 +104,8 @@ fun ImageViewer(
     // Fired one frame after the dive settles and there is resting content on screen, so DocumentPage
     // can drop the dive hero behind this viewer without risking a blank frame at the swap.
     onContentVisible: () -> Unit = {},
+    // The hash of the document's file: names the thumbnail version the placeholder and the hero share with the grid.
+    fileHash: String? = null,
 ) {
     val context = LocalContext.current
     val sharedScope = LocalSharedTransitionScope.current
@@ -140,9 +144,10 @@ fun ImageViewer(
                 null
             } else {
                 context.imageLoader.memoryCache?.let { cache ->
+                    val grid = ThumbnailRef(documentId, GRID_THUMBNAIL_SIZE, thumbnailVersionOf(fileHash))
                     (
-                        cache.get(thumbnailMemoryCacheKey(documentId, GRID_THUMBNAIL_SIZE))
-                            ?: cache.get(thumbnailMemoryCacheKey(documentId, ThumbnailSize.LG))
+                        cache.get(thumbnailMemoryCacheKey(grid))
+                            ?: cache.get(thumbnailMemoryCacheKey(grid.copy(size = ThumbnailSize.LG)))
                         )?.bitmap?.asImageBitmap()
                 }
             }
@@ -232,7 +237,7 @@ fun ImageViewer(
                         transformOrigin = TransformOrigin(0f, 0f)
                     },
             ) {
-                DocumentDiveHero(documentId, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                DocumentDiveHero(documentId, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, fileHash = fileHash)
             }
         }
         // Crisp sub-sampled original once on disk; reads the SAME zoomableState → live zoom/pan

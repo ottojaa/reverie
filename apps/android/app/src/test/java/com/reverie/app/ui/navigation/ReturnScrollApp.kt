@@ -111,7 +111,7 @@ internal class ReturnScrollApp(private val context: Context, private val world: 
     private val auth = AuthRepository(AuthApi(client), session)
     private val realtime = RealtimeManager(deps.serverUrl, session, scope)
     private val files = FileCacheManager(
-        context, client, deps.serverUrl, DocumentsApi(client), database.cachedFileDao(), deps.settings, Dispatchers.Unconfined,
+        context, client, deps.serverUrl, DocumentsApi(client), database.cachedFileDao(), database.documentDao(), deps.settings, Dispatchers.Unconfined,
     )
 
     /** Backup is never switched on here, so the phone's photos are never asked for. */

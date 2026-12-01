@@ -109,6 +109,22 @@ object Migration6To7 : Migration(6, 7) {
 }
 
 /**
+ * v9 -> v10: a document remembers the hash of the file it shows and whether it was edited, and a cached original
+ * remembers the hash it was downloaded for, so an edit (or its revert) stops the old file being served.
+ * Additive: existing rows start with an empty hash. An empty hash on a document is filled by the next fetch; an
+ * empty hash on a cached original means "downloaded before hashes were kept" and is replaced the next time the
+ * document's hash is known.
+ */
+object Migration9To10 : Migration(9, 10) {
+
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `documents` ADD COLUMN `fileHash` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE `documents` ADD COLUMN `isEdited` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `cached_files` ADD COLUMN `fileHash` TEXT NOT NULL DEFAULT ''")
+    }
+}
+
+/**
  * v8 -> v9: documents gain `city`, where a photo or video was taken, which a folder's list names. Additive;
  * existing rows start with null until the next fetch fills it in.
  */

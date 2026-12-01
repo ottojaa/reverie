@@ -1,5 +1,6 @@
 package com.reverie.app.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -44,4 +45,8 @@ data class DocumentEntity(
     val updatedAt: String,
     val cachedAt: Long,
     val lastAccessedAt: Long,
+    // Hash of the shown file's bytes. It changes when the photo is edited or reverted, which is what tells a cached
+    // original and a thumbnail that they are out of date. Empty on rows cached before it was stored.
+    @ColumnInfo(defaultValue = "''") val fileHash: String = "",
+    @ColumnInfo(defaultValue = "0") val isEdited: Boolean = false,
 )

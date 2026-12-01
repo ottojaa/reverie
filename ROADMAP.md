@@ -97,14 +97,14 @@ document-date-vs-photo-date distinction.
 
 ### Media handling
 
-| Capability                               | Immich      | Reverie                                                            | Plan                           |
-| ---------------------------------------- | ----------- | ------------------------------------------------------------------ | ------------------------------ |
-| Video transcoding + adaptive streaming   | ✅ HW-accel | ✅ HLS ladder + "Original", served signed, played on web + Android | ✅ done (#94, #95, #158, #159) |
-| Rich EXIF capture (camera/lens/exposure) | ✅          | ✅ captured + shown                                                | ✅ done                        |
-| Image editing (crop, adjust, filters)    | ⚠️ basic    | ⚠️ web only: crop, rotate, flip                                    | 🔜                             |
-| Video editing (trim)                     | ⚠️ basic    | ⚠️ web only: trim                                                  | 🔜 Android                     |
-| RAW / Live Photos / 360°                 | ✅          | ❌                                                                 | 🧊                             |
-| EXIF editing                             | ✅          | ❌                                                                 | 🧊                             |
+| Capability                               | Immich      | Reverie                                                                | Plan                           |
+| ---------------------------------------- | ----------- | ---------------------------------------------------------------------- | ------------------------------ |
+| Video transcoding + adaptive streaming   | ✅ HW-accel | ✅ HLS ladder + "Original", served signed, played on web + Android     | ✅ done (#94, #95, #158, #159) |
+| Rich EXIF capture (camera/lens/exposure) | ✅          | ✅ captured + shown                                                    | ✅ done                        |
+| Image editing (crop, adjust, filters)    | ⚠️ basic    | ✅ Android: crop, straighten, adjust, filters; web: crop, rotate, flip | ✅ done on Android             |
+| Video editing (trim)                     | ⚠️ basic    | ⚠️ web only: trim                                                      | 🔜 Android                     |
+| RAW / Live Photos / 360°                 | ✅          | ❌                                                                     | 🧊                             |
+| EXIF editing                             | ✅          | ❌                                                                     | 🧊                             |
 
 ### Platform & integrations
 
@@ -133,21 +133,19 @@ document-date-vs-photo-date distinction.
 
 ### 🔜 Next
 
-1. **Image editing, like Google Photos** — crop and rotate, light and colour adjustments, filters;
-   non-destructive, the original is kept.
-2. **Video editing on Android** — trim and the like, on the phone.
-3. **Desktop redesign** — the web/Electron app looks and feels like a phone UI; redesign it to feel like
+1. **Video editing on Android** — trim and the like, on the phone.
+2. **Desktop redesign** — the web/Electron app looks and feels like a phone UI; redesign it to feel like
    a desktop app.
-4. **Favourites on desktop** — in the web UI; Android already has them (#112, #119).
+3. **Favourites on desktop** — in the web UI; Android already has them (#112, #119).
 
 ### 🛠️ Planned
 
-5. **Public share links** (share token + optional password/expiry; leans on the existing signed-URL
+4. **Public share links** (share token + optional password/expiry; leans on the existing signed-URL
    file-serving scheme), the first sharing feature.
-6. **Shared folders** (editor/viewer roles, needs a grant/ACL table threaded through the
+5. **Shared folders** (editor/viewer roles, needs a grant/ACL table threaded through the
    `user_id`-scoped queries).
-7. **Timeline view** (needs reliable capture timestamps — already have `taken_at`/`extracted_date`).
-8. **On-device cleanup** after verified backup.
+6. **Timeline view** (needs reliable capture timestamps — already have `taken_at`/`extracted_date`).
+7. **On-device cleanup** after verified backup.
 
 ### ✅ Shipped
 
@@ -195,6 +193,11 @@ document-date-vs-photo-date distinction.
   private items never come back (#149, #151–#155). `date:` and the date sort find camera photos by
   capture date, with undated results last (#144–#146), and date filters carry compact labels (#148,
   #150).
+- ✅ **Image editing on Android, like Google Photos** — an Edit action on a photo in the viewer opens crop (free or a
+  fixed shape, straighten, turn, flip), eleven light and colour sliders, eight filters with a strength slider and a
+  one-tap enhance, with hold-to-compare and undo. Save keeps the original and stores the edit as a recipe the
+  server can reopen; Save copy and Revert to original are in the menu. The preview and the full-size save run
+  the same renderer.
 - ✅ **Office files** — Word, Excel, PowerPoint, OpenDocument and RTF files are converted with LibreOffice
   for their text (up to 50 pages), then summarised, tagged and searched like a PDF (#163). _To check:_ the
   tests that ran used a stand-in converter, not real LibreOffice; files uploaded earlier need

@@ -22,10 +22,12 @@ data/
   upload/        # WorkManager upload jobs
   image/         # Coil authed thumbnails · connectivity/
 domain/model/    # domain models (also domain/search/) — no usecase/
+editor/         # the photo editor's core, no UI: recipe (mirror of the shared schema), render (the one
+                 #   renderer), encode, save (WorkManager save), session (history, edits, preview)
 ui/
   screens/       # Screen composables + ViewModels (account, auth, browse, destination,
                  #   document, favourites, library, manage, privatefolders, search,
-                 #   settings, trash, upload, viewer)
+                 #   settings, trash, upload, viewer, editor)
   components/     navigation/     theme/
 util/
 di/              # Hilt modules

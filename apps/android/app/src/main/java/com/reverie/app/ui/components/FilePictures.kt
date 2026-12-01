@@ -47,6 +47,7 @@ internal fun FileRowPicture(doc: DocumentDto, size: Dp = ROW_PICTURE, diskCacheP
             mimeType = doc.mime_type,
             filename = doc.original_filename,
             blurhash = doc.thumbnail_blurhash,
+            fileHash = doc.file_hash,
             hasThumbnail = true,
             modifier = picture,
             diskCachePolicy = diskCachePolicy,

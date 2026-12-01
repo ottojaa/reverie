@@ -18,6 +18,7 @@ import com.reverie.app.ui.screens.account.AccountLinks
 import com.reverie.app.ui.screens.browse.FeedScreen
 import com.reverie.app.ui.screens.browse.FolderScreen
 import com.reverie.app.ui.screens.document.DocumentScreen
+import com.reverie.app.ui.screens.editor.EditorScreen
 import com.reverie.app.ui.screens.favourites.FavouritesScreen
 import com.reverie.app.ui.screens.library.LibraryLinks
 import com.reverie.app.ui.screens.library.LibraryScreen
@@ -166,7 +167,11 @@ private fun NavGraphBuilder.viewer(navController: NavHostController) {
             documentId = entry.arguments?.getString("id") ?: "",
             aspect = aspect,
             onBackClick = { navController.popBackStack() },
+            onEdit = { id -> navController.navigate(Routes.editor(id)) },
         )
+    }
+    composable(Routes.EDITOR, Routes.editorArguments) {
+        EditorScreen(onClose = { navController.popBackStack() })
     }
 }
 

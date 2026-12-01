@@ -1,6 +1,7 @@
 package com.reverie.app.data.image
 
 import coil.memory.MemoryCache
+import com.reverie.app.domain.model.ThumbnailRef
 import com.reverie.app.domain.model.ThumbnailSize
 
 /**
@@ -16,6 +17,8 @@ val GRID_THUMBNAIL_SIZE = ThumbnailSize.MD
  * Stable Coil memory-cache key for a document thumbnail. Set explicitly on BOTH the grid request
  * and the viewer's placeholder — Coil's default keys fold in the request's size/transformations,
  * so without a shared explicit key the cross-screen handoff misses and the thumbnail re-decodes.
+ * It takes the [ThumbnailRef] the request is made with, so the key always carries that request's version:
+ * an edited photo gets a new key and the old picture is not shown again until a revert brings its key back.
  */
-fun thumbnailMemoryCacheKey(documentId: String, size: ThumbnailSize): MemoryCache.Key =
-    MemoryCache.Key("thumb-$documentId-${size.wire}")
+fun thumbnailMemoryCacheKey(ref: ThumbnailRef): MemoryCache.Key =
+    MemoryCache.Key("thumb-${ref.documentId}-${ref.size.wire}" + (ref.version?.let { "-$it" } ?: ""))

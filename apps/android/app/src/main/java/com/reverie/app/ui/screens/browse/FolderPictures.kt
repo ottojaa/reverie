@@ -51,6 +51,7 @@ private fun BoxScope.VideoPreview(doc: DocumentDto) {
         mimeType = doc.mime_type,
         filename = doc.original_filename,
         blurhash = doc.thumbnail_blurhash,
+        fileHash = doc.file_hash,
         hasThumbnail = true,
         modifier = Modifier.size(ROW_PICTURE).clip(MaterialTheme.shapes.medium),
     )

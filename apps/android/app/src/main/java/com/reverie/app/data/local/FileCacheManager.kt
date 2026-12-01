@@ -2,9 +2,11 @@ package com.reverie.app.data.local
 
 import android.content.Context
 import com.reverie.app.data.api.DocumentsApi
+import com.reverie.app.data.api.ReverieApiException
 import com.reverie.app.data.api.ServerUrlProvider
 import com.reverie.app.data.api.throwIfError
 import com.reverie.app.data.local.dao.CachedFileDao
+import com.reverie.app.data.local.dao.DocumentDao
 import com.reverie.app.data.local.entity.CachedFileEntity
 import com.reverie.app.data.settings.SettingsRepository
 import com.reverie.app.di.IoDispatcher
@@ -36,6 +38,7 @@ class FileCacheManager @Inject constructor(
     private val serverUrlProvider: ServerUrlProvider,
     private val documentsApi: DocumentsApi,
     private val cachedFileDao: CachedFileDao,
+    private val documentDao: DocumentDao,
     private val settingsRepository: SettingsRepository,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) {
@@ -51,34 +54,47 @@ class FileCacheManager @Inject constructor(
     }
 
     /**
-     * Return the cached original file, downloading it on a cache miss. [onProgress] receives the
-     * download fraction (0f‥1f) on each whole-percent change while streaming — only on the miss
-     * path (a cache hit returns instantly and never reports), and only when the server sends a
-     * Content-Length so a real fraction is known; otherwise the load stays indeterminate.
+     * Return the original file, downloading it unless the cached copy is of the document's current file. A copy
+     * is current when the hash it was downloaded for equals the document's `file_hash`, so an edit, a revert or a
+     * replaced file stops the old bytes being served. A copy cached before hashes were kept has no hash: it is
+     * downloaded again, but still served when the server cannot be reached. [onProgress] receives the download
+     * fraction (0f‥1f) on each whole-percent change while streaming — only when a download happens, and only when
+     * the server sends a Content-Length so a real fraction is known; otherwise the load stays indeterminate.
      */
     suspend fun getOrFetch(documentId: String, onProgress: ((Float) -> Unit)? = null): File = withContext(io) {
-        val cached = cachedFileDao.get(documentId)
-        if (cached != null) {
-            val file = File(dir, cached.relativePath)
-            if (file.exists()) {
-                cachedFileDao.touch(documentId, now())
-                return@withContext file
-            }
+        val cached = cachedFileDao.get(documentId)?.takeIf { File(dir, it.relativePath).exists() }
+        val knownHash = documentDao.fileHashOf(documentId).orEmpty()
+        if (cached != null && cached.fileHash.isNotEmpty() && cached.fileHash == knownHash) {
+            cachedFileDao.touch(documentId, now())
+            return@withContext File(dir, cached.relativePath)
         }
 
-        val document = documentsApi.get(documentId)
+        val document = try {
+            documentsApi.get(documentId)
+        } catch (e: ReverieApiException.Network) {
+            if (cached == null || cached.fileHash.isNotEmpty()) throw e
+            return@withContext File(dir, cached.relativePath)
+        }
+        if (cached != null && cached.fileHash.isNotEmpty() && cached.fileHash == document.file_hash) {
+            cachedFileDao.touch(documentId, now())
+            return@withContext File(dir, cached.relativePath)
+        }
+
         val fileUrl = document.file_url ?: error("Document has no file URL: $documentId")
         val absolute = if (fileUrl.startsWith("http")) fileUrl
         else serverUrlProvider.current().removeSuffix("/") + fileUrl
 
         val isPrivate = document.is_private
         val target = File(if (isPrivate) privateDir else dir, documentId)
+        // Download beside the target and move it over, so a viewer still reading the old copy never sees half a file.
+        val partial = File(target.parentFile, "$documentId.part")
         val response = client.get(absolute)
         response.throwIfError()
         val total = response.contentLength()
         response.bodyAsChannel().toInputStream().use { input ->
-            target.outputStream().use { output -> copyReporting(input, output, total, onProgress) }
+            partial.outputStream().use { output -> copyReporting(input, output, total, onProgress) }
         }
+        check(partial.renameTo(target) || (target.delete() && partial.renameTo(target))) { "Could not store the download" }
 
         if (isPrivate) return@withContext target
 
@@ -89,6 +105,7 @@ class FileCacheManager @Inject constructor(
                 sizeBytes = target.length(),
                 mimeType = document.mime_type,
                 lastAccessedAt = now(),
+                fileHash = document.file_hash,
             ),
         )
         evictIfNeeded()

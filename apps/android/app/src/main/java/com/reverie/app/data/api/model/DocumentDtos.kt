@@ -5,6 +5,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonClassDiscriminator
+import com.reverie.app.editor.recipe.PhotoEditRecipe
 import kotlinx.serialization.json.JsonObject
 
 @Serializable
@@ -101,6 +102,9 @@ data class DocumentDto(
     val taken_at: String? = null,
     // Where the photo or video was taken; null when unknown, and absent from servers that predate it.
     val city: String? = null,
+    // True for a photo that was edited: file_url, file_hash and the size describe the edited rendition. Absent from
+    // servers that predate editing.
+    val is_edited: Boolean = false,
     val created_at: String,
     val updated_at: String,
     // Signed, short-lived URLs — never persist these.
@@ -112,8 +116,27 @@ data class DocumentDto(
     // Detail-only.
     val photo_metadata: DocumentPhotoMetadata? = null,
     val video_metadata: DocumentVideoMetadata? = null,
+    // Detail-only: the recipe and the untouched original of an edited photo; null when it was not edited.
+    val edit: PhotoEditDto? = null,
     // Detail-only: every tag with where it came from. Taught labels have source "taught".
     val tags: List<DocumentTagDto> = emptyList(),
+)
+
+/**
+ * What the editor needs to reopen an edited photo. The document's own file_url, file_hash and size describe the
+ * edited rendition; these describe the original it was made from.
+ */
+@Immutable
+@Serializable
+data class PhotoEditDto(
+    val recipe: PhotoEditRecipe,
+    // Signed, short-lived: never persist.
+    val original_url: String,
+    val original_mime_type: String,
+    val original_width: Int? = null,
+    val original_height: Int? = null,
+    val original_file_hash: String,
+    val edited_at: String,
 )
 
 @Serializable

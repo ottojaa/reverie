@@ -186,6 +186,7 @@ private fun RowThumbnail(document: DocumentDto) {
             mimeType = document.mime_type,
             filename = document.original_filename,
             blurhash = document.thumbnail_blurhash,
+            fileHash = document.file_hash,
             hasThumbnail = isRendered,
             modifier = picture,
             size = ThumbnailSize.SM,

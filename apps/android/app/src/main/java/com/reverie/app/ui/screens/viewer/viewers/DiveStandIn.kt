@@ -24,6 +24,7 @@ import com.reverie.app.data.image.GRID_THUMBNAIL_SIZE
 import com.reverie.app.data.image.thumbnailMemoryCacheKey
 import com.reverie.app.data.settings.VideoBackground
 import com.reverie.app.domain.model.ThumbnailRef
+import com.reverie.app.domain.model.thumbnailVersionOf
 import com.reverie.app.domain.model.ThumbnailSize
 import com.reverie.app.ui.screens.viewer.ViewerType
 import com.reverie.app.ui.screens.viewer.viewerTypeFor
@@ -47,7 +48,7 @@ fun DocumentDiveStandIn(
     when (viewerTypeFor(document)) {
         // Media normally morph the DiveHero in an aspect box; these branches are the fallbacks for
         // an image/video whose aspect (or poster) is unknown, where the box is full-screen.
-        ViewerType.IMAGE -> DocumentDiveHero(document.id, modifier)
+        ViewerType.IMAGE -> DocumentDiveHero(document.id, modifier, fileHash = document.file_hash)
         ViewerType.VIDEO -> VideoPosterStandIn(document, videoBackground, modifier)
         // Text and thumb-less PDFs DO have a viewer — but no preview image to morph. Show the bare
         // themed surface the viewer draws on (never the file-type icon card, which reads as "no
@@ -86,11 +87,12 @@ fun VideoLetterboxFill(
     documentId: String,
     hasPoster: Boolean,
     modifier: Modifier = Modifier,
+    fileHash: String? = null,
 ) {
     when {
         background == VideoBackground.THEME -> Box(modifier.background(MaterialTheme.colorScheme.background))
         // Reuse the cached poster thumbnail, heavily blurred, as a filled backdrop.
-        background == VideoBackground.BLURRED && hasPoster -> DocumentDiveHero(documentId, modifier.blur(28.dp))
+        background == VideoBackground.BLURRED && hasPoster -> DocumentDiveHero(documentId, modifier.blur(28.dp), fileHash = fileHash)
         else -> Box(modifier.background(Color.Black))
     }
 }
@@ -107,9 +109,11 @@ private fun VideoPosterStandIn(
     modifier: Modifier = Modifier,
 ) {
     Box(modifier) {
-        VideoLetterboxFill(videoBackground, document.id, document.hasRenderedThumbnail, Modifier.fillMaxSize())
+        VideoLetterboxFill(
+            videoBackground, document.id, document.hasRenderedThumbnail, Modifier.fillMaxSize(), fileHash = document.file_hash,
+        )
         if (document.hasRenderedThumbnail) {
-            DocumentDiveHero(document.id, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            DocumentDiveHero(document.id, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, fileHash = document.file_hash)
         }
     }
 }
@@ -127,12 +131,13 @@ private fun PdfPageStandIn(document: DocumentDto, modifier: Modifier = Modifier)
             .background(MaterialTheme.colorScheme.background)
             .padding(top = topInset),
     ) {
+        val ref = ThumbnailRef(document.id, ThumbnailSize.LG, thumbnailVersionOf(document.file_hash))
         AsyncImage(
             model = ImageRequest.Builder(LocalContext.current)
-                .data(ThumbnailRef(document.id, ThumbnailSize.LG))
-                .memoryCacheKey(thumbnailMemoryCacheKey(document.id, ThumbnailSize.LG))
+                .data(ref)
+                .memoryCacheKey(thumbnailMemoryCacheKey(ref))
                 // The grid's bitmap shows instantly while LG loads — no blank box mid-morph.
-                .placeholderMemoryCacheKey(thumbnailMemoryCacheKey(document.id, GRID_THUMBNAIL_SIZE))
+                .placeholderMemoryCacheKey(thumbnailMemoryCacheKey(ref.copy(size = GRID_THUMBNAIL_SIZE)))
                 .build(),
             contentDescription = document.original_filename,
             contentScale = ContentScale.FillWidth,

@@ -10,6 +10,7 @@ import coil.request.ImageRequest
 import com.reverie.app.data.image.GRID_THUMBNAIL_SIZE
 import com.reverie.app.data.image.thumbnailMemoryCacheKey
 import com.reverie.app.domain.model.ThumbnailRef
+import com.reverie.app.domain.model.thumbnailVersionOf
 import com.reverie.app.domain.model.ThumbnailSize
 
 /**
@@ -28,16 +29,19 @@ fun DocumentDiveHero(
     documentId: String,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
+    // The hash of the document's file, so the hero asks for (and shares a memory key with) the grid tile's version.
+    fileHash: String? = null,
 ) {
     val context = LocalContext.current
+    val ref = ThumbnailRef(documentId, GRID_THUMBNAIL_SIZE, thumbnailVersionOf(fileHash))
     AsyncImage(
         model = ImageRequest.Builder(context)
-            .data(ThumbnailRef(documentId, GRID_THUMBNAIL_SIZE))
-            .memoryCacheKey(thumbnailMemoryCacheKey(documentId, GRID_THUMBNAIL_SIZE))
+            .data(ref)
+            .memoryCacheKey(thumbnailMemoryCacheKey(ref))
             // Large mosaic feature tiles decode at LG, not GRID_THUMBNAIL_SIZE (see MosaicGrid), so
             // a doc tapped there misses the MD memory key — the LG placeholder keeps the hero on
             // screen from frame 1 while MD loads instead of morphing a blank box.
-            .placeholderMemoryCacheKey(thumbnailMemoryCacheKey(documentId, ThumbnailSize.LG))
+            .placeholderMemoryCacheKey(thumbnailMemoryCacheKey(ref.copy(size = ThumbnailSize.LG)))
             .build(),
         contentDescription = null,
         contentScale = contentScale,

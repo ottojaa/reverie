@@ -249,6 +249,7 @@ fun DocumentPage(
                 videoBackground, id, hasThumbnail,
                 Modifier.fillMaxSize()
                     .videoBackdropInOverlay(soft = videoBackground == VideoBackground.BLURRED),
+                fileHash = document?.file_hash,
             )
             // Player below the morph box; the fill cover in the box hides its opaque shutter until
             // the first frame renders. The viewer composes from frame 1 so ExoPlayer fetches and
@@ -273,9 +274,9 @@ fun DocumentPage(
                             // crossfades to the video on its first frame — content is on screen for
                             // the entire open. A fill cover here meant a black void from tap to
                             // first frame no matter how fast the stream got.
-                            DocumentDiveHero(id, coverModifier)
+                            DocumentDiveHero(id, coverModifier, fileHash = document?.file_hash)
                         } else {
-                            VideoLetterboxFill(videoBackground, id, hasThumbnail, coverModifier)
+                            VideoLetterboxFill(videoBackground, id, hasThumbnail, coverModifier, fileHash = document?.file_hash)
                         }
                     }
                     // Buffering feedback once the dive has settled: late reassurance for genuinely
@@ -293,7 +294,7 @@ fun DocumentPage(
                     // locked or not yet known: hold the thumbnail back until the record says what
                     // it is, so a private thumbnail is never requested blind.
                     val mayLoadThumbnail = !isLocked && (document != null || !viewModel.isFallback)
-                    if (keepImageHero && mayLoadThumbnail) DocumentDiveHero(id, Modifier.fillMaxSize())
+                    if (keepImageHero && mayLoadThumbnail) DocumentDiveHero(id, Modifier.fillMaxSize(), fileHash = document?.file_hash)
                 }
                 else -> document?.let { DocumentDiveStandIn(it, videoBackground, Modifier.fillMaxSize()) }
             }

@@ -16,15 +16,28 @@ import com.reverie.app.data.api.model.DocumentStatusResponse
 import com.reverie.app.data.api.model.JobIdResponse
 import com.reverie.app.data.api.model.Paginated
 import com.reverie.app.data.api.model.UpdateDocumentRequest
+import com.reverie.app.editor.recipe.PhotoEditRecipe
+import com.reverie.app.editor.recipe.PhotoEditRecipeJson
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeoutConfig
+import io.ktor.client.plugins.onUpload
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.delete
+import io.ktor.client.request.forms.MultiPartFormDataContent
+import io.ktor.client.request.forms.formData
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
+import io.ktor.util.cio.readChannel
+import io.ktor.client.request.forms.ChannelProvider
+import java.io.File
 import io.ktor.http.contentType
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
@@ -109,6 +122,51 @@ class DocumentsApi @Inject constructor(
             setBody(request)
         }.decode()
 
+    /**
+     * Saves an edit: [rendition] is the full-size picture, [recipe] the list of changes it was made with, and
+     * [baseFileHash] the `file_hash` of the document as the editor opened it. Answers the document as it is now.
+     * Throws [PhotoChangedException] when the document is no longer that file (nothing is overwritten).
+     * The file streams from disk, with no request time limit: only a stalled socket ends it.
+     */
+    suspend fun saveEdit(
+        id: String,
+        rendition: File,
+        mimeType: String,
+        recipe: PhotoEditRecipe,
+        baseFileHash: String,
+        onProgress: suspend (sent: Long, total: Long) -> Unit = { _, _ -> },
+    ): DocumentDto {
+        val response = client.put("documents/$id/edit") {
+            setBody(
+                MultiPartFormDataContent(
+                    formData {
+                        append("recipe", PhotoEditRecipeJson.encode(recipe))
+                        append("base_file_hash", baseFileHash)
+                        append(
+                            key = "file",
+                            value = ChannelProvider(size = rendition.length()) { rendition.readChannel() },
+                            headers = Headers.build {
+                                append(HttpHeaders.ContentDisposition, "filename=\"edited\"")
+                                append(HttpHeaders.ContentType, mimeType)
+                            },
+                        )
+                    },
+                ),
+            )
+            onUpload { sent, total -> onProgress(sent, total ?: rendition.length()) }
+            timeout { requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS }
+        }
+        return try {
+            response.decode()
+        } catch (e: ReverieApiException.Http) {
+            if (e.statusCode == STALE_BASE_STATUS) throw PhotoChangedException(e)
+            throw e
+        }
+    }
+
+    /** Brings back the original of an edited photo; the answer is the document as it is now. */
+    suspend fun revertEdit(id: String): DocumentDto = client.delete("documents/$id/edit").decode()
+
     suspend fun status(id: String): DocumentStatusResponse = client.get("documents/$id/status").decode()
 
     suspend fun ocrResult(id: String): DocumentOcrResult = client.get("documents/$id/ocr").decode()
@@ -125,3 +183,8 @@ private fun HttpRequestBuilder.scopeParameter(scope: DocumentScope) {
         is DocumentScope.Folder -> parameter("folder_id", scope.id)
     }
 }
+
+private const val STALE_BASE_STATUS = 409
+
+/** The photo was changed elsewhere after the editor opened it, so the edit was refused rather than overwriting. */
+class PhotoChangedException(cause: ReverieApiException.Http) : Exception("Photo changed after the editor opened it", cause)

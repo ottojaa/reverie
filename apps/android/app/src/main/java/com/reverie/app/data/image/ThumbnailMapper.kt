@@ -19,5 +19,6 @@ class ThumbnailMapper(
 
 /** The thumbnail endpoint URL for [ref]; also the Coil disk-cache key of that thumbnail. */
 fun toThumbnailUrl(serverUrl: String, ref: ThumbnailRef): String =
-    serverUrl.removeSuffix("/") + "/documents/${ref.documentId}/thumbnail/${ref.size.wire}"
+    serverUrl.removeSuffix("/") + "/documents/${ref.documentId}/thumbnail/${ref.size.wire}" +
+        (ref.version?.let { "?v=$it" } ?: "")
 

@@ -27,6 +27,7 @@ import com.reverie.app.data.api.model.JobStatus
 import com.reverie.app.data.api.model.ThumbnailUrls
 import com.reverie.app.domain.model.ThumbnailRef
 import com.reverie.app.domain.model.ThumbnailSize
+import com.reverie.app.domain.model.thumbnailVersionOf
 import com.reverie.app.ui.components.PhotoResultTile
 import com.reverie.app.ui.components.SearchResultRow
 import com.reverie.app.ui.screens.browse.FeedDocuments
@@ -137,7 +138,7 @@ class FileListPictureTest {
         showProcessing(pdf)
 
         compose.onNodeWithContentDescription("PDF", useUnmergedTree = true).assertExists()
-        assertEquals(ThumbnailRef(pdf.id, ThumbnailSize.SM), awaitRequest().data)
+        assertEquals(ThumbnailRef(pdf.id, ThumbnailSize.SM, thumbnailVersionOf(pdf.file_hash)), awaitRequest().data)
     }
 
     @Test fun `the recently added tiles show a file's type`() {

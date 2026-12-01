@@ -3,6 +3,7 @@ package com.reverie.app.data.local
 import com.reverie.app.data.image.ThumbnailCachePurger
 import com.reverie.app.data.local.dao.DocumentDao
 import com.reverie.app.di.IoDispatcher
+import com.reverie.app.editor.save.PhotoEditStaging
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -28,6 +29,12 @@ interface PrivateDataPurger {
     /** Forget every document held for [folderIds]: the folders went to the trash. */
     suspend fun forgetInFolders(folderIds: Collection<String>)
 
+    /**
+     * The file of [id] changed from the one with [oldFileHash] (an edit or a revert): its thumbnails of that version
+     * are of no use, and would otherwise outlive a move into a private folder, which only knows the current hash.
+     */
+    suspend fun forgetThumbnailVersion(id: String, oldFileHash: String) = Unit
+
     /** Logout: drop the in-memory private documents, transient private originals and decoded thumbnails. */
     suspend fun clearSession()
 }
@@ -44,6 +51,7 @@ class DiskPrivateDataPurger @Inject constructor(
     private val store: PrivateDocumentStore,
     private val fileCache: FileCacheManager,
     private val thumbnails: ThumbnailCachePurger,
+    private val editorFiles: PhotoEditStaging,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : PrivateDataPurger {
     override suspend fun purgeCachedCopies(ids: Collection<String>) = withContext(io) {
@@ -54,9 +62,11 @@ class DiskPrivateDataPurger @Inject constructor(
 
     private suspend fun purgeRows(cachedIds: List<String>) {
         if (cachedIds.isEmpty()) return
+        // The hashes name the versioned thumbnail entries, so they are read before the rows go.
+        val hashes = cachedIds.chunked(QUERY_CHUNK).flatMap { documentDao.fileHashesOf(it) }.associate { it.id to it.fileHash }
         cachedIds.chunked(QUERY_CHUNK).forEach { documentDao.deleteByIds(it) }
         fileCache.evict(cachedIds)
-        thumbnails.remove(cachedIds)
+        thumbnails.remove(cachedIds, hashes)
     }
 
     override suspend fun purgeOutsideFolders(publicFolderIds: Collection<String>) = withContext(io) {
@@ -76,9 +86,14 @@ class DiskPrivateDataPurger @Inject constructor(
         forgetMoved(cached + held)
     }
 
+    override suspend fun forgetThumbnailVersion(id: String, oldFileHash: String) = withContext(io) {
+        thumbnails.remove(listOf(id), mapOf(id to oldFileHash))
+    }
+
     override suspend fun clearSession() = withContext(io) {
         store.clear()
         fileCache.clearPrivate()
+        editorFiles.clear()
         thumbnails.clearMemory()
     }
 

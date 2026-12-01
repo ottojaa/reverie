@@ -310,6 +310,24 @@ class DocumentRepository @Inject constructor(
         dto
     }
 
+    /**
+     * The server's answer to a saved edit or a revert, written to Room and the signed-URL cache. The grid, the
+     * viewer and any open screen read the document from Room, so they show the new picture (its new `file_hash`
+     * is also what their thumbnail requests and the cached original are keyed by) without being refreshed.
+     */
+    suspend fun absorbEdited(dto: DocumentDto) = withContext(io) {
+        // Empty is a row from before hashes were kept; null is no row at all.
+        val before = documentDao.fileHashOf(dto.id).orEmpty()
+        absorb(listOf(dto))
+        if (before.isNotEmpty() && before != dto.file_hash) purger.forgetThumbnailVersion(dto.id, before)
+        announceContentChanged()
+    }
+
+    /** Brings back the original of an edited photo. Throws what [DocumentsApi.revertEdit] throws. */
+    suspend fun revertEdit(id: String): DocumentDto = withContext(io) {
+        documentsApi.revertEdit(id).also { absorbEdited(it) }
+    }
+
     /** Which of [filenames] are already taken in [folderId] (null: at the top level). */
     suspend fun takenNames(folderId: String?, filenames: List<String>): List<String> = withContext(io) {
         documentsApi.checkDuplicates(folderId, filenames).duplicates

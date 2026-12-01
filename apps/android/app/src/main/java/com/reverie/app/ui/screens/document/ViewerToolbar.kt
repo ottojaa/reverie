@@ -59,8 +59,9 @@ fun ViewerToolbar(
     onToggleStar: (FavouriteKey) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Photos only: the photo editor reads the picture itself, so a vector drawing has nothing to edit.
     val canEdit = document != null &&
-        (document.mime_type.startsWith("image/") || document.mime_type.startsWith("video/"))
+        document.mime_type.startsWith("image/") && document.mime_type != "image/svg+xml"
 
     Box(
         modifier = modifier

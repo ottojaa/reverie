@@ -69,7 +69,7 @@ class LockedDocumentTest {
     private fun open() {
         val session = AuthSessionManager({ client }, SignedOut, SessionCookieStorage(), scope)
         val files = FileCacheManager(
-            context, client, deps.serverUrl, DocumentsApi(client), database.cachedFileDao(), deps.settings, Dispatchers.Unconfined,
+            context, client, deps.serverUrl, DocumentsApi(client), database.cachedFileDao(), database.documentDao(), deps.settings, Dispatchers.Unconfined,
         )
         viewModel = DocumentViewModel(
             SavedStateHandle(mapOf("id" to "d-secret", "from" to "test")), world.documents, world.vault, files,
@@ -77,7 +77,7 @@ class LockedDocumentTest {
             AuthRepository(AuthApi(client), session), deps.settings, world.deps,
         )
         compose.setContent {
-            ReverieTheme { DocumentScreen("d-secret", onBackClick = {}, viewModel = viewModel) }
+            ReverieTheme { DocumentScreen("d-secret", onBackClick = {}, onEdit = {}, viewModel = viewModel) }
         }
     }
 

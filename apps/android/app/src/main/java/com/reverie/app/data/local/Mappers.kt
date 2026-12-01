@@ -52,13 +52,15 @@ private fun DocumentDto.toEntityUnchecked(now: Long, lastAccessedAt: Long): Docu
     updatedAt = updated_at,
     cachedAt = now,
     lastAccessedAt = lastAccessedAt,
+    fileHash = file_hash,
+    isEdited = is_edited,
 )
 
 fun DocumentEntity.toDto(): DocumentDto = DocumentDto(
     id = id,
     folder_id = folderId,
     file_path = "",
-    file_hash = "",
+    file_hash = fileHash,
     original_filename = originalFilename,
     mime_type = mimeType,
     size_bytes = sizeBytes,
@@ -80,6 +82,7 @@ fun DocumentEntity.toDto(): DocumentDto = DocumentDto(
     is_private = false,
     taken_at = takenAt,
     city = city,
+    is_edited = isEdited,
     created_at = createdAt,
     updated_at = updatedAt,
     file_url = null,

@@ -25,6 +25,11 @@ const CROP_EDGE_TOLERANCE = 1e-6;
 /**
  * The part of the frame that is kept, as fractions (0..1) of the frame after straightening, turning and flipping,
  * measured from its top left corner. The full frame is `{ x: 0, y: 0, width: 1, height: 1 }`.
+ *
+ * The frame is the bounding box of the upright photo (EXIF orientation applied) rotated by `straighten_deg` about its
+ * centre, so tilting never cuts anything off; that box is then turned by `quarter_turns`, then mirrored (`flip_h`
+ * before `flip_v`). Where the crop reaches past the rotated photo into the box's empty corners, a renderer paints
+ * them black (JPEG) or transparent (PNG).
  */
 export const PhotoEditCropSchema = z
     .object({
@@ -72,7 +77,7 @@ export const PhotoEditRecipeSchema = z
     .object({
         version: z.literal(1),
         crop: PhotoEditCropSchema.default({ x: 0, y: 0, width: 1, height: 1 }),
-        /** Tilt in degrees, -45..45; applied before the quarter turns and the crop. */
+        /** Tilt in degrees, -45..45, positive clockwise as displayed; applied before the quarter turns and the crop. */
         straighten_deg: z.number().min(-45).max(45).default(0),
         /** Clockwise quarter turns, 0..3. */
         quarter_turns: z.number().int().min(0).max(3).default(0),
@@ -80,6 +85,10 @@ export const PhotoEditRecipeSchema = z
         flip_v: z.boolean().default(false),
         adjust: PhotoEditAdjustSchema.default({}),
         filter: PhotoEditFilterSchema.nullable().default(null),
+        /**
+         * A mark, not a behaviour: it says the sliders in `adjust` were picked by the editor's one-tap enhance. A
+         * renderer reads only `adjust`; a client clears the mark when the user moves a slider afterwards.
+         */
         auto_enhance: z.boolean().default(false),
     })
     .strict();
