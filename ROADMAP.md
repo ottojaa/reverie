@@ -25,7 +25,8 @@ story Immich can't touch.
 Per-document LLM summaries/entities/topics · a library agent (in-app and over MCP) · real
 document-type support (Office/PDF/text/code with rendered thumbnails, Office text summarised and
 searched) · folders nested to any depth · pluggable **S3** storage · Electron desktop app ·
-content-addressable dedup storage · per-folder locks for private folders · document-date-vs-photo-date distinction.
+content-addressable dedup storage · per-folder locks for private folders ·
+document-date-vs-photo-date distinction.
 
 ---
 
@@ -172,12 +173,13 @@ content-addressable dedup storage · per-folder locks for private folders · doc
   ranks first; ML down falls back to full text), and a document's view can list similar images. Near-duplicate
   detection has shipped too: image pairs above a similarity threshold are stored as they are embedded, and the Duplicates
   view groups them (no chains), suggests the copy to keep and moves the rest to the Trash, never deleting.
-- ✅ **Search from a sentence** — Enter on web, or the search key on Android, reads a file type and a date out
-  of English or Finnish words into the usual filters, by local rules (#147, #152). **Search harder**, on a
-  tap, asks the summary model for other wordings and maybe a date, runs each through the same search and shows
-  one fused page. Only the typed words and today's date go to the model, and private items never come back
-  (#149, #151–#155). `date:` and the date sort find camera photos by capture date, with undated results last
-  (#144–#146, #148, #150).
+- ✅ **Search from a sentence** — Enter on web, or the search key on Android, reads a file type and a
+  date out of English or Finnish words into the usual filters, by local rules (#147, #152). **Search
+  harder**, on a tap, asks the summary model for other wordings and maybe a date, runs each through the
+  same search and shows one fused page. Only the typed words and today's date go to the model, and
+  private items never come back (#149, #151–#155). `date:` and the date sort find camera photos by
+  capture date, with undated results last (#144–#146), and date filters carry compact labels (#148,
+  #150).
 - ✅ **Office files** — Word, Excel, PowerPoint, OpenDocument and RTF files are converted with LibreOffice
   for their text (up to 50 pages), then summarised, tagged and searched like a PDF (#163). _To check:_ the
   tests that ran used a stand-in converter, not real LibreOffice; files uploaded earlier need
@@ -211,10 +213,10 @@ content-addressable dedup storage · per-folder locks for private folders · doc
       API tokens (made and revoked on the settings page), so Claude Code and other agents can work
       against a Reverie library directly.
 
-    - ✅ **Image understanding** (#87, #90, #91, #165) — screenshots and document images get one Haiku call that
-      sees the downscaled image together with its OCR text (which may be empty) and returns what it is, the app or
-      source (shown beside the summary, stored as an entity and a tag), a title, summary, entities and tags.
-      Photos and private items never reach it.
+    - ✅ **Image understanding** (#87, #90, #91, #165) — screenshots and document images get one Haiku
+      call that sees the downscaled image together with its OCR text (which may be empty) and returns what
+      it is, the app or source (shown beside the summary, stored as an entity and a tag), a title,
+      summary, entities and tags. Photos and private items never reach it.
       _Shipped:_ the local image-kind classifier (#87, #90), now deciding each image's category and which
       images may be sent (with a one-off script that rewrites the existing library from the verdicts); the
       call itself, its backfill over existing screenshots and document images, and the app/source display
