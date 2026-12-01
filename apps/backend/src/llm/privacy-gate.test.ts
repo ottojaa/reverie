@@ -36,6 +36,7 @@ const h = vi.hoisted(() => {
             selectAll: () => builder,
             innerJoin: () => builder,
             groupBy: () => builder,
+            orderBy: () => builder,
             where: (column: string, op: string, value: unknown) => {
                 filters.push((row) => (op === 'in' ? (value as unknown[]).includes(row[column]) : row[column] === value));
 

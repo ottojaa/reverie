@@ -6,6 +6,7 @@ import type { Entity } from '@reverie/shared';
 import { sql, type Kysely, type SqlBool } from 'kysely';
 import type { Database, DocumentTag } from '../db/schema.js';
 import { rebuildSearchVector } from '../search/search-indexer.js';
+import { toLibrarySpellings } from '../tags/tag-spelling.js';
 import { isSourceEntity, renameSourceEntities, toCanonicalNames, toSourceKey, type NameCount } from './source-names.js';
 import type { EnhancedMetadata } from './types.js';
 
@@ -20,7 +21,9 @@ interface Change {
     name: string;
     /** The other spellings of the source the document holds now. */
     replaced: Set<string>;
-    /** Auto tags spelled differently from `name`. */
+    /** `name` as the library spells it as a tag, which may differ from it in case. */
+    tagName: string;
+    /** Auto tags for the source spelled differently from `tagName`. */
     staleTags: DocumentTag[];
     /** A user tag, or an auto tag spelled right, already names the source: the stale ones are only removed. */
     hasSourceTag: boolean;
@@ -57,7 +60,8 @@ function toEntities(metadata: EnhancedMetadata): Entity[] {
 async function planChange(db: Kysely<Database>, row: SourceRow, name: string): Promise<Change | null> {
     const tags = await db.selectFrom('document_tags').selectAll().where('document_id', '=', row.documentId).orderBy('created_at').execute();
     const sourceTags = tags.filter((tag) => toSourceKey(tag.tag) === toSourceKey(name));
-    const staleTags = sourceTags.filter((tag) => tag.source === 'auto' && tag.tag !== name);
+    const [tagName] = await toLibrarySpellings(db, row.userId, [name]);
+    const staleTags = sourceTags.filter((tag) => tag.source === 'auto' && tag.tag !== tagName);
     const entityNames = toEntities(row.metadata)
         .filter((entity) => isSourceEntity(entity, name))
         .map((entity) => entity.canonical_name);
@@ -66,16 +70,16 @@ async function planChange(db: Kysely<Database>, row: SourceRow, name: string): P
 
     if (replaced.size === 0) return null;
 
-    return { row, name, replaced, staleTags, hasSourceTag: sourceTags.length > staleTags.length };
+    return { row, name, replaced, tagName: tagName!, staleTags, hasSourceTag: sourceTags.length > staleTags.length };
 }
 
-async function writeTags(trx: Kysely<Database>, { name, staleTags, hasSourceTag }: Change): Promise<void> {
+async function writeTags(trx: Kysely<Database>, { tagName, staleTags, hasSourceTag }: Change): Promise<void> {
     const renamed = hasSourceTag ? undefined : staleTags[0];
     const removed = staleTags.filter((tag) => tag !== renamed).map((tag) => tag.id);
 
     if (removed.length > 0) await trx.deleteFrom('document_tags').where('id', 'in', removed).execute();
 
-    if (renamed) await trx.updateTable('document_tags').set({ tag: name }).where('id', '=', renamed.id).execute();
+    if (renamed) await trx.updateTable('document_tags').set({ tag: tagName }).where('id', '=', renamed.id).execute();
 }
 
 async function writeChange(db: Kysely<Database>, change: Change): Promise<void> {

@@ -9,17 +9,17 @@ import { useWriteFixtures } from '../testing/write-fixtures';
 const { ctx, alice, db, newFolder, newDoc } = useWriteFixtures();
 
 describeDb('add_tags', () => {
-    it('adds tags (lowercased), reports counts, and logs the write with before and after', async () => {
+    it('adds tags as written, reports counts, and logs the write with before and after', async () => {
         const id = await newDoc({ tags: ['kept'] });
         const out = await run(alice(), 'add_tags', { document_ids: [id], tags: ['Alpha', 'kept'] });
         const [entry] = (await loadAudit(db(), alice())).filter((row) => row.id === out.audit_id);
 
         expect(out).toMatchObject({ applied: true, dry_run: false, documents: 1, tags_added: 1 });
-        expect(await loadTagNames(db(), id)).toEqual(['alpha', 'kept']);
+        expect(await loadTagNames(db(), id)).toEqual(['Alpha', 'kept']);
         expect(entry).toMatchObject({ user_id: alice(), tool: 'add_tags', undone_at: null });
         expect(entry!.input).toMatchObject({ document_ids: [id], tags: ['Alpha', 'kept'] });
         expect(entry!.state_before).toBeDefined();
-        expect(entry!.state_after).toEqual({ added: { [id]: ['alpha'] } });
+        expect(entry!.state_after).toEqual({ added: { [id]: ['Alpha'] } });
     });
 
     it('makes the new tag searchable', async () => {

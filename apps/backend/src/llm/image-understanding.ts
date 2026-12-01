@@ -129,7 +129,7 @@ export async function processImageUnderstanding(document: Document, ocrResult: O
         })
         .where('id', '=', document.id)
         .execute();
-    await updateSearchIndex(document.id, { tags: withApp.tags, topics, entities: withApp.entities });
+    await updateSearchIndex(document, { tags: withApp.tags, topics, entities: withApp.entities });
     await rebuildSearchVector(db, document.id);
     // The summary is part of the embedded text, so embed again now that it exists.
     await enqueueTextEmbedding(document.id);

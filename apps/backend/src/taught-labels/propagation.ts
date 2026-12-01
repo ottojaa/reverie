@@ -1,5 +1,6 @@
 import { sql, type Kysely } from 'kysely';
 import type { Database, TaughtLabel } from '../db/schema';
+import { isAnyTag, toLibrarySpellings } from '../tags/tag-spelling';
 import { rebuildSearchVectors } from '../tools/write';
 import { computeInitialThreshold, findCandidates } from './matching';
 import { loadLiveExampleIds, updateThreshold } from './taught-labels.repository';
@@ -27,17 +28,20 @@ function chunk<T>(items: T[]): T[][] {
 
 /** Tags the documents with the label; returns the ids whose tag row was created or converted. */
 export async function addTaughtTags(conn: Conn, label: TaughtLabel, documentIds: string[]): Promise<string[]> {
+    const [tag] = await toLibrarySpellings(conn, label.user_id, [label.name]);
     const changed: string[] = [];
 
     for (const ids of chunk(documentIds)) {
-        const rows = await conn
+        const converted = await convertAutoTags(conn, label, ids);
+        // A document that already has the tag, from whatever source, keeps its row.
+        const inserted = await conn
             .insertInto('document_tags')
-            .values(ids.map((document_id) => ({ document_id, tag: label.name, source: 'taught' as const })))
-            .onConflict((oc) => oc.columns(['document_id', 'tag']).doUpdateSet({ source: 'taught' }).where('document_tags.source', '=', 'auto'))
+            .values(ids.map((document_id) => ({ document_id, tag: tag!, source: 'taught' as const })))
+            .onConflict((oc) => oc.doNothing())
             .returning('document_id')
             .execute();
 
-        changed.push(...rows.map((row) => row.document_id));
+        changed.push(...[...converted, ...inserted].map((row) => row.document_id));
     }
 
     await rebuildSearchVectors(conn, changed);
@@ -45,12 +49,23 @@ export async function addTaughtTags(conn: Conn, label: TaughtLabel, documentIds:
     return changed;
 }
 
+async function convertAutoTags(conn: Conn, label: TaughtLabel, documentIds: string[]): Promise<{ document_id: string }[]> {
+    return conn
+        .updateTable('document_tags')
+        .set({ source: 'taught' })
+        .where(isAnyTag('tag', [label.name]))
+        .where('source', '=', 'auto')
+        .where(sql<boolean>`document_id = ANY(${documentIds}::uuid[])`)
+        .returning('document_id')
+        .execute();
+}
+
 /** Deletes the label's taught tag from these documents. */
 async function removeTaughtTags(conn: Conn, label: TaughtLabel, documentIds: string[]): Promise<void> {
     for (const ids of chunk(documentIds)) {
         await conn
             .deleteFrom('document_tags')
-            .where('tag', '=', label.name)
+            .where(isAnyTag('tag', [label.name]))
             .where('source', '=', 'taught')
             .where(sql<boolean>`document_id = ANY(${ids}::uuid[])`)
             .execute();
@@ -75,7 +90,7 @@ async function loadStaleTaggedIds(conn: Conn, label: TaughtLabel, keep: Set<stri
         .selectFrom('document_tags as t')
         .innerJoin('documents as d', 'd.id', 't.document_id')
         .select('t.document_id')
-        .where('t.tag', '=', label.name)
+        .where(isAnyTag('t.tag', [label.name]))
         .where('t.source', '=', 'taught')
         .where('d.user_id', '=', label.user_id)
         .where('d.deleted_at', 'is', null);
@@ -121,7 +136,7 @@ export async function refreshThreshold(conn: Conn, label: TaughtLabel): Promise<
 export async function removeAllTaughtTags(conn: Conn, label: TaughtLabel): Promise<void> {
     const rows = await conn
         .deleteFrom('document_tags')
-        .where('tag', '=', label.name)
+        .where(isAnyTag('tag', [label.name]))
         .where('source', '=', 'taught')
         .where(({ exists, selectFrom }) =>
             exists(selectFrom('documents as d').select('d.id').whereRef('d.id', '=', 'document_tags.document_id').where('d.user_id', '=', label.user_id)),

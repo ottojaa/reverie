@@ -1,6 +1,6 @@
 import type { Kysely } from 'kysely';
-import { sql } from 'kysely';
 import type { Database } from '../db/schema';
+import { isAnyTag, toTagKey } from '../tags/tag-spelling';
 
 /**
  * Removing a tag that names one of the owner's taught labels puts the image on that label's exclusion list, so
@@ -23,16 +23,11 @@ export async function planExclusions(
 ): Promise<{ exclusions: Exclusion[]; examples: { name: string; document_id: string }[] }> {
     if (removals.length === 0) return { exclusions: [], examples: [] };
 
-    const names = Array.from(new Set(removals.map((removal) => removal.tag.toLowerCase())));
-    const labels = await conn
-        .selectFrom('taught_labels')
-        .select(['id', 'name'])
-        .where('user_id', '=', userId)
-        .where(sql<boolean>`name = ANY(${names}::text[])`)
-        .execute();
-    const byName = new Map(labels.map((label) => [label.name, label.id]));
+    const names = removals.map((removal) => removal.tag);
+    const labels = await conn.selectFrom('taught_labels').select(['id', 'name']).where('user_id', '=', userId).where(isAnyTag('name', names)).execute();
+    const byKey = new Map(labels.map((label) => [toTagKey(label.name), label.id]));
     const pairs = removals.flatMap((removal) => {
-        const labelId = byName.get(removal.tag.toLowerCase());
+        const labelId = byKey.get(toTagKey(removal.tag));
 
         return labelId ? [{ label_id: labelId, document_id: removal.document_id }] : [];
     });

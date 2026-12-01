@@ -4,6 +4,8 @@
  */
 import type { Entity } from '@reverie/shared';
 import { db } from '../db/kysely';
+import type { Document } from '../db/schema';
+import { toLibrarySpellings } from '../tags/tag-spelling';
 import { sanitizeTags } from './tag-sanitizer';
 
 /** Upsert an LLM result for a document. */
@@ -34,21 +36,28 @@ export async function upsertLlmResult(
 /**
  * Replace the document's auto-generated tags with a freshly sanitized set.
  *
- * This is the only writer of document_tags. Deleting existing source='auto' tags
- * before inserting new ones fixes tag accumulation across reprocesses; user tags
- * (source='user') are preserved and used as dedup targets. Tag candidates are the
- * LLM's proposed tags, with topics/entity names as fallbacks (see sanitizeTags).
+ * Deleting existing source='auto' tags before inserting new ones fixes tag
+ * accumulation across reprocesses; user tags (source='user') are preserved and used
+ * as dedup targets. Tag candidates are the LLM's proposed tags, with topics/entity
+ * names as fallbacks (see sanitizeTags), each in the spelling the library holds.
  */
-export async function updateSearchIndex(documentId: string, analysis: { tags: string[]; topics: string[]; entities: Entity[] }): Promise<void> {
+export async function updateSearchIndex(
+    document: Pick<Document, 'id' | 'user_id'>,
+    analysis: { tags: string[]; topics: string[]; entities: Entity[] },
+): Promise<void> {
+    const documentId = document.id;
+
     await db.transaction().execute(async (trx) => {
         const userTags = await trx.selectFrom('document_tags').select('tag').where('document_id', '=', documentId).where('source', '=', 'user').execute();
 
-        const tags = sanitizeTags({
+        const proposed = sanitizeTags({
             proposedTags: analysis.tags,
             topics: analysis.topics,
             entities: analysis.entities,
             existingTags: userTags.map((t) => t.tag),
         });
+        // Before the old auto tags go, so a reprocess keeps a spelling only this document was using.
+        const tags = await toLibrarySpellings(trx, document.user_id, proposed);
 
         await trx.deleteFrom('document_tags').where('document_id', '=', documentId).where('source', '=', 'auto').execute();
 
@@ -59,7 +68,7 @@ export async function updateSearchIndex(documentId: string, analysis: { tags: st
         await trx
             .insertInto('document_tags')
             .values(tags.map((tag) => ({ document_id: documentId, tag, source: 'auto' as const })))
-            .onConflict((oc) => oc.columns(['document_id', 'tag']).doNothing())
+            .onConflict((oc) => oc.doNothing())
             .execute();
     });
 }

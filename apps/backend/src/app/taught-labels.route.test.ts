@@ -83,7 +83,7 @@ describeDb('/taught-labels', () => {
 
         expect(taught.status).toBe(200);
         expect(added).toBe(1);
-        expect(label).toMatchObject({ name: 'route label', threshold: 0.85, threshold_is_custom: false, example_count: 1, match_count: 1 });
+        expect(label).toMatchObject({ name: 'Route Label', threshold: 0.85, threshold_is_custom: false, example_count: 1, match_count: 1 });
 
         expect(TaughtLabelListResponseSchema.parse((await call('GET', '/taught-labels')).json()).labels.map((l) => l.id)).toEqual([label.id]);
 
@@ -91,7 +91,7 @@ describeDb('/taught-labels', () => {
 
         expect(detail.examples.map((d) => d.document_id)).toEqual([a]);
         expect(detail.matches.map((d) => d.document_id)).toEqual([near]);
-        expect(detail.matches[0]?.taught_tags).toEqual(['route label']);
+        expect(detail.matches[0]?.taught_tags).toEqual(['Route Label']);
 
         const similarities = TaughtLabelSimilaritiesResponseSchema.parse((await call('GET', `/taught-labels/${label.id}/similarities`)).json());
 

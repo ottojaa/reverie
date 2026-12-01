@@ -3,6 +3,7 @@ import type { Kysely } from 'kysely';
 import { db } from '../db/kysely';
 import type { Database, TaughtLabel } from '../db/schema';
 import { sanitizeTag } from '../llm/tag-sanitizer';
+import { isAnyTag, toLibrarySpellings } from '../tags/tag-spelling';
 import { rebuildSearchVectors } from '../tools/write';
 import { DEFAULT_THRESHOLD, MIN_THRESHOLD, findCandidates, roundThreshold } from './matching';
 import { reconcileLabel, refreshThreshold, removeAllTaughtTags } from './propagation';
@@ -53,11 +54,18 @@ export async function fetchLabel(userId: string, labelId: string): Promise<Taugh
 }
 
 function toLabelName(raw: string): string {
-    const name = sanitizeTag(raw)?.toLowerCase();
+    const name = sanitizeTag(raw);
 
     if (!name) throw new ValidationError('Invalid label name: ' + raw);
 
     return name;
+}
+
+/** A new label is named as the library already spells that tag, if it holds it. */
+async function createLabel(conn: Conn, userId: string, name: string): Promise<TaughtLabel> {
+    const [spelled] = await toLibrarySpellings(conn, userId, [name]);
+
+    return insertLabel(conn, userId, spelled!, DEFAULT_THRESHOLD);
 }
 
 export interface TeachResult {
@@ -78,8 +86,7 @@ export async function teachLabel(userId: string, rawName: string, documentIds: s
 
         if (ids.length === 0) throw new ValidationError('None of the selected documents is an image');
 
-        const existing = await loadLabelByName(trx, userId, name);
-        const label = existing ?? (await insertLabel(trx, userId, name, DEFAULT_THRESHOLD));
+        const label = (await loadLabelByName(trx, userId, name)) ?? (await createLabel(trx, userId, name));
         const added = await addExamples(trx, label.id, ids);
         const refreshed = await refreshThreshold(trx, label);
 
@@ -141,7 +148,11 @@ export async function removeLabelMatch(userId: string, labelId: string, document
 
         if (!owned) throw new NotFoundError('Document', documentId);
 
-        await trx.deleteFrom('document_tags').where('document_id', '=', documentId).where('tag', '=', label.name).execute();
+        await trx
+            .deleteFrom('document_tags')
+            .where('document_id', '=', documentId)
+            .where(isAnyTag('tag', [label.name]))
+            .execute();
         await addExclusions(trx, [{ label_id: labelId, document_id: documentId }]);
 
         const wasExample = await removeExample(trx, labelId, documentId);

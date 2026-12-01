@@ -307,7 +307,7 @@ export function parseQuery(query: string): ParsedQuery {
                 // Tag filter: tag:important, tag:tax
                 if (!target.tags) target.tags = [];
 
-                target.tags.push(token.value.toLowerCase());
+                target.tags.push(token.value);
                 break;
             }
 

@@ -8,7 +8,7 @@ import { toVectorLiteral } from '../embeddings/embedding.repository';
 import { embedDocumentImage } from '../embeddings/embedding.service';
 import { createFakeMl, IMAGE_DIMENSIONS, IMAGE_MODEL, leaning } from '../testing/fake-ml.js';
 import { seedDocument, seedFolder, seedUser } from '../testing/seed.js';
-import { describeDb, useWorld } from '../testing/tool-world.js';
+import { describeDb, run, useWorld } from '../testing/tool-world.js';
 import { findCandidates } from './matching';
 import { propagateForDocument } from './propagation';
 import { loadLabelByName } from './taught-labels.repository';
@@ -70,6 +70,7 @@ describeDb('taught labels', () => {
     describePropagation();
     describeExclusions();
     describeRules();
+    describeSpelling();
 
     function describeThreshold() {
         it('starts at 0.85 for one example, from the examples’ own spread for several, and stays inside 0.7 to 0.95', async () => {
@@ -360,6 +361,66 @@ describeDb('taught labels', () => {
                 .execute();
 
             expect(Object.fromEntries(rows.map((row) => [row.document_id, row.source]))).toEqual({ [auto]: 'taught', [user]: 'user' });
+        });
+    }
+
+    function describeSpelling() {
+        const rowsOf = async (id: string) => db().selectFrom('document_tags').select(['tag', 'source']).where('document_id', '=', id).execute();
+
+        const tag = (id: string, name: string, source: 'user' | 'auto') =>
+            db().insertInto('document_tags').values({ document_id: id, tag: name, source }).execute();
+
+        it('is taught under the spelling the library holds, converting auto tags and finding the label by any case', async () => {
+            const me = await newUser();
+            const [auto, user, plain] = [await image(me, 0.96), await image(me, 0.97), await image(me, 0.98)];
+
+            await tag(auto, 'Gadget', 'auto');
+            await tag(user, 'Gadget', 'user');
+            const first = await teachLabel(me, 'gadget', [await image(me, 1)]);
+            const again = await teachLabel(me, 'GADGET', [await image(me, 1)]);
+
+            expect(first.label.name).toBe('Gadget');
+            expect(again.label.id).toBe(first.label.id);
+            expect(await rowsOf(auto)).toEqual([{ tag: 'Gadget', source: 'taught' }]);
+            expect(await rowsOf(user)).toEqual([{ tag: 'Gadget', source: 'user' }]);
+            expect(await rowsOf(plain)).toEqual([{ tag: 'Gadget', source: 'taught' }]);
+        });
+
+        it('keeps a new name as it was written', async () => {
+            const me = await newUser();
+            const { label: created } = await teachLabel(me, 'Nordic Chair', [await image(me, 1)]);
+
+            expect(created.name).toBe('Nordic Chair');
+        });
+
+        it('follows its tag when the library spells it differently from the label', async () => {
+            const me = await newUser();
+            const [example, near, removed] = [await image(me, 1), await image(me, 0.97), await image(me, 0.96)];
+            const { label: created } = await teachLabel(me, 'teapot', [example]);
+
+            await db().updateTable('document_tags').set({ tag: 'Teapot' }).where('document_id', 'in', [example, near, removed]).execute();
+
+            expect((await loadLabelMembers(created, [], { limit: 10, offset: 0 })).matchTotal).toBe(2);
+
+            await removeLabelMatch(me, created.id, removed);
+            expect(await rowsOf(removed)).toEqual([]);
+
+            await deleteLabel(me, created.id);
+            expect(await rowsOf(near)).toEqual([]);
+        });
+
+        it('is excluded when remove_tags names its tag in another case', async () => {
+            const me = await newUser();
+            const near = await image(me, 0.97);
+            const { label: created } = await teachLabel(me, 'Lantern', [await image(me, 1)]);
+
+            await run(me, 'remove_tags', { document_ids: [near], tags: ['LANTERN'] });
+            await propagateForDocument(db(), near);
+
+            expect(await rowsOf(near)).toEqual([]);
+            expect(await db().selectFrom('taught_label_exclusions').select('document_id').where('label_id', '=', created.id).execute()).toEqual([
+                { document_id: near },
+            ]);
         });
     }
 });

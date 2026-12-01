@@ -386,12 +386,12 @@ async function suggestTags(prefix: string, limit: number, { userId, privateFolde
     const query = db
         .selectFrom('document_tags as dt')
         .innerJoin('documents as d', 'd.id', 'dt.document_id')
-        .select('dt.tag')
-        .distinct()
+        .select(sql<string>`mode() WITHIN GROUP (ORDER BY dt.tag)`.as('tag'))
         .where('d.user_id', '=', userId)
         .where('dt.tag', 'ilike', `${prefix}%`)
         .where(withinFolderSql('d.folder_id', userId, folderId))
-        .orderBy('dt.tag', 'asc')
+        .groupBy(sql`lower(dt.tag)`)
+        .orderBy(sql`lower(dt.tag)`)
         .limit(limit);
 
     const results = await excludeTrashed(excludePrivateDocuments(query, privateFolderIds, 'd.'), 'd.').execute();
