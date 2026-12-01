@@ -22,16 +22,28 @@ class MediaFactsTest {
         listOf("Europe/Helsinki", "America/New_York", "Pacific/Kiritimati", "Pacific/Pago_Pago").forEach { zone ->
             TimeZone.setDefault(TimeZone.getTimeZone(zone))
 
-            assertEquals(zone, "Fri, 27 Nov 2026" to "Taken · 21:47 (UTC+02:00)", takenSummary(evening))
-            assertEquals(zone, "Fri, 27 Nov 2026" to "Taken · 23:30 (UTC+02:00)", takenSummary(lateNight))
+            assertEquals(zone, "Fri, 27 Nov 2026" to "Taken · 21:47 (UTC+02:00)", takenSummary(evening, "image/jpeg"))
+            assertEquals(zone, "Fri, 27 Nov 2026" to "Taken · 23:30 (UTC+02:00)", takenSummary(lateNight, "image/jpeg"))
         }
     }
 
     @Test fun `the taken row leaves out an unknown offset and needs a capture time`() {
         val photo = DocumentPhotoMetadata(taken_at = "2026-11-27T21:47:26.000Z")
 
-        assertEquals("Fri, 27 Nov 2026" to "Taken · 21:47", takenSummary(photo))
-        assertNull(takenSummary(DocumentPhotoMetadata(taken_at_offset = "+02:00")))
+        assertEquals("Fri, 27 Nov 2026" to "Taken · 21:47", takenSummary(photo, "image/jpeg"))
+        assertNull(takenSummary(DocumentPhotoMetadata(taken_at_offset = "+02:00"), "image/jpeg"))
+    }
+
+    @Test fun `a video's taken row reads its UTC instant in the device's zone`() {
+        val evening = DocumentPhotoMetadata(taken_at = "2026-11-27T19:47:26.000Z", taken_at_offset = "+00:00")
+        val lateNight = evening.copy(taken_at = "2026-11-27T23:30:00.000Z")
+
+        TimeZone.setDefault(TimeZone.getTimeZone("Europe/Helsinki"))
+        assertEquals("Fri, 27 Nov 2026" to "Taken · 21:47", takenSummary(evening, "video/mp4"))
+        assertEquals("Sat, 28 Nov 2026" to "Taken · 01:30", takenSummary(lateNight, "video/quicktime"))
+
+        TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"))
+        assertEquals("Fri, 27 Nov 2026" to "Taken · 14:47", takenSummary(evening, "video/mp4"))
     }
 
     @Test fun `camera row carries the camera over the exposure line`() {

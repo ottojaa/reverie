@@ -5,6 +5,7 @@ import com.reverie.app.data.api.model.DocumentVideoMetadata
 import com.reverie.app.util.formatDayDate
 import com.reverie.app.util.formatDuration
 import com.reverie.app.util.formatTimeOfDay
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.Locale
 
@@ -13,13 +14,17 @@ import java.util.Locale
  * and secondary line, or null when the file carried nothing worth a row.
  */
 
-/** "Fri, 27 Nov 2026" over "Taken · 21:47 (UTC+02:00)". */
-fun takenSummary(photo: DocumentPhotoMetadata): Pair<String, String>? {
+/** "Fri, 27 Nov 2026" over "Taken · 21:47 (UTC+02:00)"; a video's row is in the device's zone, with no offset. */
+fun takenSummary(photo: DocumentPhotoMetadata, mimeType: String): Pair<String, String>? {
     val takenAt = photo.taken_at ?: return null
-    // `taken_at` is the camera's clock reading as if it were UTC: read in UTC, it shows as written on any device.
-    val date = formatDayDate(takenAt, ZoneOffset.UTC)
-    val time = formatTimeOfDay(takenAt, ZoneOffset.UTC) ?: return date to "Taken"
-    val offset = photo.taken_at_offset?.let { " (UTC$it)" }.orEmpty()
+    // A photo's `taken_at` is the camera's clock reading as if it were UTC: read in UTC, it shows as written on any
+    // device. Phone videos mostly record only the UTC instant (offset "+00:00"), a real instant, so the device's zone
+    // gives the local time. A video that wrote its own local clock and offset is stored like a photo and reads shifted.
+    val isVideo = mimeType.startsWith("video/")
+    val zone = if (isVideo) ZoneId.systemDefault() else ZoneOffset.UTC
+    val date = formatDayDate(takenAt, zone)
+    val time = formatTimeOfDay(takenAt, zone) ?: return date to "Taken"
+    val offset = photo.taken_at_offset?.takeUnless { isVideo }?.let { " (UTC$it)" }.orEmpty()
 
     return date to "Taken · $time$offset"
 }
