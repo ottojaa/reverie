@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import coil.ImageLoader
+import com.reverie.app.editor.save.PhotoEditStaging
 import com.reverie.app.data.api.ApiJson
 import com.reverie.app.data.api.DocumentsApi
 import com.reverie.app.data.api.FoldersApi
@@ -72,10 +73,10 @@ class PrivateDocumentGateTest {
         val settings = SettingsRepository(context)
         val serverUrl = ServerUrlProvider(settings, scope)
         val files = FileCacheManager(
-            context, client, serverUrl, DocumentsApi(client), database.cachedFileDao(), settings, Dispatchers.Unconfined,
+            context, client, serverUrl, DocumentsApi(client), database.cachedFileDao(), database.documentDao(), settings, Dispatchers.Unconfined,
         )
         val thumbnails = ThumbnailCachePurger({ ImageLoader(context) }, serverUrl)
-        val purger = DiskPrivateDataPurger(database.documentDao(), store, files, thumbnails, Dispatchers.Unconfined)
+        val purger = DiskPrivateDataPurger(database.documentDao(), store, files, thumbnails, PhotoEditStaging(context), Dispatchers.Unconfined)
         FolderRepository(database.folderDao(), FoldersApi(client), purger, Dispatchers.Unconfined)
     }
 

@@ -37,7 +37,7 @@ class Migration7To8Test {
     /** No destructive fallback: a migration that leaves the wrong schema fails the open. */
     private fun open(): ReverieDatabase =
         Room.databaseBuilder(context, ReverieDatabase::class.java, NAME)
-            .addMigrations(Migration7To8, Migration8To9)
+            .addMigrations(Migration7To8, Migration8To9, Migration9To10)
             .allowMainThreadQueries()
             .build()
             .also { database = it }

@@ -3,6 +3,7 @@ package com.reverie.app.data.repository
 import com.reverie.app.data.local.dao.DocumentDao
 import com.reverie.app.data.local.dao.DocumentMimeType
 import com.reverie.app.data.local.dao.DocumentPhotoFacts
+import com.reverie.app.data.local.dao.IdAndHash
 import com.reverie.app.data.local.entity.DocumentEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,6 +46,9 @@ internal class FakeDocumentDao : DocumentDao {
         .map { DocumentPhotoFacts(it.id, it.takenAt, it.city) }
     override suspend fun existingIds(ids: List<String>): List<String> =
         rows.value.map { it.id }.filter { it in ids }
+    override suspend fun fileHashesOf(ids: List<String>): List<IdAndHash> =
+        rows.value.filter { it.id in ids }.map { IdAndHash(it.id, it.fileHash) }
+    override suspend fun fileHashOf(id: String): String? = rows.value.firstOrNull { it.id == id }?.fileHash
     override suspend fun folderIdsInUse(): List<String> = rows.value.mapNotNull { it.folderId }.distinct()
     override suspend fun touchLastAccessed(id: String, timestamp: Long) {}
     override suspend fun clear() { rows.value = emptyList() }

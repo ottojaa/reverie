@@ -4,6 +4,7 @@ import coil.ImageLoader
 import com.reverie.app.data.api.ServerUrlProvider
 import com.reverie.app.domain.model.ThumbnailRef
 import com.reverie.app.domain.model.ThumbnailSize
+import com.reverie.app.domain.model.thumbnailVersionOf
 import dagger.Lazy
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -19,11 +20,15 @@ class ThumbnailCachePurger @Inject constructor(
     private val imageLoader: Lazy<ImageLoader>,
     private val serverUrlProvider: ServerUrlProvider,
 ) {
-    fun remove(documentIds: Collection<String>) {
+    /** [fileHashes] (by document id) names the versioned entries to drop too; without one only the bare URL goes. */
+    fun remove(documentIds: Collection<String>, fileHashes: Map<String, String> = emptyMap()) {
         val cache = imageLoader.get().diskCache ?: return
         for (id in documentIds) {
+            val versions = listOf(null, thumbnailVersionOf(fileHashes[id])).distinct()
             for (size in ThumbnailSize.entries) {
-                cache.remove(toThumbnailUrl(serverUrlProvider.current(), ThumbnailRef(id, size)))
+                for (version in versions) {
+                    cache.remove(toThumbnailUrl(serverUrlProvider.current(), ThumbnailRef(id, size, version)))
+                }
             }
         }
     }

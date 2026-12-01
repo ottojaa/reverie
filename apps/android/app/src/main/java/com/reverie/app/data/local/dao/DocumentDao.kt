@@ -62,6 +62,13 @@ interface DocumentDao {
     suspend fun photoFactsOf(ids: List<String>): List<DocumentPhotoFacts>
 
     /** Which of [ids] have a cached row (used to detect documents that became private after caching). */
+    @Query("SELECT id, fileHash FROM documents WHERE id IN (:ids)")
+    suspend fun fileHashesOf(ids: List<String>): List<IdAndHash>
+
+    /** The hash of the file the cached row shows; empty when the row predates it, null without a row. */
+    @Query("SELECT fileHash FROM documents WHERE id = :id")
+    suspend fun fileHashOf(id: String): String?
+
     @Query("SELECT id FROM documents WHERE id IN (:ids)")
     suspend fun existingIds(ids: List<String>): List<String>
 
@@ -75,3 +82,6 @@ interface DocumentDao {
     @Query("DELETE FROM documents")
     suspend fun clear()
 }
+
+/** A cached document and the hash of the file its row shows. */
+data class IdAndHash(val id: String, val fileHash: String)

@@ -34,7 +34,8 @@ import com.reverie.app.data.local.entity.UploadTaskEntity
     // v7: documents gained takenAt, the date taken the Photos and Videos tabs order by (additive; see Migration6To7).
     // v8: folders gained lockId and per-kind counts; uploads may have no folder (see Migration7To8).
     // v9: documents gained city, which a folder's list names (additive; see Migration8To9).
-    version = 9,
+    // v10: documents gained fileHash and isEdited, cached_files gained fileHash (additive; see Migration9To10).
+    version = 10,
     exportSchema = false,
 )
 abstract class ReverieDatabase : RoomDatabase() {

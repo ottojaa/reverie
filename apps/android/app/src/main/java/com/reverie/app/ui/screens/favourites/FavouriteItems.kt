@@ -67,6 +67,7 @@ internal fun MediaFavourite(item: FavouriteDto, cell: Float, actions: Favourites
             mimeType = document.mime_type,
             filename = document.original_filename,
             blurhash = document.thumbnail_blurhash,
+            fileHash = document.file_hash,
             hasThumbnail = document.hasRenderedThumbnail,
             modifier = Modifier.matchParentSize(),
             size = GRID_THUMBNAIL_SIZE,

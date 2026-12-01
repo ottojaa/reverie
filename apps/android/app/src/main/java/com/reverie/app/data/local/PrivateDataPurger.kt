@@ -3,6 +3,7 @@ package com.reverie.app.data.local
 import com.reverie.app.data.image.ThumbnailCachePurger
 import com.reverie.app.data.local.dao.DocumentDao
 import com.reverie.app.di.IoDispatcher
+import com.reverie.app.editor.save.PhotoEditStaging
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -44,6 +45,7 @@ class DiskPrivateDataPurger @Inject constructor(
     private val store: PrivateDocumentStore,
     private val fileCache: FileCacheManager,
     private val thumbnails: ThumbnailCachePurger,
+    private val editorFiles: PhotoEditStaging,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : PrivateDataPurger {
     override suspend fun purgeCachedCopies(ids: Collection<String>) = withContext(io) {
@@ -54,9 +56,11 @@ class DiskPrivateDataPurger @Inject constructor(
 
     private suspend fun purgeRows(cachedIds: List<String>) {
         if (cachedIds.isEmpty()) return
+        // The hashes name the versioned thumbnail entries, so they are read before the rows go.
+        val hashes = cachedIds.chunked(QUERY_CHUNK).flatMap { documentDao.fileHashesOf(it) }.associate { it.id to it.fileHash }
         cachedIds.chunked(QUERY_CHUNK).forEach { documentDao.deleteByIds(it) }
         fileCache.evict(cachedIds)
-        thumbnails.remove(cachedIds)
+        thumbnails.remove(cachedIds, hashes)
     }
 
     override suspend fun purgeOutsideFolders(publicFolderIds: Collection<String>) = withContext(io) {
@@ -79,6 +83,7 @@ class DiskPrivateDataPurger @Inject constructor(
     override suspend fun clearSession() = withContext(io) {
         store.clear()
         fileCache.clearPrivate()
+        editorFiles.clear()
         thumbnails.clearMemory()
     }
 

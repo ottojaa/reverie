@@ -102,6 +102,7 @@ fun DocumentViewerBody(
             gesturesEnabled = !detailsOpen,
             onZoomChanged = onZoomChanged,
             onContentVisible = onImageContentVisible,
+            fileHash = document.file_hash,
             modifier = modifier,
         )
         ViewerType.VIDEO -> VideoViewer(

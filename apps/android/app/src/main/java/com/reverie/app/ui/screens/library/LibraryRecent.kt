@@ -130,6 +130,7 @@ internal fun TilePicture(document: DocumentDto, modifier: Modifier = Modifier, s
             mimeType = document.mime_type,
             filename = document.original_filename,
             blurhash = document.thumbnail_blurhash,
+            fileHash = document.file_hash,
             hasThumbnail = true,
             modifier = picture,
             size = size,

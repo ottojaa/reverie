@@ -26,6 +26,7 @@ import coil.request.ImageRequest
 import com.reverie.app.data.api.model.DocumentKind
 import com.reverie.app.data.image.thumbnailMemoryCacheKey
 import com.reverie.app.domain.model.ThumbnailRef
+import com.reverie.app.domain.model.thumbnailVersionOf
 import com.reverie.app.domain.model.ThumbnailSize
 import com.reverie.app.util.formatDuration
 
@@ -43,6 +44,9 @@ fun DocumentThumbnail(
     hasThumbnail: Boolean,
     modifier: Modifier = Modifier,
     size: ThumbnailSize = ThumbnailSize.MD,
+    // The hash of the document's file, when the caller has it: it names the version asked for, so an edited photo
+    // never shows its old thumbnail. Without it the server's current thumbnail is asked for.
+    fileHash: String? = null,
     // READ_ONLY reads a thumbnail some other screen already cached but never writes one.
     diskCachePolicy: CachePolicy = CachePolicy.ENABLED,
     isCaptioned: Boolean = false,
@@ -50,13 +54,14 @@ fun DocumentThumbnail(
     if (hasThumbnail) {
         val placeholder = rememberBlurhashPainter(blurhash)
         val onMissed = LocalOnThumbnailMissed.current
+        val ref = ThumbnailRef(documentId, size, thumbnailVersionOf(fileHash))
         Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
             AsyncImage(
                 // Explicit memory-cache key so the viewer can reuse this exact decoded bitmap as
                 // its placeholder during the container transform (see thumbnailMemoryCacheKey).
                 model = ImageRequest.Builder(LocalContext.current)
-                    .data(ThumbnailRef(documentId, size))
-                    .memoryCacheKey(thumbnailMemoryCacheKey(documentId, size))
+                    .data(ref)
+                    .memoryCacheKey(thumbnailMemoryCacheKey(ref))
                     .diskCachePolicy(diskCachePolicy)
                     // Coil loads again only when the request differs. This makes it differ when a
                     // missed thumbnail starts being awaited, and again when its job has finished.
@@ -91,6 +96,7 @@ fun GalleryThumbnail(
     hasThumbnail: Boolean,
     modifier: Modifier = Modifier,
     size: ThumbnailSize = ThumbnailSize.MD,
+    fileHash: String? = null,
     durationSeconds: Double? = null,
     isStarred: Boolean = false,
 ) {
@@ -104,6 +110,7 @@ fun GalleryThumbnail(
                 blurhash = blurhash,
                 hasThumbnail = hasThumbnail,
                 size = size,
+                fileHash = fileHash,
                 modifier = picture,
                 isCaptioned = true,
             )

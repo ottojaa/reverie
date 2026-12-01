@@ -99,6 +99,7 @@ private fun Thumbnail(doc: DocumentDto, modifier: Modifier) = DocumentThumbnail(
     mimeType = doc.mime_type,
     filename = doc.original_filename,
     blurhash = doc.thumbnail_blurhash,
+    fileHash = doc.file_hash,
     hasThumbnail = doc.hasRenderedThumbnail,
     modifier = modifier,
     size = ThumbnailSize.MD,

@@ -70,6 +70,7 @@ fun DocumentCard(
             mimeType = document.mime_type,
             filename = document.original_filename,
             blurhash = document.thumbnail_blurhash,
+            fileHash = document.file_hash,
             hasThumbnail = document.hasRenderedThumbnail,
             size = thumbnailSize,
             durationSeconds = document.duration_seconds,

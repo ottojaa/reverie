@@ -32,6 +32,7 @@ import com.reverie.app.data.api.model.hasRenderedThumbnail
 import com.reverie.app.data.image.GRID_THUMBNAIL_SIZE
 import com.reverie.app.data.image.thumbnailMemoryCacheKey
 import com.reverie.app.domain.model.ThumbnailRef
+import com.reverie.app.domain.model.thumbnailVersionOf
 import com.reverie.app.domain.model.ThumbnailSize
 import com.reverie.app.ui.components.FileKindBlock
 import com.reverie.app.util.formatBytes
@@ -74,13 +75,14 @@ internal fun FallbackCard(
         verticalArrangement = Arrangement.Center,
     ) {
         if (hasThumbnail) {
+            val ref = ThumbnailRef(document.id, ThumbnailSize.LG, thumbnailVersionOf(document.file_hash))
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
-                    .data(ThumbnailRef(document.id, ThumbnailSize.LG))
-                    .memoryCacheKey(thumbnailMemoryCacheKey(document.id, ThumbnailSize.LG))
+                    .data(ref)
+                    .memoryCacheKey(thumbnailMemoryCacheKey(ref))
                     // The grid's decoded bitmap fills the preview instantly while LG loads, so the
                     // card never opens with a blank slot where the page will pop in.
-                    .placeholderMemoryCacheKey(thumbnailMemoryCacheKey(document.id, GRID_THUMBNAIL_SIZE))
+                    .placeholderMemoryCacheKey(thumbnailMemoryCacheKey(ref.copy(size = GRID_THUMBNAIL_SIZE)))
                     .build(),
                 contentDescription = document.original_filename,
                 contentScale = ContentScale.Fit,
