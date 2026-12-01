@@ -73,20 +73,27 @@ internal object Resampler {
 
     /** Colours are weighted by their alpha, so a transparent pixel's hidden colour does not bleed into its neighbours. */
     private fun blendWithAlpha(p00: Int, p10: Int, p01: Int, p11: Int, wx: Int, wy: Int): Int {
-        val weights = intArrayOf(
-            (WEIGHT_STEPS - wx) * (WEIGHT_STEPS - wy), wx * (WEIGHT_STEPS - wy), (WEIGHT_STEPS - wx) * wy, wx * wy,
-        )
-        val pixels = intArrayOf(p00, p10, p01, p11)
-        var alphaSum = 0L
-        for (i in 0..3) alphaSum += weights[i].toLong() * (pixels[i] ushr 24)
+        // Each pixel's weight times its alpha; no arrays, because this runs for every pixel of a full-size save.
+        val a00 = ((WEIGHT_STEPS - wx) * (WEIGHT_STEPS - wy)).toLong() * (p00 ushr 24)
+        val a10 = (wx * (WEIGHT_STEPS - wy)).toLong() * (p10 ushr 24)
+        val a01 = ((WEIGHT_STEPS - wx) * wy).toLong() * (p01 ushr 24)
+        val a11 = (wx * wy).toLong() * (p11 ushr 24)
+        val alphaSum = a00 + a10 + a01 + a11
         if (alphaSum == 0L) return 0
-        var result = ((alphaSum + HALF) shr (2 * WEIGHT_BITS)).toInt() shl 24
-        for (shift in intArrayOf(16, 8, 0)) {
-            var sum = 0L
-            for (i in 0..3) sum += weights[i].toLong() * (pixels[i] ushr 24) * ((pixels[i] shr shift) and 0xFF)
-            result = result or (((sum + alphaSum / 2) / alphaSum).toInt() shl shift)
-        }
-        return result
+        val alpha = ((alphaSum + HALF) shr (2 * WEIGHT_BITS)).toInt() shl 24
+        return alpha or
+            (weighted(a00, a10, a01, a11, p00, p10, p01, p11, alphaSum, 16) shl 16) or
+            (weighted(a00, a10, a01, a11, p00, p10, p01, p11, alphaSum, 8) shl 8) or
+            weighted(a00, a10, a01, a11, p00, p10, p01, p11, alphaSum, 0)
+    }
+
+    @Suppress("LongParameterList")
+    private fun weighted(
+        a00: Long, a10: Long, a01: Long, a11: Long, p00: Int, p10: Int, p01: Int, p11: Int, alphaSum: Long, shift: Int,
+    ): Int {
+        val sum = a00 * ((p00 shr shift) and 0xFF) + a10 * ((p10 shr shift) and 0xFF) +
+            a01 * ((p01 shr shift) and 0xFF) + a11 * ((p11 shr shift) and 0xFF)
+        return ((sum + alphaSum / 2) / alphaSum).toInt()
     }
 
     private const val WEIGHT_BITS = 8

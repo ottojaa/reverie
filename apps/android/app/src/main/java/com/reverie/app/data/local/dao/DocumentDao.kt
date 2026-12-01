@@ -61,7 +61,7 @@ interface DocumentDao {
     @Query("SELECT id, takenAt, city FROM documents WHERE id IN (:ids) AND (takenAt IS NOT NULL OR city IS NOT NULL)")
     suspend fun photoFactsOf(ids: List<String>): List<DocumentPhotoFacts>
 
-    /** Which of [ids] have a cached row (used to detect documents that became private after caching). */
+    /** The hash of the file each cached row among [ids] shows; empty when the row predates it. */
     @Query("SELECT id, fileHash FROM documents WHERE id IN (:ids)")
     suspend fun fileHashesOf(ids: List<String>): List<IdAndHash>
 
@@ -69,6 +69,7 @@ interface DocumentDao {
     @Query("SELECT fileHash FROM documents WHERE id = :id")
     suspend fun fileHashOf(id: String): String?
 
+    /** Which of [ids] have a cached row (used to detect documents that became private after caching). */
     @Query("SELECT id FROM documents WHERE id IN (:ids)")
     suspend fun existingIds(ids: List<String>): List<String>
 

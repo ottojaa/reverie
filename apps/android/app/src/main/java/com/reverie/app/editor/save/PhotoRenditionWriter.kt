@@ -13,9 +13,7 @@ import java.io.FileOutputStream
 import java.io.OutputStream
 
 /** The file a save made and what the server needs to know about it. */
-data class Rendition(val file: File, val mimeType: String, val width: Int, val height: Int) {
-    val extension: String get() = if (mimeType == PhotoRenditionWriter.PNG) "png" else "jpg"
-}
+data class Rendition(val file: File, val mimeType: String, val width: Int, val height: Int)
 
 /**
  * Renders a recipe at full resolution into a file, without ever holding the photo or the result in memory: the photo

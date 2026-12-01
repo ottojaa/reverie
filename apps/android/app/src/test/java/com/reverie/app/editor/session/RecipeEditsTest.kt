@@ -4,6 +4,7 @@ import com.reverie.app.editor.crop.CropBounds
 import com.reverie.app.editor.recipe.PhotoEditCrop
 import com.reverie.app.editor.recipe.PhotoEditFilterId
 import com.reverie.app.editor.recipe.PhotoEditRecipe
+import com.reverie.app.editor.recipe.PhotoEditRecipeJson
 import com.reverie.app.editor.render.ExifOrientation
 import com.reverie.app.editor.render.Picture
 import com.reverie.app.editor.render.knownPhoto
@@ -119,5 +120,25 @@ class RecipeEditsTest {
         val sideways = knownPhoto(4, 3, ExifOrientation.ROTATE_90)
         // Upright it is 3 wide and 4 tall.
         assertEquals(3.0 / 4.0, CropBounds(PhotoEditRecipe.NONE, sideways).frameAspect, 1e-9)
+    }
+
+    @Test fun `a crop on any edge can be turned and flipped and still be saved`() {
+        val sizes = (1..99).map { it / 100.0 }
+        for (w in sizes) for (h in sizes) {
+            val edges = listOf(
+                PhotoEditCrop(1.0 - w, 1.0 - h, w, h), PhotoEditCrop(0.0, 1.0 - h, w, h),
+                PhotoEditCrop(1.0 - w, 0.0, w, h), PhotoEditCrop(0.0, 0.0, w, h),
+            )
+            for (crop in edges) {
+                val recipe = PhotoEditRecipe.NONE.copy(crop = crop)
+                for (edited in listOf(RecipeEdits.rotate(recipe), RecipeEdits.flipHorizontal(recipe), RecipeEdits.flipVertical(recipe))) {
+                    PhotoEditRecipeJson.encode(edited)
+                }
+            }
+        }
+    }
+
+    @Test fun `a clamped crop stays inside the frame`() {
+        assertEquals(PhotoEditCrop(0.0, 0.5, 0.25, 0.5), PhotoEditCrop(-5.5e-17, 0.5, 0.25, 0.75).clamped())
     }
 }

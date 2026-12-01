@@ -23,11 +23,6 @@ data class PhotoEditRecipe(
     val filter: PhotoEditFilter? = null,
     @SerialName("auto_enhance") val autoEnhance: Boolean = false,
 ) {
-    /** True when rendering this recipe returns the source unchanged. */
-    val isIdentity: Boolean
-        get() = crop == PhotoEditCrop.FULL && straightenDeg == 0.0 && quarterTurns == 0 && !flipH && !flipV &&
-            adjust.isNeutral && (filter == null || filter.strength == 0.0)
-
     companion object {
         const val VERSION = 1
         val NONE = PhotoEditRecipe(version = VERSION)
@@ -37,6 +32,16 @@ data class PhotoEditRecipe(
 /** The kept part of the frame as fractions (0..1) of it, measured from its top left corner. */
 @Serializable
 data class PhotoEditCrop(val x: Double, val y: Double, val width: Double, val height: Double) {
+    /**
+     * The crop with every fraction pulled back inside the frame. Turning and flipping compute `1 - y - height`, which
+     * for an edge crop can come out a few 1e-17 below zero; the server rejects that.
+     */
+    fun clamped(): PhotoEditCrop {
+        val cx = x.coerceIn(0.0, 1.0)
+        val cy = y.coerceIn(0.0, 1.0)
+        return PhotoEditCrop(cx, cy, width.coerceIn(0.0, 1.0 - cx), height.coerceIn(0.0, 1.0 - cy))
+    }
+
     companion object {
         val FULL = PhotoEditCrop(0.0, 0.0, 1.0, 1.0)
     }

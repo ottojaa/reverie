@@ -77,7 +77,7 @@ export const PhotoEditRecipeSchema = z
     .object({
         version: z.literal(1),
         crop: PhotoEditCropSchema.default({ x: 0, y: 0, width: 1, height: 1 }),
-        /** Tilt in degrees, -45..45; applied before the quarter turns and the crop. */
+        /** Tilt in degrees, -45..45, positive clockwise as displayed; applied before the quarter turns and the crop. */
         straighten_deg: z.number().min(-45).max(45).default(0),
         /** Clockwise quarter turns, 0..3. */
         quarter_turns: z.number().int().min(0).max(3).default(0),

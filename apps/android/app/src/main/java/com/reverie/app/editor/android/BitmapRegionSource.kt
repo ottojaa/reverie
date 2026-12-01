@@ -45,7 +45,22 @@ class BitmapRegionSource private constructor(
             } catch (e: Exception) {
                 throw PhotoUnreadableException("This kind of photo cannot be edited: $mimeType", e)
             } ?: throw PhotoUnreadableException("This kind of photo cannot be edited: $mimeType")
-            return BitmapRegionSource(decoder, readOrientation(file), hasAlpha = mimeType != JPEG && mimeType != HEIC)
+            return BitmapRegionSource(decoder, readOrientation(file), hasAlpha = hasAlpha(decoder, mimeType))
+        }
+
+        /**
+         * Whether the photo has transparency: asked of a decoded pixel, because an opaque WebP or HEIF would otherwise be
+         * blended the slow way. A JPEG or HEIC never has any; if nothing can be decoded the type decides.
+         */
+        private fun hasAlpha(decoder: BitmapRegionDecoder, mimeType: String): Boolean {
+            if (mimeType == JPEG || mimeType == HEIC) return false
+            val options = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
+            val probe = try {
+                decoder.decodeRegion(Rect(0, 0, 1, 1), options)
+            } catch (e: Exception) {
+                null
+            } ?: return true
+            return probe.hasAlpha().also { probe.recycle() }
         }
 
         /** The EXIF orientation of [file]; an unreadable or missing tag means upright. */

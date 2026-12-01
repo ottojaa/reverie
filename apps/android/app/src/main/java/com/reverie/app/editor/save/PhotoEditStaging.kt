@@ -25,7 +25,16 @@ class PhotoEditStaging @Inject constructor(@ApplicationContext context: Context)
     }
 
     /** A new, empty folder for one save, which its worker deletes when it ends. */
-    fun newJobDir(): File = File(root, JOB_PREFIX + UUID.randomUUID()).also { it.mkdirs() }
+    fun newJobDir(): File {
+        removeAbandonedJobDirs()
+        return File(root, JOB_PREFIX + UUID.randomUUID()).also { it.mkdirs() }
+    }
+
+    /** A save that was never picked up again (its worker lost its input) leaves a folder; a week is long past any retry. */
+    private fun removeAbandonedJobDirs() {
+        val oldest = System.currentTimeMillis() - ABANDONED_AFTER_MS
+        root.listFiles { file -> file.name.startsWith(JOB_PREFIX) && file.lastModified() < oldest }?.forEach { it.deleteRecursively() }
+    }
 
     /** Removes every working file: on logout, when private photos must not stay on the disk. */
     fun clear() {
@@ -36,5 +45,6 @@ class PhotoEditStaging @Inject constructor(@ApplicationContext context: Context)
         const val ROOT_NAME = "photo-edit"
         const val SESSION_PREFIX = "session-"
         const val JOB_PREFIX = "job-"
+        const val ABANDONED_AFTER_MS = 7L * 24 * 60 * 60 * 1000
     }
 }

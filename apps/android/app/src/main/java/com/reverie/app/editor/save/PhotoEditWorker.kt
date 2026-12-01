@@ -8,6 +8,7 @@ import androidx.core.app.NotificationCompat
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
+import androidx.work.WorkInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.reverie.app.R
@@ -67,10 +68,18 @@ class PhotoEditWorker @AssistedInject constructor(
         } catch (e: Exception) {
             fail("Saving failed. Check your connection and try again.")
         } finally {
-            File(job.sourcePath).delete()
-            jobDir.deleteRecursively()
+            if (isFinished()) {
+                File(job.sourcePath).delete()
+                jobDir.deleteRecursively()
+            }
         }
     }
+
+    /**
+     * False when WorkManager only paused the work (the network went, the system wanted the slot): it runs the job again
+     * and the rerun needs the photo. True after an outcome, or when the app itself cancelled the save.
+     */
+    private fun isFinished(): Boolean = !isStopped || stopReason == WorkInfo.STOP_REASON_CANCELLED_BY_APP
 
     private suspend fun render(job: PhotoEditJob, jobDir: File): Rendition {
         val context = currentCoroutineContext()
@@ -172,6 +181,6 @@ class PhotoEditWorker @AssistedInject constructor(
 
     private companion object {
         const val CHANNEL_ID = "reverie_uploads"
-        const val NOTIFICATION_ID = 43
+        const val NOTIFICATION_ID = 44
     }
 }

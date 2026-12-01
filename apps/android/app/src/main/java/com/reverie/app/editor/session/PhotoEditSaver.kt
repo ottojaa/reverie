@@ -30,8 +30,15 @@ class PhotoEditSaver @Inject constructor(
      * go on (after a failure, say); the worker gets another and deletes it when it ends.
      */
     suspend fun start(photo: OpenedPhoto, recipe: PhotoEditRecipe, mode: SaveMode): UUID {
-        val job = withContext(io) { jobFor(photo, recipe, mode) }
-        return scheduler.enqueue(job)
+        var made: PhotoEditJob? = null
+        try {
+            val job = withContext(io) { jobFor(photo, recipe, mode).also { made = it } }
+            return scheduler.enqueue(job)
+        } catch (e: Throwable) {
+            // A cancel while the photo was copied, or a queue that refused: nobody will run the job, so nobody deletes it.
+            made?.let { File(it.jobDirPath).deleteRecursively() }
+            throw e
+        }
     }
 
     private fun jobFor(photo: OpenedPhoto, recipe: PhotoEditRecipe, mode: SaveMode): PhotoEditJob {

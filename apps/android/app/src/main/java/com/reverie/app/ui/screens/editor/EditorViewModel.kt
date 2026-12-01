@@ -18,7 +18,6 @@ import com.reverie.app.editor.recipe.PhotoEditRecipe
 import com.reverie.app.editor.render.ArrayPixels
 import com.reverie.app.editor.render.AutoEnhance
 import com.reverie.app.editor.save.SaveMode
-import com.reverie.app.editor.save.SaveProgress
 import com.reverie.app.editor.session.AdjustItem
 import com.reverie.app.editor.session.EditHistory
 import com.reverie.app.editor.session.FilterThumbnails
@@ -40,7 +39,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.UUID
 import javax.inject.Inject
 
 /**
@@ -74,8 +72,7 @@ class EditorViewModel @Inject constructor(
     private var gestureOpen = false
     private var lockRatio: Double? = null
     private var loading: Job? = null
-    private var saving: Job? = null
-    private var savingId: UUID? = null
+    private val work = EditorWork(viewModelScope, _state, saver, documentRepository, documentId)
 
     init {
         viewModelScope.launch { keepPreviewCurrent() }
@@ -294,53 +291,13 @@ class EditorViewModel @Inject constructor(
         val state = _state.value
         if (state.work != null || state.load != EditorLoad.Ready) return
         gestureFinished()
-        val recipe = _state.value.recipe
-        saving = viewModelScope.launch {
-            _state.update { it.copy(work = WorkStatus(mode, SaveProgress.Starting)) }
-            try {
-                val id = saver.start(photo, recipe, mode)
-                savingId = id
-                saver.observe(id).collect { progress -> onSaveProgress(mode, progress) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                endWork(EditorDialog.Problem("The photo could not be prepared for saving."))
-            }
-        }
+        work.save(photo, _state.value.recipe, mode)
     }
-
-    private fun onSaveProgress(mode: SaveMode, progress: SaveProgress) = when (progress) {
-        SaveProgress.Done -> _state.update { it.copy(work = null, finished = true) }
-        SaveProgress.Conflict -> endWork(EditorDialog.Conflict)
-        is SaveProgress.Failed -> endWork(EditorDialog.Problem(progress.message))
-        else -> _state.update { it.copy(work = WorkStatus(mode, progress)) }
-    }
-
-    private fun endWork(dialog: EditorDialog) = _state.update { it.copy(work = null, dialog = dialog) }
 
     /** Stops a save the person no longer wants; the worker deletes what it made. */
-    fun cancelSave() {
-        saving?.cancel()
-        savingId?.let(saver::cancel)
-        _state.update { it.copy(work = null) }
-    }
+    fun cancelSave() = work.cancel()
 
-    fun revertToOriginal() {
-        if (_state.value.work != null) return
-        _state.update { it.copy(dialog = null, work = WorkStatus(null, SaveProgress.Starting)) }
-        viewModelScope.launch {
-            try {
-                documentRepository.revertEdit(documentId)
-                _state.update { it.copy(work = null, finished = true) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: ReverieApiException) {
-                endWork(EditorDialog.Problem(e.userMessage()))
-            } catch (e: Exception) {
-                endWork(EditorDialog.Problem("Reverting failed. Check your connection and try again."))
-            }
-        }
-    }
+    fun revertToOriginal() = work.revert()
 
     override fun onCleared() {
         // The save worker has a copy of its own, so the editor's working folder can always go.

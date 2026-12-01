@@ -81,7 +81,6 @@ class PhotoRenditionWriterTest {
         val rendition = PhotoRenditionWriter.write(photo(Bitmap.CompressFormat.PNG, "in.png"), "image/png", PhotoEditRecipe.NONE, work())
 
         assertEquals("image/png", rendition.mimeType)
-        assertEquals("png", rendition.extension)
         assertEquals(40 to 60, sizeOf(rendition.file))
         assertEquals("Test camera", ExifInterface(rendition.file.path).getAttribute(ExifInterface.TAG_MODEL))
     }

@@ -94,18 +94,18 @@ object RecipeEdits {
         val crop = recipe.crop
         return recipe.copy(
             quarterTurns = (recipe.quarterTurns + step) % 4,
-            crop = PhotoEditCrop(1 - crop.y - crop.height, crop.x, crop.height, crop.width),
+            crop = PhotoEditCrop(1 - crop.y - crop.height, crop.x, crop.height, crop.width).clamped(),
         )
     }
 
     fun flipHorizontal(recipe: PhotoEditRecipe): PhotoEditRecipe = recipe.copy(
         flipH = !recipe.flipH,
-        crop = recipe.crop.copy(x = 1 - recipe.crop.x - recipe.crop.width),
+        crop = recipe.crop.copy(x = 1 - recipe.crop.x - recipe.crop.width).clamped(),
     )
 
     fun flipVertical(recipe: PhotoEditRecipe): PhotoEditRecipe = recipe.copy(
         flipV = !recipe.flipV,
-        crop = recipe.crop.copy(y = 1 - recipe.crop.y - recipe.crop.height),
+        crop = recipe.crop.copy(y = 1 - recipe.crop.y - recipe.crop.height).clamped(),
     )
 
     /** Undoes everything the Crop tab does: the crop, the tilt, the turns and the flips. */

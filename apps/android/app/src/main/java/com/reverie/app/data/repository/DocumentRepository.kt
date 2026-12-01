@@ -316,7 +316,10 @@ class DocumentRepository @Inject constructor(
      * is also what their thumbnail requests and the cached original are keyed by) without being refreshed.
      */
     suspend fun absorbEdited(dto: DocumentDto) = withContext(io) {
+        // Empty is a row from before hashes were kept; null is no row at all.
+        val before = documentDao.fileHashOf(dto.id).orEmpty()
         absorb(listOf(dto))
+        if (before.isNotEmpty() && before != dto.file_hash) purger.forgetThumbnailVersion(dto.id, before)
         announceContentChanged()
     }
 
