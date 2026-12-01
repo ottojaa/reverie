@@ -245,7 +245,7 @@ describeDb('editing a photo keeps its original', () => {
         const response = await revert(original.id);
 
         expect(response.statusCode).toBe(200);
-        expect(bodyOf(response)).toMatchObject({ id: original.id, is_edited: false, file_hash: original.hash });
+        expect(bodyOf(response)).toMatchObject({ id: original.id, is_edited: false, edit: null, file_hash: original.hash });
         expect(await rowOf(original.id)).toEqual(before);
     });
 
@@ -338,6 +338,10 @@ describeDb('editing a photo keeps its original', () => {
         await putEdit(a, await photo(10, 10), sha256(rendition));
         await survives();
         await putEdit(a, rendition, (await rowOf(a)).file_hash);
+        await survives();
+        // A save from a stale base is refused, and the rendering it carried (C's file) is left alone.
+        expect((await putEdit(a, rendition, sha256(bytes))).statusCode).toBe(409);
+        await survives();
         await revert(a);
         await survives();
         await putEdit(a, rendition, sha256(bytes));
