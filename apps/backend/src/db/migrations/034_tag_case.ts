@@ -19,6 +19,8 @@ import { sql, type Kysely } from 'kysely';
  */
 
 export async function up(db: Kysely<unknown>): Promise<void> {
+    // The server is running meanwhile: its writes wait, so none can add a second spelling before the indexes exist.
+    await sql`LOCK TABLE document_tags, taught_labels IN SHARE ROW EXCLUSIVE MODE`.execute(db);
     await pickSpellings(db);
     const removed = await removeDuplicates(db);
     const respelled = await respellTags(db);
