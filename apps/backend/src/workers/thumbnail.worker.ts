@@ -2,9 +2,6 @@ import { THUMBNAIL_SIZES, VIDEO_POSTER_FRAME_SECONDS } from '@reverie/shared';
 import { encode } from 'blurhash';
 import { Job, Worker, type Processor } from 'bullmq';
 import { spawn } from 'child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'fs/promises';
-import { tmpdir } from 'os';
-import { extname, join } from 'path';
 import sharp from 'sharp';
 import { db } from '../db/kysely';
 import { NonRetryableJobError } from '../jobs/job.types';
@@ -13,6 +10,7 @@ import { probeVideoFile, toVideoExtension, type VideoProbe } from '../media/vide
 import { enqueueImageEmbedding } from '../embeddings/enqueue';
 import { queueTranscode } from '../transcode/queue-transcode';
 import { decodeTextForPreview } from '../ocr/text-extractor';
+import { convertOfficeToPdf } from '../services/office-convert';
 import { QUEUE_NAMES } from '../queues/queue.config';
 import { getBackgroundThumbnailQueue, getThumbnailQueue, type ThumbnailJobData, type ThumbnailJobResult } from '../queues/thumbnail.queue';
 import { assertFitsInMemory, getStorageService } from '../services/storage.service';
@@ -85,79 +83,6 @@ async function renderVideoFrame(inputPath: string): Promise<{ frame: Buffer; pro
     } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         throw new NonRetryableJobError(`ffmpeg not found or failed to extract video frame: ${msg}`);
-    }
-}
-
-// LibreOffice binary; overridable for local dev (macOS cask installs it off-PATH at
-// /Applications/LibreOffice.app/Contents/MacOS/soffice). In the container it's `soffice`.
-const LIBREOFFICE_BIN = process.env.LIBREOFFICE_BIN ?? 'soffice';
-const OFFICE_CONVERT_TIMEOUT_MS = 90_000;
-
-/** Spawn a command, capturing stderr and enforcing a hard timeout. */
-function runCommand(cmd: string, args: string[], timeoutMs: number): Promise<void> {
-    return new Promise((resolve, reject) => {
-        const child = spawn(cmd, args, { stdio: ['ignore', 'ignore', 'pipe'] });
-        const stderrChunks: Buffer[] = [];
-
-        child.stderr?.on('data', (chunk: Buffer) => stderrChunks.push(chunk));
-
-        const timer = setTimeout(() => {
-            child.kill('SIGKILL');
-            reject(new Error(`${cmd} timed out after ${timeoutMs}ms`));
-        }, timeoutMs);
-
-        child.on('error', (err) => {
-            clearTimeout(timer);
-            reject(err);
-        });
-
-        child.on('close', (code) => {
-            clearTimeout(timer);
-
-            if (code === 0) resolve();
-            else reject(new Error(`${cmd} exited ${code}: ${Buffer.concat(stderrChunks).toString('utf8').slice(-500)}`));
-        });
-    });
-}
-
-/**
- * Convert an office document (docx/xlsx/pptx/odt/rtf/…) to PDF with headless LibreOffice
- * so it can flow through the existing PDF-first-page renderer.
- */
-async function renderOfficeToPdf(fileBuffer: Buffer, filename: string): Promise<Buffer> {
-    const ext = extname(filename) || '.bin';
-    const workDir = await mkdtemp(join(tmpdir(), 'reverie-office-'));
-    // soffice serialises on a shared profile lock — give each conversion its own
-    // UserInstallation so concurrent thumbnail jobs don't block or corrupt one another.
-    const profileDir = await mkdtemp(join(tmpdir(), 'reverie-lo-profile-'));
-    const inputPath = join(workDir, `input${ext}`);
-
-    try {
-        await writeFile(inputPath, fileBuffer);
-
-        await runCommand(
-            LIBREOFFICE_BIN,
-            ['--headless', '--norestore', '--nolockcheck', `-env:UserInstallation=file://${profileDir}`, '--convert-to', 'pdf', '--outdir', workDir, inputPath],
-            OFFICE_CONVERT_TIMEOUT_MS,
-        );
-
-        // soffice writes `<inputBasename>.pdf` (extension swapped) into outdir.
-        try {
-            const pdfBuffer = await readFile(join(workDir, 'input.pdf'));
-
-            if (pdfBuffer.length === 0) {
-                throw new NonRetryableJobError('LibreOffice produced an empty PDF');
-            }
-
-            return pdfBuffer;
-        } catch (err) {
-            if (err instanceof NonRetryableJobError) throw err;
-
-            throw new NonRetryableJobError('LibreOffice produced no PDF output');
-        }
-    } finally {
-        await rm(workDir, { recursive: true, force: true }).catch(() => {});
-        await rm(profileDir, { recursive: true, force: true }).catch(() => {});
     }
 }
 
@@ -260,7 +185,7 @@ async function getImageBuffer(
     const fileBuffer = await storageService.readFile(filePath);
 
     if (strategy === 'pdf' || strategy === 'office') {
-        const pdfBuffer = strategy === 'office' ? await renderOfficeToPdf(fileBuffer, filename) : fileBuffer;
+        const pdfBuffer = strategy === 'office' ? await convertOfficeToPdf(fileBuffer, filename) : fileBuffer;
         const pngBuffer = await renderPdfFirstPage(pdfBuffer);
         const metadata = await sharp(pngBuffer).metadata();
 

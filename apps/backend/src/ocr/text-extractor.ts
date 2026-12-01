@@ -1,19 +1,26 @@
 /**
  * Text extraction for plain-text files (TXT, MD, CSV).
- * PDF goes through PaddleOCR; this module handles text-based formats only.
+ * PDF goes through PaddleOCR and Office documents through a PDF conversion; this module reads text-based formats only.
  */
+
+import { isOfficeFile } from '../services/thumbnail-strategy';
 
 const MAX_BUFFER_SIZE = 50 * 1024 * 1024; // 50MB
 
 const TEXT_MIME_TYPES = new Set(['text/plain', 'text/markdown', 'text/csv']);
 
+/** Whether the file's text can be read as it is. */
+export function isPlainText(mimeType: string): boolean {
+    return TEXT_MIME_TYPES.has(mimeType);
+}
+
 /**
- * Check if a MIME type supports text extraction (PDF or plain text).
+ * Check if a file supports text extraction (PDF, Office document or plain text).
  */
-export function isTextExtractable(mimeType: string): boolean {
+export function isTextExtractable(mimeType: string, filename: string): boolean {
     if (mimeType === 'application/pdf') return true;
 
-    return TEXT_MIME_TYPES.has(mimeType);
+    return isPlainText(mimeType) || isOfficeFile(mimeType, filename);
 }
 
 /**

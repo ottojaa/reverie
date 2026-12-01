@@ -18,6 +18,9 @@ export type ThumbnailStrategy = 'image' | 'pdf' | 'video' | 'office' | 'text' | 
 /** Office document extensions rendered via LibreOffice → PDF → first page. */
 const OFFICE_EXTENSIONS = new Set(['doc', 'docx', 'dot', 'xls', 'xlsx', 'xlsm', 'xlt', 'ppt', 'pptx', 'pot', 'odt', 'ods', 'odp', 'rtf']);
 
+/** Microsoft's own types, including the macro-enabled ones. Other `vnd.ms-` types (Outlook mail, fonts, cabinets) are not documents. */
+const MS_OFFICE_MIME = /^application\/vnd\.ms-(word|excel|powerpoint)/;
+
 /**
  * Text/code/config extensions whose content is rendered directly to a preview image.
  * Extension is the reliable signal — browsers frequently report `text/plain` or
@@ -136,7 +139,7 @@ function isOffice(mimeType: string, ext: string): boolean {
         mimeType === 'application/msword' ||
         mimeType === 'application/rtf' ||
         mimeType === 'text/rtf' ||
-        mimeType.startsWith('application/vnd.ms-') ||
+        MS_OFFICE_MIME.test(mimeType) ||
         mimeType.startsWith('application/vnd.openxmlformats-officedocument') ||
         mimeType.startsWith('application/vnd.oasis.opendocument')
     );
@@ -174,4 +177,9 @@ export function getThumbnailStrategy(mimeType: string, filename: string): Thumbn
     if (isText(mimeType, ext, filename)) return 'text';
 
     return 'none';
+}
+
+/** Whether the file is an Office document: what LibreOffice converts to PDF, for its thumbnail and for its text. */
+export function isOfficeFile(mimeType: string, filename: string): boolean {
+    return getThumbnailStrategy(mimeType, filename) === 'office';
 }

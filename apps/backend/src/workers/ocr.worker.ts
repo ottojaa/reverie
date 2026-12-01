@@ -79,11 +79,11 @@ async function processOcrJob(job: Job<OcrJobData>): Promise<OcrJobResult> {
     await db.updateTable('documents').set({ ocr_status: 'processing', ocr_facts_at: null }).where('id', '=', documentId).execute();
 
     try {
-        // Check if file is processable: images go through OCR; PDF/TXT go through processDocument (handleNonImageFile)
+        // Check if file is processable: images go through OCR; PDF/Office/TXT go through processDocument (handleNonImageFile)
         const isImage = isProcessableImage(document.mime_type);
-        const isPdfOrTxt = isTextExtractable(document.mime_type);
+        const hasExtractableText = isTextExtractable(document.mime_type, document.original_filename);
 
-        if (!isImage && !isPdfOrTxt) {
+        if (!isImage && !hasExtractableText) {
             logger.info('Skipping OCR for unsupported file type', { documentId, mimeType: document.mime_type });
 
             await db.updateTable('documents').set({ ocr_status: 'complete', has_meaningful_text: false }).where('id', '=', documentId).execute();
@@ -112,7 +112,7 @@ async function processOcrJob(job: Job<OcrJobData>): Promise<OcrJobResult> {
 
         await publishJobProgress(job.id!, 30, documentId, job.data.sessionId, job.data.userId);
 
-        // Run OCR processing (images) or text extraction (PDF/TXT)
+        // Run OCR processing (images) or text extraction (PDF/Office/TXT)
         const result = await processDocument(documentId, {
             ...(forceReprocess ? { forceReprocess: true } : {}),
             document,
