@@ -18,8 +18,8 @@ android {
         applicationId = "com.reverie.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 52
-        versionName = "1.0.51"
+        versionCode = 53
+        versionName = "1.0.52"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

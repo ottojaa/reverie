@@ -2,11 +2,37 @@ package com.reverie.app.ui.screens.viewer.insight
 
 import com.reverie.app.data.api.model.DocumentPhotoMetadata
 import com.reverie.app.data.api.model.DocumentVideoMetadata
+import java.util.TimeZone
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MediaFactsTest {
+
+    private val deviceZone = TimeZone.getDefault()
+
+    @After fun restoreZone() = TimeZone.setDefault(deviceZone)
+
+    @Test fun `the taken row shows the capture clock as written on a device in any zone`() {
+        // The second time is half an hour before midnight: a shift east would also move its date.
+        val evening = DocumentPhotoMetadata(taken_at = "2026-11-27T21:47:26.000Z", taken_at_offset = "+02:00")
+        val lateNight = evening.copy(taken_at = "2026-11-27T23:30:00.000Z")
+
+        listOf("Europe/Helsinki", "America/New_York", "Pacific/Kiritimati", "Pacific/Pago_Pago").forEach { zone ->
+            TimeZone.setDefault(TimeZone.getTimeZone(zone))
+
+            assertEquals(zone, "Fri, 27 Nov 2026" to "Taken · 21:47 (UTC+02:00)", takenSummary(evening))
+            assertEquals(zone, "Fri, 27 Nov 2026" to "Taken · 23:30 (UTC+02:00)", takenSummary(lateNight))
+        }
+    }
+
+    @Test fun `the taken row leaves out an unknown offset and needs a capture time`() {
+        val photo = DocumentPhotoMetadata(taken_at = "2026-11-27T21:47:26.000Z")
+
+        assertEquals("Fri, 27 Nov 2026" to "Taken · 21:47", takenSummary(photo))
+        assertNull(takenSummary(DocumentPhotoMetadata(taken_at_offset = "+02:00")))
+    }
 
     @Test fun `camera row carries the camera over the exposure line`() {
         val photo = DocumentPhotoMetadata(

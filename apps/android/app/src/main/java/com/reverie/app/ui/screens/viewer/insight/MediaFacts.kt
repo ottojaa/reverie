@@ -2,13 +2,27 @@ package com.reverie.app.ui.screens.viewer.insight
 
 import com.reverie.app.data.api.model.DocumentPhotoMetadata
 import com.reverie.app.data.api.model.DocumentVideoMetadata
+import com.reverie.app.util.formatDayDate
 import com.reverie.app.util.formatDuration
+import com.reverie.app.util.formatTimeOfDay
+import java.time.ZoneOffset
 import java.util.Locale
 
 /**
- * Pure formatters for the camera and video rows of the DETAILS card. Each returns the row's primary and
- * secondary line, or null when the file carried nothing worth a row.
+ * Pure formatters for the capture time, camera and video rows of the DETAILS card. Each returns the row's primary
+ * and secondary line, or null when the file carried nothing worth a row.
  */
+
+/** "Fri, 27 Nov 2026" over "Taken · 21:47 (UTC+02:00)". */
+fun takenSummary(photo: DocumentPhotoMetadata): Pair<String, String>? {
+    val takenAt = photo.taken_at ?: return null
+    // `taken_at` is the camera's clock reading as if it were UTC: read in UTC, it shows as written on any device.
+    val date = formatDayDate(takenAt, ZoneOffset.UTC)
+    val time = formatTimeOfDay(takenAt, ZoneOffset.UTC) ?: return date to "Taken"
+    val offset = photo.taken_at_offset?.let { " (UTC$it)" }.orEmpty()
+
+    return date to "Taken · $time$offset"
+}
 
 /** "Apple iPhone 15 Pro" over "ISO 80 · f/1.8 · 1/120 s · 6.8 mm (24 mm equiv.)". */
 fun cameraSummary(photo: DocumentPhotoMetadata): Pair<String, String?>? {
