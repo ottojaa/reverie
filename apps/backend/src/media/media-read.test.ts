@@ -280,6 +280,41 @@ describeDb('reading EXIF and video facts from the stored file', () => {
             expect(await findDocumentsMissingMediaRead(db, null, 10)).toEqual([]);
         });
 
+        it.each<[string, MediaReadDeps['probeVideo']]>([
+            ['carries no date', async () => loadProbe('h264-mp4-no-audio')],
+            [
+                'is gone',
+                async () => {
+                    throw Object.assign(new Error('no such file'), { code: 'ENOENT' });
+                },
+            ],
+            [
+                'cannot be parsed',
+                async () => {
+                    throw new VideoUnreadableError('not a video');
+                },
+            ],
+        ])('keeps a stored time as UTC only when it has no offset and the file %s', async (_case, probeVideo) => {
+            const id = await video('cleared.mov', { photo: { takenAt: TAKEN } });
+            const before = await updatedAt(id);
+
+            await readDocumentMedia(deps({ probeVideo }), id);
+
+            expect(await metadata(id)).toMatchObject({ taken_at: TAKEN, taken_at_offset: '-00:00' });
+            expect(await updatedAt(id)).toEqual(before);
+        });
+
+        it('takes the offset of a stored time from a file that has one, and gives none to a video with no time', async () => {
+            const timed = await video('timed.mov', { photo: { takenAt: TAKEN } });
+            const placed = await video('placed.mov', { photo: { city: 'Stored city' } });
+
+            await readDocumentMedia(deps(), timed);
+            await readDocumentMedia(deps({ probeVideo: async () => loadProbe('h264-mp4-no-audio') }), placed);
+
+            expect(await metadata(timed)).toMatchObject({ taken_at: TAKEN, taken_at_offset: '+03:00' });
+            expect(await metadata(placed)).toMatchObject({ taken_at: null, taken_at_offset: null });
+        });
+
         it('writes no photo row for a video with no place and no date, but still stores its facts', async () => {
             const id = await video('plain.mp4');
 

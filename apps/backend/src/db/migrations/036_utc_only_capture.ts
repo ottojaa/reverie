@@ -10,7 +10,7 @@ import { sql, type Kysely } from 'kysely';
  * Reading a file again is not a change to the document: `updated_at` stays.
  *
  * Until that re-read, which can be hours after the deploy, these videos show the UTC clock with no offset on the web.
- * That is expected. A video whose file no longer carries a date (or cannot be read) keeps no offset.
+ * That is expected. Where the file no longer carries a date (or cannot be read), the re-read writes '-00:00'.
  *
  * Code that predates this migration runs on it unchanged.
  *
