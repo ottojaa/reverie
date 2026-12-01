@@ -53,7 +53,7 @@ document-date-vs-photo-date distinction.
 | Selective/excluded album backup, Wi-Fi-only     | ✅       | ✅ pick albums, a folder each, Wi-Fi only | ✅ (#80, #134, #136)                     |
 | De-dup on upload                                | checksum | ✅ content hash, library-wide             | ✅ shipped (web + Android manual upload) |
 | Large uploads                                   | ✅       | ✅ up to 20 GB, clear size errors         | ✅ (#66)                                 |
-| On-device cleanup after verified backup         | ✅       | ❌                                        | 🛠️ after auto-backup                     |
+| On-device cleanup after verified backup         | ✅       | ❌                                        | 🛠️ after Timeline                        |
 | Server-side external libraries (watch a folder) | ✅       | ❌                                        | 🧊                                       |
 | CLI bulk upload                                 | ✅       | ❌                                        | 🧊                                       |
 
@@ -79,21 +79,21 @@ document-date-vs-photo-date distinction.
 
 ### Sharing & access control
 
-| Capability                           | Immich | Reverie | Plan                         |
-| ------------------------------------ | ------ | ------- | ---------------------------- |
-| Public share links (password/expiry) | ✅     | ❌      | 🛠️ **first sharing feature** |
-| Shared folders (editor/viewer roles) | ✅     | ❌      | 🛠️ after public links        |
-| Partner sharing (whole library)      | ✅     | ❌      | 🛠️ after shared folders      |
+| Capability                           | Immich | Reverie | Plan                                            |
+| ------------------------------------ | ------ | ------- | ----------------------------------------------- |
+| Public share links (password/expiry) | ✅     | ❌      | 🛠️ after the 🔜 list; **first sharing feature** |
+| Shared folders (editor/viewer roles) | ✅     | ❌      | 🛠️ after public links                           |
+| Partner sharing (whole library)      | ✅     | ❌      | ❌ not planned                                  |
 
 ### Organization & browsing
 
-| Capability                          | Immich          | Reverie                                              | Plan                             |
-| ----------------------------------- | --------------- | ---------------------------------------------------- | -------------------------------- |
-| Collections / folder hierarchy      | flat albums     | ✅ folders nested to any depth                       | ✅ (#119, #121, #122)            |
-| Timeline (scrubbable, date-grouped) | ✅ core         | ❌                                                   | 🧊 capture data now, build later |
-| Geographic map / places view        | ✅ web + mobile | ⚠️ place names (#161); Android per-doc map card only | 🧊                               |
-| Favorites                           | ✅              | ⚠️ Android only                                      | ✅ (#112, #119)                  |
-| Archive / Memories                  | ✅              | ❌                                                   | 🧊                               |
+| Capability                          | Immich          | Reverie                                              | Plan                            |
+| ----------------------------------- | --------------- | ---------------------------------------------------- | ------------------------------- |
+| Collections / folder hierarchy      | flat albums     | ✅ folders nested to any depth                       | ✅ (#119, #121, #122)           |
+| Timeline (scrubbable, date-grouped) | ✅ core         | ❌                                                   | 🛠️ after shared folders         |
+| Geographic map / places view        | ✅ web + mobile | ⚠️ place names (#161); Android per-doc map card only | 🧊                              |
+| Favorites                           | ✅              | ⚠️ Android only                                      | ✅ Android (#112, #119); web 🔜 |
+| Archive / Memories                  | ✅              | ❌                                                   | 🧊                              |
 
 ### Media handling
 
@@ -101,6 +101,8 @@ document-date-vs-photo-date distinction.
 | ---------------------------------------- | ----------- | ------------------------------------------------------------------ | ------------------------------ |
 | Video transcoding + adaptive streaming   | ✅ HW-accel | ✅ HLS ladder + "Original", served signed, played on web + Android | ✅ done (#94, #95, #158, #159) |
 | Rich EXIF capture (camera/lens/exposure) | ✅          | ✅ captured + shown                                                | ✅ done                        |
+| Image editing (crop, adjust, filters)    | ⚠️ basic    | ⚠️ web only: crop, rotate, flip                                    | 🔜                             |
+| Video editing (trim)                     | ⚠️ basic    | ⚠️ web only: trim                                                  | 🔜 Android                     |
 | RAW / Live Photos / 360°                 | ✅          | ❌                                                                 | 🧊                             |
 | EXIF editing                             | ✅          | ❌                                                                 | 🧊                             |
 
@@ -120,7 +122,7 @@ document-date-vs-photo-date distinction.
 | Capability                                         | Immich      | Reverie                                                    | Plan                            |
 | -------------------------------------------------- | ----------- | ---------------------------------------------------------- | ------------------------------- |
 | Password + OAuth                                   | OAuth2/OIDC | ✅ any OIDC provider                                       | ✅                              |
-| Email verification (signup, password change/reset) | ✅          | ❌                                                         | 🛠️                              |
+| Email verification (signup, password change/reset) | ✅          | ❌                                                         | ❌ not planned                  |
 | 2FA / TOTP                                         | ⚠️ recent   | ❌                                                         | 🧊                              |
 | Authenticated realtime socket                      | ✅          | ✅ JWT handshake                                           | ✅ (#60, #65)                   |
 | Per-item lock (private items, re-prompt to open)   | —           | ✅ per-folder lock: PIN, lock password or account password | ✅ (#64, #78, #126, #130, #131) |
@@ -129,7 +131,25 @@ document-date-vs-photo-date distinction.
 
 ## Roadmap by priority
 
-### 🔜 Now / Next — core everything-app foundations
+### 🔜 Next
+
+1. **Image editing, like Google Photos** — crop and rotate, light and colour adjustments, filters;
+   non-destructive, the original is kept.
+2. **Video editing on Android** — trim and the like, on the phone.
+3. **Desktop redesign** — the web/Electron app looks and feels like a phone UI; redesign it to feel like
+   a desktop app.
+4. **Favourites on desktop** — in the web UI; Android already has them (#112, #119).
+
+### 🛠️ Planned
+
+5. **Public share links** (share token + optional password/expiry; leans on the existing signed-URL
+   file-serving scheme), the first sharing feature.
+6. **Shared folders** (editor/viewer roles, needs a grant/ACL table threaded through the
+   `user_id`-scoped queries).
+7. **Timeline view** (needs reliable capture timestamps — already have `taken_at`/`extracted_date`).
+8. **On-device cleanup** after verified backup.
+
+### ✅ Shipped
 
 1. ✅ **Background auto-backup (Android).** A settings screen turns it on, picks the albums (Camera
    preselected) and Wi-Fi only (on by default). There is no destination to choose first: a "Phone
@@ -160,11 +180,6 @@ document-date-vs-photo-date distinction.
    keep both choice for a same-name-different-content file are still offered. The endpoint takes name +
    hash in batches with or without a target folder, so the auto-backup can call it too.
 
-### 🛠️ Then — sharing, search intelligence, media
-
-- **Public share links** (share token + optional password/expiry; leans on the existing signed-URL
-  file-serving scheme) → **shared folders** (editor/viewer roles, needs a grant/ACL table threaded
-  through the `user_id`-scoped queries) → **partner sharing**.
 - **Semantic search:** add pgvector + embeddings, computed **locally** (no per-document API cost,
   and nothing leaves the machine). Hybrid with tsvector (keep lexical for exact matches).
   Reverie-specific angle: embed **LLM summaries + OCR text** (semantic doc search Immich can't do),
@@ -238,14 +253,12 @@ document-date-vs-photo-date distinction.
   like by configuration alone (`OIDC_PROVIDERS`); the `GOOGLE_*` variables still give a `google` provider.
 - ✅ **Request limits per user** — the global limit counts per signed-in user and uploads have their own
   (#141); `TRUST_PROXY` lists the reverse proxies whose word on client addresses is believed (#142).
-- **Email verification** for signup and password change/reset — waits on a mail provider.
 
 ### 🧊 Deferred — build later, but capture the data _now_
 
 These are intentionally postponed, but the metadata they need should be captured at ingest today so
 they don't require a full reprocess later.
 
-- **Timeline view** (needs reliable capture timestamps — already have `taken_at`/`extracted_date`).
 - **Geographic map/places browsing** (GPS already captured; district, municipality and country already stored,
   looked up offline, #161).
 - **Rich media features** — RAW / Live Photos / 360°, EXIF editing, HEIC original conversion.
@@ -272,6 +285,9 @@ Captured at ingest and backfilled for existing files (done); no timeline or map 
 
 - **Face detection / recognition / people grouping** — high effort (a separate ML microservice),
   low personal ROI. Revisit only if photos become the primary use case.
+- **Partner sharing (whole library)** — dropped: Reverie is a single-user deployment.
+- **Email verification** (signup, password change/reset) — dropped: a single-user deployment, and it
+  also waited on a mail provider.
 
 ---
 
