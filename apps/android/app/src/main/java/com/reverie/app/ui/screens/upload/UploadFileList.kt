@@ -1,5 +1,6 @@
 package com.reverie.app.ui.screens.upload
 
+import android.net.Uri
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.background
@@ -28,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.reverie.app.data.image.VideoThumbnail
 import com.reverie.app.domain.upload.ContentFinding
 import com.reverie.app.domain.upload.describeContent
 import com.reverie.app.domain.upload.describeNameConflict
@@ -81,7 +83,15 @@ private fun cardSlice(isFirst: Boolean, isLast: Boolean): Shape {
     )
 }
 
-/** The picture of a photo; the file type's name for anything else, or a photo that won't load. */
+/** What the image loader draws for a picked file: the photo itself, a frame of a video, nothing for the rest. */
+internal fun toThumbnailModel(uri: Uri, mimeType: String?): Any? = when {
+    mimeType == null -> null
+    mimeType.startsWith("image/") -> uri
+    mimeType.startsWith("video/") -> VideoThumbnail(uri)
+    else -> null
+}
+
+/** The picture of a photo or video; the file type's name for anything else, or one that has no picture. */
 @Composable
 private fun FileThumbnail(file: PickedFile) {
     Box(
@@ -94,8 +104,8 @@ private fun FileThumbnail(file: PickedFile) {
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
         )
-        if (file.mimeType?.startsWith("image/") == true) {
-            AsyncImage(model = file.uri, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        toThumbnailModel(file.uri, file.mimeType)?.let { model ->
+            AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
     }
 }

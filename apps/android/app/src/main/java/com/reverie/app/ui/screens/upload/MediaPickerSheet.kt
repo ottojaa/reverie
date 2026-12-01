@@ -17,6 +17,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.reverie.app.data.image.VideoThumbnail
 import com.reverie.app.data.upload.MediaAsset
 import com.reverie.app.ui.components.VideoBadge
 
@@ -108,8 +110,9 @@ private fun MediaTile(asset: MediaAsset, selected: Boolean, onToggle: () -> Unit
             .aspectRatio(1f)
             .selectable(selected = selected, onClick = onToggle),
     ) {
+        if (asset.isVideo) VideoPlaceholder()
         AsyncImage(
-            model = asset.uri,
+            model = if (asset.isVideo) VideoThumbnail(asset.uri) else asset.uri,
             contentDescription = asset.displayName,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
@@ -134,5 +137,16 @@ private fun MediaTile(asset: MediaAsset, selected: Boolean, onToggle: () -> Unit
                 )
             }
         }
+    }
+}
+
+/** Under a video's frame: what shows while it loads, and for a video that has none. */
+@Composable
+private fun VideoPlaceholder() {
+    Box(
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Filled.Videocam, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

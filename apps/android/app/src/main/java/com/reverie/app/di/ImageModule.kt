@@ -12,6 +12,8 @@ import com.reverie.app.data.image.AuthImageAuthenticator
 import com.reverie.app.data.image.AuthImageInterceptor
 import com.reverie.app.data.image.PrivateThumbnailInterceptor
 import com.reverie.app.data.image.ThumbnailMapper
+import com.reverie.app.data.image.VideoThumbnailFetcher
+import com.reverie.app.data.image.VideoThumbnailKeyer
 import com.reverie.app.data.local.PrivateDocumentStore
 import dagger.Module
 import dagger.Provides
@@ -82,6 +84,8 @@ object ImageModule {
             .components {
                 add(ThumbnailMapper(serverUrlProvider))
                 add(PrivateThumbnailInterceptor(privateStore))
+                add(VideoThumbnailKeyer())
+                add(VideoThumbnailFetcher.Factory())
             }
             .okHttpClient(okHttpClient)
             // Explicit in-memory cache so thumbnails aren't re-decoded/re-fetched while the cold

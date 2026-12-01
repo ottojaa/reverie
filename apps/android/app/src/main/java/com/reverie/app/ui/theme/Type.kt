@@ -16,7 +16,7 @@ import com.reverie.app.R
 /*
  * The brand face is Geist, an OFL typeface (see assets/GEIST_OFL.txt), shipped as a single
  * variable .ttf file under res/font. Each design weight binds to the font's
- * `wght` axis via FontVariation (minSdk 26 supports variable fonts on every target), so the type
+ * `wght` axis via FontVariation (every supported Android version renders variable fonts), so the type
  * scale below renders in the real brand face instead of the platform default.
  */
 private fun geist(resId: Int, weight: FontWeight): Font =
