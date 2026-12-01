@@ -16,10 +16,10 @@ android {
 
     defaultConfig {
         applicationId = "com.reverie.app"
-        minSdk = 26
+        minSdk = 29
         targetSdk = 35
-        versionCode = 50
-        versionName = "1.0.49"
+        versionCode = 51
+        versionName = "1.0.50"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

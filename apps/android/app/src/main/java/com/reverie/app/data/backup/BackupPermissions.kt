@@ -33,9 +33,8 @@ fun Context.mediaAccess(): MediaAccess {
     return if (images || video || selected) MediaAccess.Limited else MediaAccess.None
 }
 
-/** Reading an original with its GPS position needs this on Android 10+; older versions have no such rule. */
-fun Context.canReadLocation(): Boolean =
-    Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || isGranted(Manifest.permission.ACCESS_MEDIA_LOCATION)
+/** Reading an original with its GPS position needs this. */
+fun Context.canReadLocation(): Boolean = isGranted(Manifest.permission.ACCESS_MEDIA_LOCATION)
 
 /** What to ask the user for in one go, for this Android version. */
 fun backupPermissionsToRequest(): Array<String> = buildList {
@@ -51,5 +50,5 @@ fun backupPermissionsToRequest(): Array<String> = buildList {
         }
         else -> add(Manifest.permission.READ_EXTERNAL_STORAGE)
     }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(Manifest.permission.ACCESS_MEDIA_LOCATION)
+    add(Manifest.permission.ACCESS_MEDIA_LOCATION)
 }.toTypedArray()

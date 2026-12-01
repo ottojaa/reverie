@@ -130,6 +130,7 @@ Format each entry as a short dated bullet:
 
 - `2026-12-01` — **`lintDebug` stops on a detector crash before it reports anything** (`AutoboxingStateCreation` on `ShareReceiverActivity.kt`). Adding that id to `lint { disable }` for a local run lets it finish; it then lists errors, so compare them with the base.
 - `2026-11-26` — **Robolectric traps.** (1) A test that closes a Room database in `@After` can deadlock: a flow query that opens it from a background thread can wait for the main thread while holding the lock `close()` takes, and cancelling the collectors' scopes does not wait for it. Open it on the test thread before anything queries it (`browseDeps` calls `openHelper.writableDatabase`). (2) A `ModalBottomSheet`'s window gets no touch input, so a gesture in a sheet is tested on the sheet's content (`ReorderDragTest`).
+- `2026-12-01` — **Robolectric native graphics, two more traps** (`UploadVideoThumbnailTest`). (1) A temporary test that decoded many pictures on several background threads at once aborted the test JVM (`JniConstants ... Class not found: java/nio/...`); decoding one on the test thread first (a `contentResolver.loadThumbnail` in `@Before`) made it go away. (2) `captureToImage` times out on a dialog's window: draw `ShadowDialog.getLatestDialog().window!!.decorView` into a bitmap instead.
 
 ## MCP upload
 
