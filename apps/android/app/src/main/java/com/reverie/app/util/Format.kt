@@ -21,25 +21,23 @@ fun formatShortDate(iso: String?): String {
     }.getOrDefault("")
 }
 
-private fun toLocalDate(iso: String): LocalDate =
+private fun toLocalDate(iso: String, zone: ZoneId = ZoneId.systemDefault()): LocalDate =
     if (iso.length == 10) LocalDate.parse(iso)
-    else Instant.parse(iso).atZone(ZoneId.systemDefault()).toLocalDate()
+    else Instant.parse(iso).atZone(zone).toLocalDate()
 
 /**
  * Weekday-led date for scannable detail rows, e.g. "Mon, 27 Oct 2003". The leading weekday is the
  * parseability win over [formatShortDate]; empty on a parse failure.
  */
-fun formatDayDate(iso: String?): String {
+fun formatDayDate(iso: String?, zone: ZoneId = ZoneId.systemDefault()): String {
     if (iso.isNullOrBlank()) return ""
-    return runCatching { toLocalDate(iso).format(dayDateFormatter) }.getOrDefault("")
+    return runCatching { toLocalDate(iso, zone).format(dayDateFormatter) }.getOrDefault("")
 }
 
-/** Local time-of-day "HH:mm" when the timestamp carries one; null for date-only values (never fabricate midnight). */
-fun formatTimeOfDay(iso: String?): String? {
+/** Time-of-day "HH:mm" in [zone] when the timestamp carries one; null for date-only values (never fabricate midnight). */
+fun formatTimeOfDay(iso: String?, zone: ZoneId = ZoneId.systemDefault()): String? {
     if (iso.isNullOrBlank() || iso.length == 10) return null
-    return runCatching {
-        Instant.parse(iso).atZone(ZoneId.systemDefault()).toLocalTime().format(timeOfDayFormatter)
-    }.getOrNull()
+    return runCatching { Instant.parse(iso).atZone(zone).toLocalTime().format(timeOfDayFormatter) }.getOrNull()
 }
 
 /** Local "HH:mm" of a moment given in epoch milliseconds. */

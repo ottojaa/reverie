@@ -32,7 +32,6 @@ import com.reverie.app.util.formatDayDate
 import com.reverie.app.util.formatDuration
 import com.reverie.app.util.formatRelativeAge
 import com.reverie.app.util.formatShortDate
-import com.reverie.app.util.formatTimeOfDay
 import com.reverie.app.ui.screens.viewer.insight.cameraSummary
 import com.reverie.app.ui.screens.viewer.insight.videoSummary
 import java.time.Instant
@@ -66,9 +65,8 @@ private fun FactRows(document: DocumentDto) {
         FactRow(Icons.Outlined.CalendarToday, formatDayDate(date), "Document date · extracted by AI")
     }
 
-    document.photo_metadata?.taken_at?.let { takenAt ->
-        val time = formatTimeOfDay(takenAt)
-        FactRow(Icons.Outlined.PhotoCamera, formatDayDate(takenAt), "Taken" + (time?.let { " · $it" } ?: ""))
+    document.photo_metadata?.let { photo -> takenSummary(photo, document.mime_type) }?.let { (primary, secondary) ->
+        FactRow(Icons.Outlined.PhotoCamera, primary, secondary)
     }
 
     document.photo_metadata?.let { photo -> cameraSummary(photo) }?.let { (primary, secondary) ->
