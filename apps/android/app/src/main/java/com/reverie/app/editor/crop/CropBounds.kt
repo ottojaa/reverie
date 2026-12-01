@@ -22,7 +22,7 @@ class CropBounds(recipe: PhotoEditRecipe, private val photo: PixelAccess) {
     /** Width over height of the frame, in pixels. */
     val frameAspect: Double get() = frameWidth / frameHeight
 
-    /** True when every corner of [crop] lies in the photo (a hair of tolerance for float rounding). */
+    /** True when every corner of [crop] lies in the photo (a thousandth of a pixel of tolerance for float rounding). */
     fun contains(crop: PhotoEditCrop): Boolean {
         val right = crop.x + crop.width
         val bottom = crop.y + crop.height
@@ -41,6 +41,6 @@ class CropBounds(recipe: PhotoEditRecipe, private val photo: PixelAccess) {
     private companion object {
         /** Output size used to read the map in fractions of the frame; any size gives the same fractions. */
         const val GRID = 1000
-        const val TOLERANCE = 0.5
+        const val TOLERANCE = 1e-3
     }
 }
