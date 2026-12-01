@@ -305,13 +305,15 @@ describeDb('reading EXIF and video facts from the stored file', () => {
         });
 
         it('takes the offset of a stored time from a file that has one, and gives none to a video with no time', async () => {
-            const timed = await video('timed.mov', { photo: { takenAt: TAKEN } });
+            // The clock the fixture's file records, in +03:00.
+            const recorded = new Date('2024-05-01T14:03:22Z');
+            const timed = await video('timed.mov', { photo: { takenAt: recorded } });
             const placed = await video('placed.mov', { photo: { city: 'Stored city' } });
 
             await readDocumentMedia(deps(), timed);
             await readDocumentMedia(deps({ probeVideo: async () => loadProbe('h264-mp4-no-audio') }), placed);
 
-            expect(await metadata(timed)).toMatchObject({ taken_at: TAKEN, taken_at_offset: '+03:00' });
+            expect(await metadata(timed)).toMatchObject({ taken_at: recorded, taken_at_offset: '+03:00' });
             expect(await metadata(placed)).toMatchObject({ taken_at: null, taken_at_offset: null });
         });
 
