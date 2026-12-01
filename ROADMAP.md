@@ -23,9 +23,9 @@ story Immich can't touch.
 ### Moat to protect (things Immich does _not_ have)
 
 Per-document LLM summaries/entities/topics · a library agent (in-app and over MCP) · real
-document-type support (Office/PDF/text/code with rendered thumbnails) · hierarchical
-collections→folders · pluggable **S3** storage · Electron desktop app · content-addressable dedup
-storage · per-folder locks for private folders · document-date-vs-photo-date distinction.
+document-type support (Office/PDF/text/code with rendered thumbnails, Office text summarised and
+searched) · folders nested to any depth · pluggable **S3** storage · Electron desktop app ·
+content-addressable dedup storage · per-folder locks for private folders · document-date-vs-photo-date distinction.
 
 ---
 
@@ -46,15 +46,15 @@ storage · per-folder locks for private folders · document-date-vs-photo-date d
 
 ### Ingest & backup
 
-| Capability                                      | Immich   | Reverie                           | Plan                                     |
-| ----------------------------------------------- | -------- | --------------------------------- | ---------------------------------------- |
-| Background camera auto-backup                   | ✅ core  | ✅ Android, app closed            | ✅ shipped                               |
-| Selective/excluded album backup, Wi-Fi-only     | ✅       | ✅ pick albums, Wi-Fi only        | ✅ shipped                               |
-| De-dup on upload                                | checksum | ✅ content hash, library-wide     | ✅ shipped (web + Android manual upload) |
-| Large uploads                                   | ✅       | ✅ up to 20 GB, clear size errors | ✅ (#66)                                 |
-| On-device cleanup after verified backup         | ✅       | ❌                                | 🛠️ after auto-backup                     |
-| Server-side external libraries (watch a folder) | ✅       | ❌                                | 🧊                                       |
-| CLI bulk upload                                 | ✅       | ❌                                | 🧊                                       |
+| Capability                                      | Immich   | Reverie                                   | Plan                                     |
+| ----------------------------------------------- | -------- | ----------------------------------------- | ---------------------------------------- |
+| Background camera auto-backup                   | ✅ core  | ✅ Android, app closed                    | ✅ shipped                               |
+| Selective/excluded album backup, Wi-Fi-only     | ✅       | ✅ pick albums, a folder each, Wi-Fi only | ✅ (#80, #134, #136)                     |
+| De-dup on upload                                | checksum | ✅ content hash, library-wide             | ✅ shipped (web + Android manual upload) |
+| Large uploads                                   | ✅       | ✅ up to 20 GB, clear size errors         | ✅ (#66)                                 |
+| On-device cleanup after verified backup         | ✅       | ❌                                        | 🛠️ after auto-backup                     |
+| Server-side external libraries (watch a folder) | ✅       | ❌                                        | 🧊                                       |
+| CLI bulk upload                                 | ✅       | ❌                                        | 🧊                                       |
 
 ### Safety & data lifecycle
 
@@ -64,17 +64,17 @@ storage · per-folder locks for private folders · document-date-vs-photo-date d
 
 ### Search & intelligence
 
-| Capability                                                  | Immich             | Reverie                                     | Plan                                          |
-| ----------------------------------------------------------- | ------------------ | ------------------------------------------- | --------------------------------------------- |
-| Full-text + rich filter DSL                                 | basic              | ✅ ahead (`type:`/`date:`/`entity:`/`has:`) | ✅                                            |
-| OCR text search                                             | ✅ recent          | ✅ ahead (PaddleOCR/Tesseract)              | ✅                                            |
-| LLM summaries / entities / auto-organize                    | ❌                 | ✅ unique                                   | ✅                                            |
-| Locked items never sent to Anthropic                        | n/a (local ML)     | ✅ enforced in the LLM workers              | ✅ (#68)                                      |
-| Background AI on Claude Haiku 5.5                           | n/a                | ✅ Haiku 5.5                                | ✅ (#70)                                      |
-| Conversational AI assistant (organize + bulk edit + search) | ❌                 | ✅ in-app agent                             | ✅ in-app agent over the shared tool registry |
-| Semantic / natural-language search                          | ✅ CLIP + vectors  | ❌                                          | ✅ hybrid search + "find similar images"      |
-| Near-duplicate detection                                    | ✅ embedding-based | ❌ exact-hash only                          | ✅ Duplicates view + `find_duplicates` tool   |
-| Face detection & people                                     | ✅ InsightFace     | ❌                                          | ❌ low ROI for now                            |
+| Capability                                                  | Immich             | Reverie                                                           | Plan                                              |
+| ----------------------------------------------------------- | ------------------ | ----------------------------------------------------------------- | ------------------------------------------------- |
+| Full-text + rich filter DSL                                 | basic              | ✅ ahead (`type:`/`date:`/`entity:`/`has:`), read from a sentence | ✅ (#147, #152)                                   |
+| OCR text search                                             | ✅ recent          | ✅ ahead (PaddleOCR/Tesseract), Office files too                  | ✅ (#163)                                         |
+| LLM summaries / entities / auto-organize                    | ❌                 | ✅ unique                                                         | ✅                                                |
+| Locked items never sent to Anthropic                        | n/a (local ML)     | ✅ enforced in the LLM workers                                    | ✅ (#68)                                          |
+| Background AI on Claude Haiku 5.5                           | n/a                | ✅ Haiku 5.5                                                      | ✅ (#70)                                          |
+| Conversational AI assistant (organize + bulk edit + search) | ❌                 | ✅ in-app agent                                                   | ✅ in-app agent over the shared tool registry     |
+| Semantic / natural-language search                          | ✅ CLIP + vectors  | ✅ hybrid search + "find similar images"                          | ✅ (#82, #85, #88, #156)                          |
+| Near-duplicate detection                                    | ✅ embedding-based | ✅ embedding-based, plus exact hash                               | ✅ Duplicates view + `find_duplicates` tool (#93) |
+| Face detection & people                                     | ✅ InsightFace     | ❌                                                                | ❌ low ROI for now                                |
 
 ### Sharing & access control
 
@@ -86,21 +86,22 @@ storage · per-folder locks for private folders · document-date-vs-photo-date d
 
 ### Organization & browsing
 
-| Capability                          | Immich          | Reverie                          | Plan                             |
-| ----------------------------------- | --------------- | -------------------------------- | -------------------------------- |
-| Collections / folder hierarchy      | flat albums     | ✅ two-level tree                | ✅                               |
-| Timeline (scrubbable, date-grouped) | ✅ core         | ❌                               | 🧊 capture data now, build later |
-| Geographic map / places view        | ✅ web + mobile | ⚠️ Android per-doc map card only | 🧊                               |
-| Favorites / Archive / Memories      | ✅              | ❌                               | 🧊                               |
+| Capability                          | Immich          | Reverie                                              | Plan                             |
+| ----------------------------------- | --------------- | ---------------------------------------------------- | -------------------------------- |
+| Collections / folder hierarchy      | flat albums     | ✅ folders nested to any depth                       | ✅ (#119, #121, #122)            |
+| Timeline (scrubbable, date-grouped) | ✅ core         | ❌                                                   | 🧊 capture data now, build later |
+| Geographic map / places view        | ✅ web + mobile | ⚠️ place names (#161); Android per-doc map card only | 🧊                               |
+| Favorites                           | ✅              | ⚠️ Android only                                      | ✅ (#112, #119)                  |
+| Archive / Memories                  | ✅              | ❌                                                   | 🧊                               |
 
 ### Media handling
 
-| Capability                               | Immich      | Reverie                                               | Plan    |
-| ---------------------------------------- | ----------- | ----------------------------------------------------- | ------- |
-| Video transcoding + adaptive streaming   | ✅ HW-accel | ✅ HLS ladder, served signed, played on web + Android | ✅ done |
-| Rich EXIF capture (camera/lens/exposure) | ✅          | ✅ captured + shown                                   | ✅ done |
-| RAW / Live Photos / 360°                 | ✅          | ❌                                                    | 🧊      |
-| EXIF editing                             | ✅          | ❌                                                    | 🧊      |
+| Capability                               | Immich      | Reverie                                                            | Plan                           |
+| ---------------------------------------- | ----------- | ------------------------------------------------------------------ | ------------------------------ |
+| Video transcoding + adaptive streaming   | ✅ HW-accel | ✅ HLS ladder + "Original", served signed, played on web + Android | ✅ done (#94, #95, #158, #159) |
+| Rich EXIF capture (camera/lens/exposure) | ✅          | ✅ captured + shown                                                | ✅ done                        |
+| RAW / Live Photos / 360°                 | ✅          | ❌                                                                 | 🧊                             |
+| EXIF editing                             | ✅          | ❌                                                                 | 🧊                             |
 
 ### Platform & integrations
 
@@ -109,19 +110,19 @@ storage · per-folder locks for private folders · document-date-vs-photo-date d
 | REST API + OpenAPI spec                                | ✅                  | ✅ (`/docs`)                                                             | ✅                |
 | Published client SDK                                   | ✅ TS + Dart        | ❌                                                                       | 🧊 until traction |
 | Per-user API keys                                      | ✅                  | ✅ revocable tokens (#73)                                                | ✅                |
-| MCP server (expose library to LLM agents)              | ❌                  | ✅ `/mcp` (#73)                                                          | ✅                |
+| MCP server (expose library to LLM agents)              | ❌                  | ✅ `/mcp` (#73), can add files and text documents (#118)                 | ✅                |
 | Local, self-hosted LLM providers (for self-hosters)    | ✅ own ML container | ✅ Claude by default, or a local OpenAI-compatible server per capability | ✅ shipped        |
 | Runtime admin settings (change config without restart) | ✅ admin UI         | ✅ settings store + admin UI (#69)                                       | ✅                |
 
 ### Auth & security
 
-| Capability                                         | Immich      | Reverie              | Plan          |
-| -------------------------------------------------- | ----------- | -------------------- | ------------- |
-| Password + OAuth                                   | OAuth2/OIDC | ✅ any OIDC provider | ✅            |
-| Email verification (signup, password change/reset) | ✅          | ❌                   | 🛠️            |
-| 2FA / TOTP                                         | ⚠️ recent   | ❌                   | 🧊            |
-| Authenticated realtime socket                      | ✅          | ✅ JWT handshake     | ✅ (#60, #65) |
-| Per-item lock (private items, re-prompt to open)   | —           | ✅ per-folder lock   | ✅ (#64)      |
+| Capability                                         | Immich      | Reverie                                                    | Plan                            |
+| -------------------------------------------------- | ----------- | ---------------------------------------------------------- | ------------------------------- |
+| Password + OAuth                                   | OAuth2/OIDC | ✅ any OIDC provider                                       | ✅                              |
+| Email verification (signup, password change/reset) | ✅          | ❌                                                         | 🛠️                              |
+| 2FA / TOTP                                         | ⚠️ recent   | ❌                                                         | 🧊                              |
+| Authenticated realtime socket                      | ✅          | ✅ JWT handshake                                           | ✅ (#60, #65)                   |
+| Per-item lock (private items, re-prompt to open)   | —           | ✅ per-folder lock: PIN, lock password or account password | ✅ (#64, #78, #126, #130, #131) |
 
 ---
 
@@ -130,18 +131,24 @@ storage · per-folder locks for private folders · document-date-vs-photo-date d
 ### 🔜 Now / Next — core everything-app foundations
 
 1. ✅ **Background auto-backup (Android).** A settings screen turns it on, picks the albums (Camera
-   preselected), a destination folder and Wi-Fi only (on by default). A periodic WorkManager job plus
+   preselected) and Wi-Fi only (on by default). There is no destination to choose first: a "Phone
+   backup" folder is made in My files, each album uploads into its own subfolder (or any folder picked
+   for it), setup asks whether to take only new photos or the existing ones too (#134, #136), and
+   albums that appear later are announced (#136, #137). A periodic WorkManager job plus
    a new-media trigger hash each new photo and video, ask `check-content` first, and upload only what
    the library doesn't hold: content in a folder, a private folder or the trash is skipped and never
    copied back out. A device-side ledger (Room, one row per MediaStore item) remembers what's done.
    The worker is a plain background one working in slices of about 8 minutes; a video too big for one
    slice gets a slice to itself and, if that isn't enough, waits for "Back up now" with the app open
-   (the server has no resumable upload yet). On-device cleanup stays planned.
+   (the server has no resumable upload yet). Up to three files upload at a time (#140), a "too many
+   requests" answer pauses the pass instead of failing files (#143), the server processes backup
+   uploads behind manual ones (#135, faster in #138 and #139), and the Library screen shows live
+   progress (#162). On-device cleanup stays planned.
 2. ✅ **Trash + soft-delete with configurable TTL** (#71). Deletes set `deleted_at`; trashed items are
    hidden from listings, search and every AI path, and can be restored or deleted forever from the
    Trash view. A retention worker purges them after `trash.retentionDays` (server-settings store).
-   Folders keep their meaning: deleting one drops its documents to the root and the folder itself is
-   restorable (empty).
+   A folder goes to the Trash with everything beneath it and restores as one unit, files back in
+   place (#119).
 3. ✅ **Authenticate the realtime socket** (#60, #65). The JWT is verified in the socket handshake and
    rooms are scoped to the authenticated `user_id`. Shipped alongside the first lock for private
    items (#64, since replaced by one lock per private folder) and uploads up to 20 GB (#66).
@@ -165,37 +172,55 @@ storage · per-folder locks for private folders · document-date-vs-photo-date d
   ranks first; ML down falls back to full text), and a document's view can list similar images. Near-duplicate
   detection has shipped too: image pairs above a similarity threshold are stored as they are embedded, and the Duplicates
   view groups them (no chains), suggests the copy to keep and moves the rest to the Trash, never deleting.
+- ✅ **Search from a sentence** — Enter on web, or the search key on Android, reads a file type and a date out
+  of English or Finnish words into the usual filters, by local rules (#147, #152). **Search harder**, on a
+  tap, asks the summary model for other wordings and maybe a date, runs each through the same search and shows
+  one fused page. Only the typed words and today's date go to the model, and private items never come back
+  (#149, #151–#155). `date:` and the date sort find camera photos by capture date, with undated results last
+  (#144–#146, #148, #150).
+- ✅ **Office files** — Word, Excel, PowerPoint, OpenDocument and RTF files are converted with LibreOffice
+  for their text (up to 50 pages), then summarised, tagged and searched like a PDF (#163). _To check:_ the
+  tests that ran used a stand-in converter, not real LibreOffice; files uploaded earlier need
+  `reprocess.js --office`.
+- ✅ **A home to browse from** — Android opens on a Library hub (photos, videos and files, shortcuts, recent
+  uploads, folders and loose files) beside a Photos tab (#119, #124, #127, #129), and a folder page is one list
+  with sorting and a grid view (#132). The web's Browse is a dashboard of photos, videos and files over what
+  was recently added (#109, #110). The Android app needs Android 10 or newer (#166).
+- ✅ **Favourites (Android)** — star files and folders in the viewer or from a selection; starred items are
+  marked, and a Library shortcut opens the Favourites screen (#112, #119). No web UI.
 - ✅ **Video transcoding + adaptive streaming** — the "personal Netflix" use case, prioritized ahead of
   photo editing. Pipeline shipped: every video gets an H.264 HLS ladder (1080/720/480, fMP4, HDR tone
   mapped to SDR) from a `transcode` worker, NVENC when the card has it, with a resumable backfill. The
   ladder is served with a signed path token (`/files/hls/{exp}/{sig}/{hash}/…`, one token for the whole
   set, nginx `secure_link`, the same access rules and expiry as file URLs) and the web app (hls.js, native
-  HLS where the browser has it) and Android (Media3) play it adaptively with a manual quality choice, the
-  original when no ladder exists.
+  HLS where the browser has it) and Android (Media3) play it adaptively with a manual quality choice that
+  includes the uploaded "Original" (#158, #159), which also plays when no ladder exists.
 - **Hybrid AI** — OCR, layout and embeddings run locally. Documents and screenshots get one Claude
   **Haiku** call each (summary, entities, tags). **Personal photos and locked items never go to
   Anthropic.**
-    - ✅ **Privacy gate** (#68) — the LLM workers refuse any private item (one in a private folder or
-      collection) at processing time, even when it was locked while its job waited.
+    - ✅ **Privacy gate** (#68) — the LLM workers refuse any private item (anything under a private
+      folder) at processing time, even when it was locked while its job waited.
     - ✅ **Haiku 5.5** (#70) for the background jobs (summaries and image descriptions), on SDK 1.x and
       the current API version, with model, tokens and cost logged per summary.
     - ✅ **Shared tool registry** (#72) — one set of library tools (search, get, list, overview, tags, move,
       create/rename folder, rename document) with selections instead of ID lists, locked and trashed
       items invisible, a dry run on every write, and an audit log that can undo each write. Photos
-      expose details only (name, date, place, tags), never the image. No delete tool.
+      expose details only (name, date, place, tags), never the image. No delete tool. Two later tools add new
+      documents, `upload_local_files` and `save_text_document`, and undo moves those to the Trash (#118).
     - ✅ **MCP server** (#73) — the registry exposed at `/mcp` over Streamable HTTP, with revocable per-user
       API tokens (made and revoked on the settings page), so Claude Code and other agents can work
       against a Reverie library directly.
 
-    - 🚧 **Image understanding** — screenshots and document images get one Haiku call that sees the
-      downscaled image together with its OCR text (which may be empty) and returns what it is, the app or
+    - ✅ **Image understanding** (#87, #90, #91, #165) — screenshots and document images get one Haiku call that
+      sees the downscaled image together with its OCR text (which may be empty) and returns what it is, the app or
       source (shown beside the summary, stored as an entity and a tag), a title, summary, entities and tags.
       Photos and private items never reach it.
       _Shipped:_ the local image-kind classifier (#87, #90), now deciding each image's category and which
       images may be sent (with a one-off script that rewrites the existing library from the verdicts); the
-      call itself, its backfill over existing screenshots and document images, and the app/source display.
-      _Still to do:_ checking real values on the server after the deploy, and `LLM_VISION_ENABLED=true` in
-      production.
+      call itself, its backfill over existing screenshots and document images, and the app/source display
+      (#91). A source keeps one spelling: the call is given the names the library already uses, and a
+      match takes the existing one (#165). Checked in production on 1 Dec 2026: switched on, returning results,
+      no photo sent.
 
     - ✅ **In-app agent** — a chat window onto stock Claude Code in its own container, restricted to the
       same registry via `/mcp`, for the admin only, with an Undo on every write. Replaced the organize-only
@@ -209,6 +234,8 @@ storage · per-folder locks for private folders · document-date-vs-photo-date d
   with PaddleOCR, so Claude stays the default.
 - ✅ **Sign-in with any OpenID Connect provider** — Google, Authentik, Keycloak, Authelia, Microsoft and the
   like by configuration alone (`OIDC_PROVIDERS`); the `GOOGLE_*` variables still give a `google` provider.
+- ✅ **Request limits per user** — the global limit counts per signed-in user and uploads have their own
+  (#141); `TRUST_PROXY` lists the reverse proxies whose word on client addresses is believed (#142).
 - **Email verification** for signup and password change/reset — waits on a mail provider.
 
 ### 🧊 Deferred — build later, but capture the data _now_
@@ -217,14 +244,15 @@ These are intentionally postponed, but the metadata they need should be captured
 they don't require a full reprocess later.
 
 - **Timeline view** (needs reliable capture timestamps — already have `taken_at`/`extracted_date`).
-- **Geographic map/places browsing** (GPS already captured; reverse-geo city/country already stored).
+- **Geographic map/places browsing** (GPS already captured; district, municipality and country already stored,
+  looked up offline, #161).
 - **Rich media features** — RAW / Live Photos / 360°, EXIF editing, HEIC original conversion.
 - **Published SDK** — gated on the project gaining traction (per-user API tokens shipped with the MCP server).
-- **Favorites / Archive / Memories**, server-side external libraries, CLI bulk upload, 2FA.
+- **Archive / Memories**, server-side external libraries, CLI bulk upload, 2FA.
 
 #### Data to start capturing now
 
-Captured at ingest and backfilled for existing files (done); nothing is built on it yet:
+Captured at ingest and backfilled for existing files (done); no timeline or map view is built on it yet:
 
 - ✅ **Full EXIF:** camera make/model, lens, ISO/aperture/shutter, focal length (and 35mm
   equivalent), flash, orientation, shot size, and the precise original capture time with its UTC
@@ -233,6 +261,8 @@ Captured at ingest and backfilled for existing files (done); nothing is built on
   resolution, frame rate, rotation, HDR/colour transfer, creation time (`video_metadata`, read in
   the thumbnail worker's duration probe). A video's GPS and creation time feed the same place and
   date fields photos use.
+- ✅ **Place names:** district (when one is near) and municipality from the GPS position, looked up on the
+  server in an offline GeoNames dataset, shown on web and Android and searchable (#161).
 - ✅ Everything lives in tables, so Timeline, map, and media features are a UI/query concern later,
   not a re-processing job. Still to capture: nothing on this list.
 
@@ -247,7 +277,7 @@ Captured at ingest and backfilled for existing files (done); nothing is built on
 
 - **Don't adopt a storage-template engine.** Reverie's content-addressable storage (path = content
   hash) gives automatic dedup, free moves/renames, and clean S3 support. "Where a file lives"
-  (storage) stays separate from "how it's organized" (folders/collections — a DB/query concern).
+  (storage) stays separate from "how it's organized" (folders — a DB/query concern).
 - **Don't replace folders with albums.** The hierarchy is a Drive-grade advantage. If albums are
   ever wanted, add them as an optional cross-cutting layer, not a replacement.
 - **One server-settings store, not per-feature configs** (✅ shipped in #69). Runtime AI settings and
