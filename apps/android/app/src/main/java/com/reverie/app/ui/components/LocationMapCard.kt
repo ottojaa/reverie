@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -57,6 +58,8 @@ fun LocationMapCard(
     longitude: Double?,
     placeName: String,
     modifier: Modifier = Modifier,
+    /** A caveat about the position, shown under the place. */
+    positionNote: String? = null,
 ) {
     val context = LocalContext.current
     val hasCoords = latitude != null && longitude != null
@@ -79,7 +82,7 @@ fun LocationMapCard(
         if (canShowMap) {
             MapPreview(latitude = latitude!!, longitude = longitude!!, onTap = onOpen)
         }
-        LocationFooter(placeName)
+        LocationFooter(placeName, positionNote)
     }
 }
 
@@ -133,7 +136,7 @@ private fun MapPreview(latitude: Double, longitude: Double, onTap: () -> Unit) {
 }
 
 @Composable
-private fun LocationFooter(placeName: String) {
+private fun LocationFooter(placeName: String, positionNote: String?) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -148,6 +151,7 @@ private fun LocationFooter(placeName: String) {
         )
         Column(Modifier.padding(start = 16.dp).weight(1f)) {
             Text(placeName, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+            positionNote?.let { PositionNoteLine(it) }
             Text(
                 "Open in Google Maps",
                 style = MaterialTheme.typography.bodySmall,
@@ -159,6 +163,24 @@ private fun LocationFooter(placeName: String) {
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(16.dp),
+        )
+    }
+}
+
+@Composable
+private fun PositionNoteLine(note: String) {
+    Row(Modifier.padding(vertical = 2.dp)) {
+        Icon(
+            Icons.Outlined.Schedule,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 2.dp).size(12.dp),
+        )
+        Text(
+            note,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp),
         )
     }
 }

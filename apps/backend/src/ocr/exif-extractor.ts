@@ -2,7 +2,7 @@ import exifr from 'exifr';
 import { lookupPlace } from '../places/lookup-place';
 import { toPlaceColumns } from '../places/place-columns';
 import type { PhotoMetadataValues } from '../media/photo-metadata.repository';
-import { EXPOSURE_AND_TIME_TAGS, readCaptureTime, readExposureFacts } from './exif-tags';
+import { EXPOSURE_AND_TIME_TAGS, readCaptureTime, readExposureFacts, readGpsTime } from './exif-tags';
 import type { ExifMetadata } from './types';
 
 export type { ExifMetadata };
@@ -25,6 +25,7 @@ function emptyExifMetadata(): ExifMetadata {
         city: null,
         country: null,
         placeVersion: null,
+        gpsAt: null,
         takenAt: null,
         takenAtOffset: null,
         cameraMake: null,
@@ -63,6 +64,8 @@ export async function extractExifMetadata(buffer: Buffer): Promise<ExifMetadata>
             result.longitude = exif.longitude;
             const { place_version, ...place } = await lookupPlace(exif.latitude, exif.longitude);
             Object.assign(result, place, { placeVersion: place_version });
+            // Only a position has a time worth keeping: it says how fresh the coordinates are.
+            result.gpsAt = readGpsTime(exif);
         }
 
         result.cameraMake = toExifText(exif.Make);
@@ -89,6 +92,7 @@ export function toPhotoMetadataValues(exif: ExifMetadata | null | undefined): Ph
         ...(exif.latitude != null && { latitude: exif.latitude }),
         ...(exif.longitude != null && { longitude: exif.longitude }),
         ...toPlaceColumns({ district: exif.district, city: exif.city, country: exif.country, place_version: exif.placeVersion }),
+        ...(exif.gpsAt != null && { gps_at: exif.gpsAt }),
         ...(exif.takenAt != null && { taken_at: exif.takenAt }),
         ...(exif.takenAtOffset != null && { taken_at_offset: exif.takenAtOffset }),
         ...(exif.cameraMake != null && { camera_make: exif.cameraMake }),

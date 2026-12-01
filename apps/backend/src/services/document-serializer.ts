@@ -1,4 +1,4 @@
-import type { Document, DocumentPhotoMetadata, DocumentVideoMetadata } from '@reverie/shared';
+import { toPositionAgeSeconds, type Document, type DocumentPhotoMetadata, type DocumentVideoMetadata } from '@reverie/shared';
 import type { Document as DbDocument, LlmResult, PhotoMetadata, VideoMetadata } from '../db/schema.js';
 import { formatDateOnly } from '../utils/date.js';
 import { resolveThumbnailUrls } from '../utils/thumbnail-urls.js';
@@ -107,6 +107,7 @@ function toDocumentPhotoMetadata(photoMeta: PhotoMetadata): DocumentPhotoMetadat
         place: photoMeta.place || null,
         taken_at: photoMeta.taken_at ? photoMeta.taken_at.toISOString() : null,
         taken_at_offset: photoMeta.taken_at_offset,
+        position_age_seconds: toPositionAgeSeconds(photoMeta.taken_at, photoMeta.taken_at_offset, photoMeta.gps_at),
         camera_make: photoMeta.camera_make,
         camera_model: photoMeta.camera_model,
         lens_model: photoMeta.lens_model,

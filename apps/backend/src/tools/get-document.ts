@@ -2,7 +2,7 @@ import { sql } from 'kysely';
 import { z } from 'zod';
 import { db } from '../db/kysely';
 import { documentJoins } from '../search';
-import { DOCUMENT_ROW_COLUMNS, loadTags, toDocumentRow, type DocumentRow } from './document-output';
+import { DOCUMENT_ROW_COLUMNS, loadTags, toDetailedDocumentRow, type DetailedDocumentRow } from './document-output';
 import { withholdsImageContent } from './photo';
 import { defineTool, ToolError } from './types';
 import { loadVisibility, visibleDocuments } from './visibility';
@@ -54,7 +54,7 @@ async function loadEntities(documentId: string) {
 export const getDocument = defineTool({
     name: 'get_document',
     description:
-        'Details of one document: title, summary, entities, dates, place, tags, and its OCR text in pages (text_offset, text_length; next_offset continues). For photos only filename, dates, place and tags.',
+        'Details of one document: title, summary, entities, dates, place, tags, and its OCR text in pages (text_offset, text_length; next_offset continues). For photos only filename, dates, place and tags. A position_note means the GPS position was fixed well before or after the photo, so the place may not be where it was taken.',
     access: 'read',
     inputSchema: getDocumentSchema,
     handler: async (input, ctx) => {
@@ -68,8 +68,8 @@ export const getDocument = defineTool({
             .where('d.id', '=', input.document_id)
             .executeTakeFirstOrThrow();
         const tags = await loadTags([source.id]);
-        const row: DocumentRow & { size_bytes: number; uploaded: string | null } = {
-            ...toDocumentRow(source, tags.get(source.id) ?? []),
+        const row: DetailedDocumentRow & { size_bytes: number; uploaded: string | null } = {
+            ...toDetailedDocumentRow(source, tags.get(source.id) ?? []),
             size_bytes: Number(source.size_bytes),
             uploaded: formatDateOnly(source.created_at),
         };

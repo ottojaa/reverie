@@ -188,6 +188,45 @@ describeDb('reading EXIF and video facts from the stored file', () => {
             expect(media_read_at).not.toBeNull();
         });
 
+        describe('a photo with a position, read before the GPS time was', () => {
+            const stale: ExifFixture = {
+                ...EXIF,
+                gpsDateStamp: '2024:05:01',
+                gpsTimeStamp: [
+                    [6, 1],
+                    [39, 1],
+                    [0, 1],
+                ],
+            };
+            const stored = { latitude: 60.1699, longitude: 24.9384, city: 'Stored city', cameraMake: 'Canon' };
+            const updatedAt = async (id: string) =>
+                (await db.selectFrom('documents').select('updated_at').where('id', '=', id).executeTakeFirstOrThrow()).updated_at;
+
+            it('gets the time filled in, stays unmodified, and is not to be classified again', async () => {
+                const id = await image('stale.jpg', { cameraReadAt: TAKEN, photo: stored });
+                const before = await updatedAt(id);
+
+                expect(await readDocumentMedia(deps({ readFile: () => buildExifJpeg(stale) }), id)).toBe('refreshed');
+                expect(await metadata(id)).toMatchObject({ latitude: 60.1699, city: 'Stored city', gps_at: new Date('2024-05-01T06:39:00Z') });
+                expect(await updatedAt(id)).toEqual(before);
+                expect((await markers(id)).media_read_at).not.toBeNull();
+                expect(await findDocumentsMissingMediaRead(db, null, 10)).toEqual([]);
+            });
+
+            it('keeps its row as it is when the file cannot be read', async () => {
+                const id = await image('unreadable.jpg', { cameraReadAt: TAKEN, photo: stored });
+                const before = { row: await metadata(id), updatedAt: await updatedAt(id) };
+
+                const missing = async (): Promise<Buffer> => {
+                    throw Object.assign(new Error('no such file'), { code: 'ENOENT' });
+                };
+
+                expect(await readDocumentMedia(deps({ readFile: missing }), id)).toBe('refreshed');
+                expect(await metadata(id)).toEqual(before.row);
+                expect(await updatedAt(id)).toEqual(before.updatedAt);
+            });
+        });
+
         it('does not touch the OCR marker', async () => {
             const id = await image('marker.jpg');
             const before = (await db.selectFrom('documents').select('ocr_facts_at').where('id', '=', id).executeTakeFirstOrThrow()).ocr_facts_at;

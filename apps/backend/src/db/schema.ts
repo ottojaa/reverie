@@ -267,6 +267,8 @@ export interface PhotoMetadataTable {
     place_version: string | null;
     /** Generated from district, city and country (migration 033). */
     place: ColumnType<string | null, never, never>;
+    /** The instant the position was fixed (GPS time), which may be well before `taken_at`; photos only. */
+    gps_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
     /** The clock reading as if it were UTC; the instant is taken_at minus taken_at_offset when the offset is known. Photos and videos alike. */
     taken_at: Date | null;
     /** The UTC offset the capture clock was in ('+02:00'), when the file says so. */

@@ -14,6 +14,8 @@ export const EXPOSURE_AND_TIME_TAGS = [
     'SubSecTimeDigitized',
     'OffsetTimeOriginal',
     'OffsetTimeDigitized',
+    'GPSDateStamp',
+    'GPSTimeStamp',
     'ISO',
     'FNumber',
     'ExposureTime',
@@ -115,4 +117,28 @@ export function readCaptureTime(exif: ExifTags): CaptureTime {
     const digitised = parseExifClock(exif['CreateDate'], exif['SubSecTimeDigitized']);
 
     return { takenAt: digitised, takenAtOffset: digitised ? parseUtcOffset(exif['OffsetTimeDigitized']) : null };
+}
+
+function isInRange(value: unknown, limit: number): value is number {
+    return typeof value === 'number' && value >= 0 && value < limit;
+}
+
+/**
+ * When the position was fixed. The two GPS tags are in UTC, the date as 'YYYY:MM:DD' and the time as
+ * [hours, minutes, seconds], where the seconds may carry a fraction (dropped). Null unless both are there and real.
+ */
+export function readGpsTime(exif: ExifTags): Date | null {
+    const date = exif['GPSDateStamp'];
+    const time = exif['GPSTimeStamp'];
+
+    if (typeof date !== 'string' || date.trim().length !== 'YYYY:MM:DD'.length || !Array.isArray(time)) return null;
+
+    const [hours, minutes, seconds] = time as unknown[];
+
+    if (!isInRange(hours, 24) || !isInRange(minutes, 60) || !isInRange(seconds, 60)) return null;
+
+    const clock = [hours, minutes, Math.floor(seconds)].map((part) => String(part).padStart(2, '0')).join(':');
+
+    // A clock with a fraction of an hour or minute does not match the date pattern, so it reads as null too.
+    return parseExifClock(date.trim() + ' ' + clock);
 }

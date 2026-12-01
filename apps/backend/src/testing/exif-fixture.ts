@@ -38,6 +38,10 @@ export interface ExifFixture {
     pixelWidth?: number;
     pixelHeight?: number;
     gps?: { latitude: number; longitude: number };
+    /** The UTC date of the position fix, 'YYYY:MM:DD'. */
+    gpsDateStamp?: string;
+    /** The UTC time of the position fix: hours, minutes, seconds. */
+    gpsTimeStamp?: readonly [Rational, Rational, Rational];
 }
 
 const TYPE_CODE = { ascii: 2, short: 3, long: 4, rational: 5 } as const;
@@ -132,6 +136,21 @@ function rational(id: number, value: Rational | undefined): Tag[] {
     return value === undefined ? [] : [{ id, type: 'rational', values: [value] }];
 }
 
+function toGpsTags(fixture: ExifFixture): Tag[] {
+    const { gps, gpsDateStamp, gpsTimeStamp } = fixture;
+    const position: Tag[] = gps
+        ? [
+              ...ascii(0x0001, gps.latitude < 0 ? 'S' : 'N'),
+              { id: 0x0002, type: 'rational', values: toDegreesMinutesSeconds(gps.latitude) },
+              ...ascii(0x0003, gps.longitude < 0 ? 'W' : 'E'),
+              { id: 0x0004, type: 'rational', values: toDegreesMinutesSeconds(gps.longitude) },
+          ]
+        : [];
+    const time: Tag[] = gpsTimeStamp ? [{ id: 0x0007, type: 'rational', values: [...gpsTimeStamp] }] : [];
+
+    return [...position, ...time, ...ascii(0x001d, gpsDateStamp)];
+}
+
 function toTiff(fixture: ExifFixture): Buffer {
     const exifTags: Tag[] = [
         ...ascii(0x9003, fixture.dateTimeOriginal),
@@ -149,14 +168,7 @@ function toTiff(fixture: ExifFixture): Buffer {
         ...long(0xa003, fixture.pixelHeight),
         ...ascii(0xa434, fixture.lensModel),
     ];
-    const gpsTags: Tag[] = fixture.gps
-        ? [
-              ...ascii(0x0001, fixture.gps.latitude < 0 ? 'S' : 'N'),
-              { id: 0x0002, type: 'rational', values: toDegreesMinutesSeconds(fixture.gps.latitude) },
-              ...ascii(0x0003, fixture.gps.longitude < 0 ? 'W' : 'E'),
-              { id: 0x0004, type: 'rational', values: toDegreesMinutesSeconds(fixture.gps.longitude) },
-          ]
-        : [];
+    const gpsTags = toGpsTags(fixture);
     const hasExif = exifTags.length > 0;
     const hasGps = gpsTags.length > 0;
     const ifd0Pointers: Tag[] = [

@@ -31,6 +31,8 @@ data class DocumentPhotoMetadata(
     // "Oulunkylä, Helsinki" or "Helsinki, Finland".
     val place: String? = null,
     val taken_at: String? = null,
+    // The capture instant minus the GPS fix's, in seconds: positive when the position is older than the photo.
+    val position_age_seconds: Long? = null,
     // Camera and exposure facts from the file's EXIF; absent on photos stored before they were read.
     val camera_make: String? = null,
     val camera_model: String? = null,

@@ -104,6 +104,9 @@ export const DocumentPhotoMetadataSchema = z.object({
     taken_at: z.string().nullable(),
     // The UTC offset the capture clock was in ('+02:00'), when the file says so.
     taken_at_offset: z.string().nullable().optional(),
+    // The capture instant minus the GPS fix's, in whole seconds: positive when the position is older than the photo.
+    // Null when the offset or either time is unknown.
+    position_age_seconds: z.number().nullable().optional(),
     camera_make: z.string().nullable().optional(),
     camera_model: z.string().nullable().optional(),
     lens_model: z.string().nullable().optional(),

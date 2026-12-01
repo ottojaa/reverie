@@ -1,0 +1,35 @@
+{
+    "cases": [
+        { "name": "hours before", "takenAt": "2026-11-27T21:47:26.000Z", "ageSeconds": 15832, "note": "Position from 17:23 — 4 h before the photo" },
+        { "name": "minutes before", "takenAt": "2026-11-27T21:47:26.000Z", "ageSeconds": 2700, "note": "Position from 21:02 — 45 min before the photo" },
+        { "name": "just past the limit", "takenAt": "2026-11-27T21:47:26.000Z", "ageSeconds": 1801, "note": "Position from 21:17 — 30 min before the photo" },
+        { "name": "just under an hour", "takenAt": "2026-11-27T21:47:26.000Z", "ageSeconds": 3599, "note": "Position from 20:47 — 59 min before the photo" },
+        { "name": "an hour", "takenAt": "2026-11-27T21:47:26.000Z", "ageSeconds": 3600, "note": "Position from 20:47 — 1 h before the photo" },
+        {
+            "name": "the day before, within a day",
+            "takenAt": "2026-11-27T00:30:00.000Z",
+            "ageSeconds": 3600,
+            "note": "Position from 26 Nov 23:30 — 1 h before the photo"
+        },
+        { "name": "one day", "takenAt": "2026-11-27T21:47:26.000Z", "ageSeconds": 101966, "note": "Position from 26 Nov 17:28 — 1 day before the photo" },
+        {
+            "name": "many days, another month",
+            "takenAt": "2026-03-02T09:00:00.000Z",
+            "ageSeconds": 1036800,
+            "note": "Position from 18 Feb 09:00 — 12 days before the photo"
+        },
+        { "name": "September", "takenAt": "2026-09-02T10:00:00.000Z", "ageSeconds": 90000, "note": "Position from 1 Sep 09:00 — 1 day before the photo" },
+        { "name": "after the photo", "takenAt": "2026-11-27T12:00:00.000Z", "ageSeconds": -13800, "note": "Position from 15:50 — 3 h after the photo" },
+        {
+            "name": "after the photo, the next day",
+            "takenAt": "2026-12-31T23:30:00.000Z",
+            "ageSeconds": -5400,
+            "note": "Position from 1 Jan 01:00 — 1 h after the photo"
+        },
+        { "name": "at the limit", "takenAt": "2026-11-27T21:47:26.000Z", "ageSeconds": 1800, "note": null },
+        { "name": "at the limit after", "takenAt": "2026-11-27T21:47:26.000Z", "ageSeconds": -1800, "note": null },
+        { "name": "a fresh fix", "takenAt": "2026-11-27T21:47:26.000Z", "ageSeconds": 4, "note": null },
+        { "name": "no age", "takenAt": "2026-11-27T21:47:26.000Z", "ageSeconds": null, "note": null },
+        { "name": "no capture time", "takenAt": null, "ageSeconds": 15832, "note": null }
+    ]
+}

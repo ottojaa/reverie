@@ -162,7 +162,12 @@ private fun fallbackTitle(document: DocumentDto): String {
 private fun LocationSection(photo: DocumentPhotoMetadata?) {
     if (photo == null) return
     val label = locationLabel(photo) ?: return
-    LocationMapCard(latitude = photo.latitude, longitude = photo.longitude, placeName = label)
+    LocationMapCard(
+        latitude = photo.latitude,
+        longitude = photo.longitude,
+        placeName = label,
+        positionNote = positionNote(photo.taken_at, photo.position_age_seconds),
+    )
 }
 
 /** The server's place text, else "city, country" from a server that sends none. */

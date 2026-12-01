@@ -317,25 +317,7 @@ export class UploadService {
             if (sourceDoc) {
                 const sourceMetadata = await db
                     .selectFrom('photo_metadata')
-                    .select([
-                        'latitude',
-                        'longitude',
-                        'country',
-                        'city',
-                        'district',
-                        'place_version',
-                        'taken_at',
-                        'taken_at_offset',
-                        'camera_make',
-                        'camera_model',
-                        'lens_model',
-                        'iso',
-                        'f_number',
-                        'exposure_time',
-                        'focal_length',
-                        'focal_length_35mm',
-                        'flash_fired',
-                    ])
+                    .selectAll()
                     .where('document_id', '=', copyMetadataFromDocumentId)
                     .executeTakeFirst();
                 const exifValues = toPhotoMetadataValues(
@@ -346,6 +328,7 @@ export class UploadService {
                         district: sourceMetadata.district,
                         placeVersion: sourceMetadata.place_version,
                         country: sourceMetadata.country,
+                        gpsAt: sourceMetadata.gps_at,
                         takenAt: sourceMetadata.taken_at,
                         takenAtOffset: sourceMetadata.taken_at_offset,
                         cameraMake: sourceMetadata.camera_make,

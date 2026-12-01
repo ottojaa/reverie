@@ -34,6 +34,7 @@ export interface SeedDocument {
     mediaReadAt?: Date | null;
     photo?: {
         takenAtOffset?: string | null;
+        gpsAt?: Date | null;
         iso?: number | null;
         takenAt?: Date | null;
         latitude?: number | null;
@@ -157,6 +158,7 @@ export async function seedDocument(db: Kysely<Database>, doc: SeedDocument): Pro
                 district: doc.photo.district ?? null,
                 taken_at: doc.photo.takenAt ?? null,
                 taken_at_offset: doc.photo.takenAtOffset ?? null,
+                gps_at: doc.photo.gpsAt ?? null,
                 iso: doc.photo.iso ?? null,
                 camera_make: doc.photo.cameraMake ?? null,
                 camera_model: doc.photo.cameraModel ?? null,

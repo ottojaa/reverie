@@ -20,5 +20,6 @@ export * from './search/read-markers.js';
 // Helpers
 export * from './helpers/agent-items.js';
 export * from './helpers/formatting.js';
+export * from './helpers/position-age.js';
 export * from './helpers/upload.js';
 export * from './helpers/utils.js';
