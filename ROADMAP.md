@@ -97,14 +97,14 @@ document-date-vs-photo-date distinction.
 
 ### Media handling
 
-| Capability                               | Immich      | Reverie                                                            | Plan                           |
-| ---------------------------------------- | ----------- | ------------------------------------------------------------------ | ------------------------------ |
-| Video transcoding + adaptive streaming   | ✅ HW-accel | ✅ HLS ladder + "Original", served signed, played on web + Android | ✅ done (#94, #95, #158, #159) |
-| Rich EXIF capture (camera/lens/exposure) | ✅          | ✅ captured + shown                                                | ✅ done                        |
-| Image editing (crop, adjust, filters)    | ⚠️ basic    | ⚠️ web only: crop, rotate, flip                                    | 🔜                             |
-| Video editing (trim)                     | ⚠️ basic    | ⚠️ web only: trim                                                  | 🔜 Android                     |
-| RAW / Live Photos / 360°                 | ✅          | ❌                                                                 | 🧊                             |
-| EXIF editing                             | ✅          | ❌                                                                 | 🧊                             |
+| Capability                               | Immich      | Reverie                                                                                    | Plan                           |
+| ---------------------------------------- | ----------- | ------------------------------------------------------------------------------------------ | ------------------------------ |
+| Video transcoding + adaptive streaming   | ✅ HW-accel | ✅ HLS ladder + "Original", served signed, played on web + Android                         | ✅ done (#94, #95, #158, #159) |
+| Rich EXIF capture (camera/lens/exposure) | ✅          | ✅ captured + shown                                                                        | ✅ done                        |
+| Image editing (crop, adjust, filters)    | ⚠️ basic    | ✅ Android: crop, straighten, adjust, filters, keeps the original; web: crop, rotate, flip | ✅ Android done, web 🔜        |
+| Video editing (trim)                     | ⚠️ basic    | ⚠️ web only: trim                                                                          | 🔜 Android                     |
+| RAW / Live Photos / 360°                 | ✅          | ❌                                                                                         | 🧊                             |
+| EXIF editing                             | ✅          | ❌                                                                                         | 🧊                             |
 
 ### Platform & integrations
 
@@ -133,8 +133,8 @@ document-date-vs-photo-date distinction.
 
 ### 🔜 Next
 
-1. **Image editing, like Google Photos** — crop and rotate, light and colour adjustments, filters;
-   non-destructive, the original is kept.
+1. **Image editing on the web** — Android has the Google Photos-style editor (crop, straighten, light and colour
+   adjustments, filters; non-destructive, the original is kept); the web editor should write the same recipe.
 2. **Video editing on Android** — trim and the like, on the phone.
 3. **Desktop redesign** — the web/Electron app looks and feels like a phone UI; redesign it to feel like
    a desktop app.

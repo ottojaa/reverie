@@ -77,7 +77,7 @@ class LockedDocumentTest {
             AuthRepository(AuthApi(client), session), deps.settings, world.deps,
         )
         compose.setContent {
-            ReverieTheme { DocumentScreen("d-secret", onBackClick = {}, viewModel = viewModel) }
+            ReverieTheme { DocumentScreen("d-secret", onBackClick = {}, onEdit = {}, viewModel = viewModel) }
         }
     }
 

@@ -1,6 +1,5 @@
 package com.reverie.app.ui.screens.editor
 
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -63,8 +62,8 @@ class EditorViewModel @Inject constructor(
     private val _state = MutableStateFlow(EditorUiState())
     val state: StateFlow<EditorUiState> = _state.asStateFlow()
 
-    private val _preview = MutableStateFlow<ImageBitmap?>(null)
-    val preview: StateFlow<ImageBitmap?> = _preview.asStateFlow()
+    private val _preview = MutableStateFlow<PreviewFrame?>(null)
+    val preview: StateFlow<PreviewFrame?> = _preview.asStateFlow()
 
     private val _tiles = MutableStateFlow<List<FilterTile>>(emptyList())
     val tiles: StateFlow<List<FilterTile>> = _tiles.asStateFlow()
@@ -131,7 +130,8 @@ class EditorViewModel @Inject constructor(
         _state.map(::previewRecipeOf).distinctUntilChanged().collectLatest { recipe ->
             val current = renderer
             if (recipe == null || current == null) return@collectLatest
-            _preview.value = withContext(Dispatchers.Default) { current.render(recipe).toImageBitmap() }
+            val image = withContext(Dispatchers.Default) { current.render(recipe).toImageBitmap() }
+            _preview.value = PreviewFrame(image, wholeFrame = recipe.crop == PhotoEditCrop.FULL)
         }
     }
 

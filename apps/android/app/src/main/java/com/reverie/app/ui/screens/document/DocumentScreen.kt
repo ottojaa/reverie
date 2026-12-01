@@ -96,6 +96,7 @@ private val ACTION_BAR_HEIGHT = 72.dp
 fun DocumentScreen(
     documentId: String,
     onBackClick: () -> Unit,
+    onEdit: (documentId: String) -> Unit,
     modifier: Modifier = Modifier,
     aspect: Float? = null,
     viewModel: DocumentViewModel = hiltViewModel(),
@@ -307,7 +308,7 @@ fun DocumentScreen(
                     },
                     onEdit = {
                         menuOpen = false
-                        scope.launch { snackbarHostState.showSnackbar("Editing is coming soon on Android") }
+                        onEdit(currentId)
                     },
                     onMenuToggle = { menuOpen = it },
                     onRename = { menuOpen = false; showRename = true },

@@ -37,6 +37,9 @@ sealed interface EditorDialog {
 /** A save, or a revert, that is under way. */
 data class WorkStatus(val mode: SaveMode?, val progress: SaveProgress)
 
+/** The picture on screen; [wholeFrame] says it shows the whole frame, so the crop rectangle can be drawn over it. */
+data class PreviewFrame(val image: ImageBitmap, val wholeFrame: Boolean)
+
 /** A tile of the Filters tab; [id] null is the photo without a filter. */
 data class FilterTile(val id: PhotoEditFilterId?, val image: ImageBitmap)
 

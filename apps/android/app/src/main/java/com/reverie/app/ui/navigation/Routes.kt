@@ -62,6 +62,10 @@ object Routes {
     fun document(id: String, from: String, aspect: Float? = null) =
         "document/$id?from=$from" + (aspect?.let { "&ar=$it" } ?: "")
 
+    const val EDITOR = "editor/{id}"
+    val editorArguments = listOf(navArgument("id") { type = NavType.StringType })
+    fun editor(id: String) = "editor/$id"
+
     const val SETTINGS = "settings"
     const val SETTINGS_PASSWORD = "settings/password"
     const val SETTINGS_BACKUP = "settings/backup"
