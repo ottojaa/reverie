@@ -50,7 +50,7 @@ const OCR = {
 };
 const IMAGE: PreparedImage = { base64: 'QUJD', mediaType: 'image/jpeg', width: 640, height: 480 };
 const ANALYSIS = { summary: 's', title: 't', document_type: 'other', language: 'en', entities: [], topics: [], tags: [], extracted_date: null };
-const IMAGE_ANSWER = { ...ANALYSIS, kind: 'screenshot', app_or_source: 'Lunamux terminal' };
+const IMAGE_ANSWER = { ...ANALYSIS, kind: 'screenshot', app_or_source: 'Terminal' };
 const USAGE = { input_tokens: 10, output_tokens: 5 };
 
 function record(): unknown[] {

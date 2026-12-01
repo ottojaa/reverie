@@ -57,6 +57,7 @@
         "backfill-thumbnails": "node apps/backend/src/scripts/backfill-thumbnails.js",
         "compare-image-kinds": "node apps/backend/src/scripts/compare-image-kinds.js",
         "apply-image-kinds": "node apps/backend/src/scripts/apply-image-kinds.js",
+        "unify-source-names": "node apps/backend/src/scripts/unify-source-names.js",
         "tune-image-kinds": "node apps/backend/src/scripts/tune-image-kinds.js",
         "snapshot-image-kind-seeds": "node apps/backend/src/scripts/snapshot-image-kind-seeds.js"
     }

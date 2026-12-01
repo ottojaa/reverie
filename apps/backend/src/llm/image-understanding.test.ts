@@ -28,7 +28,7 @@ import type { Kysely } from 'kysely';
 import type { Database, Document, OcrResult } from '../db/schema';
 import { NonRetryableJobError } from '../jobs/job.types';
 import { dbProxy } from '../testing/db-proxy.js';
-import { seedDocument, seedUser } from '../testing/seed.js';
+import { seedDocument, seedFolder, seedUser } from '../testing/seed.js';
 import { createTestDatabase, type TestDatabase } from '../testing/test-database.js';
 import { describeDb } from '../testing/tool-world.js';
 import { IMAGE_LONG_EDGE_PX, prepareImageForModel } from './image-call';
@@ -290,6 +290,99 @@ describeDb('image call', () => {
 
     it('does not enlarge a small image', async () => {
         expect(await prepareImageForModel(SCREENSHOT)).toMatchObject({ width: 1280, height: 720 });
+    });
+
+    describe('one name per app or source', () => {
+        const promptText = () => h.parse.mock.calls.at(-1)![0].messages[0].content[1].text as string;
+
+        /** An earlier image result that named its source. */
+        async function seedNamed(appOrSource: string, options: { userId?: string; folderId?: string; deleted?: boolean } = {}) {
+            const id = await seedDocument(db, { userId, name: crypto.randomUUID() + '.png', mime: 'image/png', ...options });
+
+            await db
+                .insertInto('llm_results')
+                .values({
+                    document_id: id,
+                    summary: 'Earlier summary',
+                    metadata: { type: 'image_understanding', appOrSource, entities: [], topics: [] },
+                    token_count: null,
+                    processing_type: 'image_understanding',
+                })
+                .execute();
+        }
+
+        async function describeImage(overrides: Record<string, unknown>) {
+            h.parse.mockResolvedValue(answer(overrides));
+
+            const { id, document, ocrResult } = await seedImage(fixtureOcr());
+
+            await processImageUnderstanding(document, ocrResult, 'screenshot');
+
+            const row = await db.selectFrom('llm_results').select('metadata').where('document_id', '=', id).executeTakeFirstOrThrow();
+            const metadata = row.metadata as { appOrSource: string; entities: { type: string; canonical_name: string }[] };
+            const tags = await db.selectFrom('document_tags').select('tag').where('document_id', '=', id).execute();
+
+            return { appOrSource: metadata.appOrSource, entities: metadata.entities, tags: tags.map((t) => t.tag) };
+        }
+
+        it('offers the names the library uses, most used first, and none from elsewhere', async () => {
+            const other = await seedUser(db, crypto.randomUUID());
+            const hidden = await seedFolder(db, userId, 'vault-' + crypto.randomUUID(), { isPrivate: true });
+            const nested = await seedFolder(db, userId, 'inner', { parent: hidden });
+            const binned = await seedFolder(db, userId, 'bin-' + crypto.randomUUID(), { isPrivate: true, deleted: true });
+            const open = await seedFolder(db, userId, 'open-' + crypto.randomUUID());
+
+            await seedNamed('Slack', { folderId: open.id });
+            await seedNamed('Google Photos app');
+            await seedNamed('Google Photos');
+            await seedNamed('Vault Bank', { folderId: hidden.id });
+            await seedNamed('Nested Bank', { folderId: nested.id });
+            await seedNamed('Binned Bank', { folderId: binned.id, deleted: true });
+            await seedNamed('Trashed Bank', { deleted: true });
+            await seedNamed('Stranger Bank', { userId: other });
+            await describeImage({ app_or_source: null });
+
+            expect(promptText()).toContain('Names the library already uses for apps and sources: "Google Photos", "Slack"\n');
+            expect(JSON.stringify(h.parse.mock.calls.at(-1)![0])).not.toContain('Bank');
+        });
+
+        it('has no list in the prompt for a library with no names yet, and no name of a private tool anywhere', async () => {
+            await describeImage({ app_or_source: null });
+
+            expect(promptText()).not.toContain('already uses for apps');
+            expect(JSON.stringify(h.parse.mock.calls.at(-1)![0])).not.toMatch(/lunamux/i);
+        });
+
+        it('stores "Google Photos app" under the known name, with one tag and one entity for it', async () => {
+            await seedNamed('Google Photos');
+
+            const stored = await describeImage({
+                app_or_source: 'Google Photos app',
+                tags: ['Google Photos app', 'google-photos', 'albums'],
+                entities: [{ type: 'product', canonical_name: 'Google Photos app', raw_text: 'Google Photos' }],
+            });
+
+            expect(stored.appOrSource).toBe('Google Photos');
+            expect(stored.tags.sort()).toEqual(['Google Photos', 'albums']);
+            expect(stored.entities.map((e) => e.canonical_name)).toEqual(['Google Photos']);
+        });
+
+        it.each(['google photos', 'GOOGLE-PHOTOS', 'GooglePhotos Application'])('takes the existing spelling for %s', async (name) => {
+            await seedNamed('Google Photos');
+
+            expect((await describeImage({ app_or_source: name })).appOrSource).toBe('Google Photos');
+        });
+
+        it('keeps a different app apart', async () => {
+            await seedNamed('Google Photos');
+
+            expect((await describeImage({ app_or_source: 'Google Drive' })).appOrSource).toBe('Google Drive');
+        });
+
+        it('drops the trailing "app" from a name the library does not have yet', async () => {
+            expect((await describeImage({ app_or_source: 'Files app' })).appOrSource).toBe('Files');
+            expect((await describeImage({ app_or_source: 'WhatsApp' })).appOrSource).toBe('WhatsApp');
+        });
     });
 
     describe('when a run fails', () => {
