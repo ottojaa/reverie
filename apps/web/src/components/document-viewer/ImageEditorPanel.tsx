@@ -30,6 +30,9 @@ interface ImageEditorPanelProps {
     isSaving: boolean;
 }
 
+/** Said under the "save as a copy" choice of a photo edited on the phone, which can only be saved as a copy here. */
+export const EDITED_ON_PHONE_NOTE = 'This photo was edited on the phone, so it can only be saved as a copy here.';
+
 const sectionLabelCn = 'text-xs font-semibold uppercase tracking-wider text-foreground';
 const rowLabelCn = 'text-sm text-muted-foreground min-w-0';
 
@@ -158,11 +161,13 @@ export function ImageEditorPanel({ document, state, onStateChange, onCancel, onS
                     </label>
                     <Checkbox
                         id="save-as-copy"
-                        checked={state.saveAsCopy}
+                        checked={state.saveAsCopy || document.is_edited}
+                        disabled={document.is_edited}
                         onCheckedChange={(checked) => onStateChange({ saveAsCopy: checked === true })}
                         className="shrink-0"
                     />
                 </div>
+                {document.is_edited && <p className="text-xs text-muted-foreground">{EDITED_ON_PHONE_NOTE}</p>}
             </section>
 
             {/* Actions */}

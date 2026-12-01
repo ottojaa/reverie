@@ -2,7 +2,7 @@ import { TeachLabelDialog } from '@/components/taught-labels/TeachLabelDialog';
 import { Button } from '@/components/ui/button';
 import { buildDownloadUrl } from '@/lib/commonhelpers';
 import { cn } from '@/lib/utils';
-import type { Document } from '@reverie/shared';
+import { toDownloadName, type Document } from '@reverie/shared';
 import { useRouter } from '@tanstack/react-router';
 import { ArrowLeft, Download, Edit3, Images, Pencil, Tag } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -38,10 +38,10 @@ export function ViewerToolbar({ document, fileUrl, isInsightsOpen, onToggleInsig
         // (incl. iOS Safari) and streams directly — no fetch/CORS/blob dance.
         const a = window.document.createElement('a');
 
-        a.href = buildDownloadUrl(fileUrl, document.original_filename);
+        a.href = buildDownloadUrl(fileUrl, toDownloadName(document));
         a.rel = 'noopener';
         a.click();
-    }, [fileUrl, document.original_filename]);
+    }, [fileUrl, document]);
 
     return (
         <motion.div

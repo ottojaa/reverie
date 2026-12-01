@@ -22,7 +22,10 @@ interface ContentRow {
     deleted: boolean;
 }
 
-/** Documents with these hashes, oldest first. */
+/**
+ * Documents with these hashes, oldest first. An edited photo answers to its original's hash as well as its shown
+ * file's, so a phone whose backup ledger was wiped does not upload the original it already has on the server.
+ */
 async function loadRowsByHash(userId: string, hashes: string[]): Promise<Map<string, ContentRow[]>> {
     const byHash = new Map<string, ContentRow[]>();
 
@@ -30,16 +33,19 @@ async function loadRowsByHash(userId: string, hashes: string[]): Promise<Map<str
 
     const rows = await db
         .selectFrom('documents')
-        .select(['file_hash', 'folder_id', 'original_filename', 'deleted_at'])
+        .select(['file_hash', 'original_file_hash', 'folder_id', 'original_filename', 'deleted_at'])
         .where('user_id', '=', userId)
-        .where('file_hash', 'in', hashes)
+        .where((eb) => eb.or([eb('file_hash', 'in', hashes), eb('original_file_hash', 'in', hashes)]))
         .orderBy('created_at')
         .execute();
 
     for (const row of rows) {
         const entry: ContentRow = { folderId: row.folder_id, filename: row.original_filename, deleted: row.deleted_at !== null };
+        const matched = new Set([row.file_hash, row.original_file_hash].filter((hash): hash is string => hash !== null && hashes.includes(hash)));
 
-        byHash.set(row.file_hash, [...(byHash.get(row.file_hash) ?? []), entry]);
+        for (const hash of matched) {
+            byHash.set(hash, [...(byHash.get(hash) ?? []), entry]);
+        }
     }
 
     return byHash;

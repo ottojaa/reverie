@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { DateOnlySchema, PaginatedResponseSchema, PaginationQuerySchema, QueryFlagSchema, UuidSchema } from './common.js';
 import { JobStatusEnum } from './jobs.js';
+import { PhotoEditSchema } from './photo-edit.js';
 
 /** Where a document's tag came from. `taught` tags come from a taught label and carry its id. */
 export const DocumentTagSourceEnum = z.enum(['user', 'auto', 'taught']);
@@ -176,6 +177,9 @@ export const DocumentSchema = z.object({
     // privacy setting of their own; they are private exactly when their folder is. A document
     // is only ever returned while its folder's lock is open.
     is_private: z.boolean(),
+    // True for a photo that was edited: the shown file (`file_url`, `file_hash`, ...) is the edited rendition, and the
+    // untouched original is kept (`edit` on the detail endpoint). Sent on lists too.
+    is_edited: z.boolean(),
     // When the photo or video was taken, a local clock reading stored as if it were UTC (2026-11-23T14:03:00.000Z
     // means 14:03 on the wall clock where it was taken): group it by its own date, never shift it to a time zone.
     // Null for anything without a capture time; absent from responses of servers that predate it.
@@ -196,6 +200,8 @@ export const DocumentSchema = z.object({
     photo_metadata: DocumentPhotoMetadataSchema.nullable().optional(),
     // Detail-only as well; null for a video not probed yet and for anything that is not a video.
     video_metadata: DocumentVideoMetadataSchema.nullable().optional(),
+    // Detail-only as well: the recipe and the original of an edited photo; null when it was not edited.
+    edit: PhotoEditSchema.nullable().optional(),
     // Detail-only too: the document's tags with where each came from.
     tags: z.array(DocumentTagSchema).optional(),
 });

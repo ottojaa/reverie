@@ -4,7 +4,7 @@ import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { useLongPress } from '@/lib/hooks/useLongPress';
 import { useSelectionOptional } from '@/lib/selection';
 import { useDraggable } from '@dnd-kit/core';
-import type { Document } from '@reverie/shared';
+import { toDownloadName, type Document } from '@reverie/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useRef } from 'react';
@@ -193,7 +193,7 @@ export function useDocumentInteraction({ document, orderedIds = [] }: UseDocumen
 
         // Download flag on the signed URL → server responds with Content-Disposition: attachment
         const a = window.document.createElement('a');
-        a.href = buildDownloadUrl(fileUrl, document.original_filename);
+        a.href = buildDownloadUrl(fileUrl, toDownloadName(document));
         a.rel = 'noopener';
         a.click();
     };

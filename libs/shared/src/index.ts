@@ -20,6 +20,7 @@ export * from './search/read-markers.js';
 // Helpers
 export * from './helpers/agent-items.js';
 export * from './helpers/capture-time.js';
+export * from './helpers/download-name.js';
 export * from './helpers/formatting.js';
 export * from './helpers/position-age.js';
 export * from './helpers/upload.js';
