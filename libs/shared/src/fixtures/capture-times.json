@@ -1,0 +1,92 @@
+{
+    "offsets": [
+        { "offset": "-00:00", "utcOnly": true },
+        { "offset": "+00:00", "utcOnly": false },
+        { "offset": "+02:00", "utcOnly": false },
+        { "offset": "-05:30", "utcOnly": false },
+        { "offset": null, "utcOnly": false }
+    ],
+    "cases": [
+        {
+            "name": "a UTC-only time reads in a Helsinki viewer's zone",
+            "takenAt": "2026-11-27T19:47:26.000Z",
+            "offset": "-00:00",
+            "zone": "Europe/Helsinki",
+            "date": "2026-11-27",
+            "time": "21:47",
+            "suffix": null
+        },
+        {
+            "name": "a UTC-only time reads in a New York viewer's zone",
+            "takenAt": "2026-11-27T19:47:26.000Z",
+            "offset": "-00:00",
+            "zone": "America/New_York",
+            "date": "2026-11-27",
+            "time": "14:47",
+            "suffix": null
+        },
+        {
+            "name": "a UTC-only time late in the evening falls on the viewer's next day",
+            "takenAt": "2026-11-27T23:30:00.000Z",
+            "offset": "-00:00",
+            "zone": "Europe/Helsinki",
+            "date": "2026-11-28",
+            "time": "01:30",
+            "suffix": null
+        },
+        {
+            "name": "a UTC-only time follows the viewer's summer time",
+            "takenAt": "2026-07-14T10:00:00.000Z",
+            "offset": "-00:00",
+            "zone": "Europe/Helsinki",
+            "date": "2026-07-14",
+            "time": "13:00",
+            "suffix": null
+        },
+        {
+            "name": "a clock with an offset reads as written in Helsinki",
+            "takenAt": "2026-11-27T21:47:26.000Z",
+            "offset": "+02:00",
+            "zone": "Europe/Helsinki",
+            "date": "2026-11-27",
+            "time": "21:47",
+            "suffix": "(UTC+02:00)"
+        },
+        {
+            "name": "a clock with an offset reads as written in New York",
+            "takenAt": "2026-11-27T21:47:26.000Z",
+            "offset": "+02:00",
+            "zone": "America/New_York",
+            "date": "2026-11-27",
+            "time": "21:47",
+            "suffix": "(UTC+02:00)"
+        },
+        {
+            "name": "a late clock with a negative offset keeps its day",
+            "takenAt": "2026-11-27T23:30:00.000Z",
+            "offset": "-05:30",
+            "zone": "Europe/Helsinki",
+            "date": "2026-11-27",
+            "time": "23:30",
+            "suffix": "(UTC-05:30)"
+        },
+        {
+            "name": "a clock that was on UTC reads as written",
+            "takenAt": "2026-11-27T19:47:26.000Z",
+            "offset": "+00:00",
+            "zone": "Europe/Helsinki",
+            "date": "2026-11-27",
+            "time": "19:47",
+            "suffix": "(UTC+00:00)"
+        },
+        {
+            "name": "a clock in an unknown zone reads as written, with no offset",
+            "takenAt": "2026-11-27T21:47:26.000Z",
+            "offset": null,
+            "zone": "America/New_York",
+            "date": "2026-11-27",
+            "time": "21:47",
+            "suffix": null
+        }
+    ]
+}

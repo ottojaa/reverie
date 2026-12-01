@@ -73,6 +73,7 @@ describeDb('reading EXIF and video facts from the stored file', () => {
     const metadata = (id: string) => db.selectFrom('photo_metadata').selectAll().where('document_id', '=', id).executeTakeFirst();
     const videoRow = (id: string) => db.selectFrom('video_metadata').selectAll().where('document_id', '=', id).executeTakeFirst();
     const markers = (id: string) => db.selectFrom('documents').select(['camera_read_at', 'media_read_at']).where('id', '=', id).executeTakeFirstOrThrow();
+    const updatedAt = async (id: string) => (await db.selectFrom('documents').select('updated_at').where('id', '=', id).executeTakeFirstOrThrow()).updated_at;
 
     describe('an image', () => {
         it('stores the camera, the exposure, the time and the place for an image with no photo_metadata, and marks it read', async () => {
@@ -199,8 +200,6 @@ describeDb('reading EXIF and video facts from the stored file', () => {
                 ],
             };
             const stored = { latitude: 60.1699, longitude: 24.9384, city: 'Stored city', cameraMake: 'Canon' };
-            const updatedAt = async (id: string) =>
-                (await db.selectFrom('documents').select('updated_at').where('id', '=', id).executeTakeFirstOrThrow()).updated_at;
 
             it('gets the time filled in, stays unmodified, and is not to be classified again', async () => {
                 const id = await image('stale.jpg', { cameraReadAt: TAKEN, photo: stored });
@@ -263,6 +262,59 @@ describeDb('reading EXIF and video facts from the stored file', () => {
             expect((await metadata(id))?.latitude).toBeCloseTo(60.1699, 4);
             expect(await markers(id)).toMatchObject({ camera_read_at: null });
             expect((await markers(id)).media_read_at).not.toBeNull();
+        });
+
+        it('stays unmodified, whether its file is probed or gone', async () => {
+            const probedId = await video('read.mov');
+            const goneId = await video('gone.mov');
+            const before = [await updatedAt(probedId), await updatedAt(goneId)];
+
+            const missing = async (): Promise<VideoProbe> => {
+                throw Object.assign(new Error('no such file'), { code: 'ENOENT' });
+            };
+
+            await readDocumentMedia(deps(), probedId);
+            await readDocumentMedia(deps({ probeVideo: missing }), goneId);
+
+            expect([await updatedAt(probedId), await updatedAt(goneId)]).toEqual(before);
+            expect(await findDocumentsMissingMediaRead(db, null, 10)).toEqual([]);
+        });
+
+        it.each<[string, MediaReadDeps['probeVideo']]>([
+            ['carries no date', async () => loadProbe('h264-mp4-no-audio')],
+            [
+                'is gone',
+                async () => {
+                    throw Object.assign(new Error('no such file'), { code: 'ENOENT' });
+                },
+            ],
+            [
+                'cannot be parsed',
+                async () => {
+                    throw new VideoUnreadableError('not a video');
+                },
+            ],
+        ])('keeps a stored time as UTC only when it has no offset and the file %s', async (_case, probeVideo) => {
+            const id = await video('cleared.mov', { photo: { takenAt: TAKEN } });
+            const before = await updatedAt(id);
+
+            await readDocumentMedia(deps({ probeVideo }), id);
+
+            expect(await metadata(id)).toMatchObject({ taken_at: TAKEN, taken_at_offset: '-00:00' });
+            expect(await updatedAt(id)).toEqual(before);
+        });
+
+        it('takes the offset of a stored time from a file that has one, and gives none to a video with no time', async () => {
+            // The clock the fixture's file records, in +03:00.
+            const recorded = new Date('2024-05-01T14:03:22Z');
+            const timed = await video('timed.mov', { photo: { takenAt: recorded } });
+            const placed = await video('placed.mov', { photo: { city: 'Stored city' } });
+
+            await readDocumentMedia(deps(), timed);
+            await readDocumentMedia(deps({ probeVideo: async () => loadProbe('h264-mp4-no-audio') }), placed);
+
+            expect(await metadata(timed)).toMatchObject({ taken_at: recorded, taken_at_offset: '+03:00' });
+            expect(await metadata(placed)).toMatchObject({ taken_at: null, taken_at_offset: null });
         });
 
         it('writes no photo row for a video with no place and no date, but still stores its facts', async () => {

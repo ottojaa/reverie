@@ -73,7 +73,7 @@ export interface ExifMetadata {
     gpsAt: Date | null;
     /** The capture clock reading as if it were UTC (see `takenAtOffset`). */
     takenAt: Date | null;
-    /** The UTC offset the capture clock was in ('+02:00'), when the file says so. */
+    /** The UTC offset the capture clock was in ('+02:00'), when the file says so. Never `UTC_ONLY_OFFSET`. */
     takenAtOffset: string | null;
     /** Camera make, model and lens from EXIF; null for screenshots and scans. */
     cameraMake: string | null;

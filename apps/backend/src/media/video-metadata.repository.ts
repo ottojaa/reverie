@@ -1,3 +1,4 @@
+import { UTC_ONLY_OFFSET } from '@reverie/shared';
 import { sql, type Kysely } from 'kysely';
 import type { Database } from '../db/schema';
 import { lookupPlace } from '../places/lookup-place';
@@ -54,10 +55,27 @@ export async function saveVideoProbe(db: Kysely<Database>, documentId: string, p
     await markMediaRead(db, documentId);
 }
 
-export function markMediaRead(db: Kysely<Database>, documentId: string): Promise<unknown> {
-    return db
-        .updateTable('documents')
-        .set({ media_read_at: sql<Date>`now()` })
-        .where('id', '=', documentId)
-        .execute();
+/**
+ * Marks a video's file as read. Reading a file is not a change to the document, so `updated_at` stays (migration 033).
+ *
+ * A video's time is always read together with its offset, so a stored time that still has none lost it to migration 036
+ * and the file no longer says what it was (a trim drops the date, or the file is gone). Every such time had '+00:00',
+ * so it is the UTC instant, and is marked as only that.
+ */
+export function markMediaRead(db: Kysely<Database>, documentId: string): Promise<void> {
+    return db.transaction().execute(async (trx) => {
+        await sql`SELECT set_config('reverie.keep_updated_at', 'on', true)`.execute(trx);
+        await trx
+            .updateTable('photo_metadata')
+            .set({ taken_at_offset: UTC_ONLY_OFFSET })
+            .where('document_id', '=', documentId)
+            .where('taken_at', 'is not', null)
+            .where('taken_at_offset', 'is', null)
+            .execute();
+        await trx
+            .updateTable('documents')
+            .set({ media_read_at: sql<Date>`now()` })
+            .where('id', '=', documentId)
+            .execute();
+    });
 }

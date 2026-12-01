@@ -24,6 +24,10 @@ describe('toPositionAgeSeconds', () => {
         expect(toPositionAgeSeconds(takenAt, '-05:30', gpsAt)).toBe(15832 + 7.5 * 3600);
     });
 
+    it('takes a UTC-only capture time as the instant itself', () => {
+        expect(toPositionAgeSeconds(new Date('2026-11-27T19:47:26Z'), '-00:00', gpsAt)).toBe(15832);
+    });
+
     it('is negative when the fix came after the photo', () => {
         expect(toPositionAgeSeconds(takenAt, '+02:00', new Date('2026-11-27T20:47:26Z'))).toBe(-3600);
     });

@@ -2,7 +2,17 @@ package com.reverie.app.ui.screens.viewer.insight
 
 import com.reverie.app.data.api.model.DocumentPhotoMetadata
 import com.reverie.app.data.api.model.DocumentVideoMetadata
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.TimeZone
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -14,36 +24,33 @@ class MediaFactsTest {
 
     @After fun restoreZone() = TimeZone.setDefault(deviceZone)
 
-    @Test fun `the taken row shows the capture clock as written on a device in any zone`() {
-        // The second time is half an hour before midnight: a shift east would also move its date.
-        val evening = DocumentPhotoMetadata(taken_at = "2026-11-27T21:47:26.000Z", taken_at_offset = "+02:00")
-        val lateNight = evening.copy(taken_at = "2026-11-27T23:30:00.000Z")
-
-        listOf("Europe/Helsinki", "America/New_York", "Pacific/Kiritimati", "Pacific/Pago_Pago").forEach { zone ->
-            TimeZone.setDefault(TimeZone.getTimeZone(zone))
-
-            assertEquals(zone, "Fri, 27 Nov 2026" to "Taken · 21:47 (UTC+02:00)", takenSummary(evening, "image/jpeg"))
-            assertEquals(zone, "Fri, 27 Nov 2026" to "Taken · 23:30 (UTC+02:00)", takenSummary(lateNight, "image/jpeg"))
+    /** The cases the web runs too (media-facts.test.ts), each on a device in the case's zone. */
+    @Test fun `the taken row reads each capture time as the web does`() {
+        val rows = fixture("cases").map { case ->
+            TimeZone.setDefault(TimeZone.getTimeZone(ZoneId.of(case.text("zone"))))
+            val photo = DocumentPhotoMetadata(taken_at = case.text("takenAt"), taken_at_offset = case.textOrNull("offset"))
+            case.text("name") to takenSummary(photo)
         }
+
+        val expected = fixture("cases").map { case ->
+            val date = LocalDate.parse(case.text("date")).format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.US))
+            val suffix = case.textOrNull("suffix")?.let { " $it" }.orEmpty()
+            case.text("name") to (date to "Taken · ${case.text("time")}$suffix")
+        }
+        assertEquals(expected, rows)
     }
 
-    @Test fun `the taken row leaves out an unknown offset and needs a capture time`() {
-        val photo = DocumentPhotoMetadata(taken_at = "2026-11-27T21:47:26.000Z")
+    @Test fun `only the marker offset means the local zone is unknown`() {
+        val offsets = fixture("offsets")
 
-        assertEquals("Fri, 27 Nov 2026" to "Taken · 21:47", takenSummary(photo, "image/jpeg"))
-        assertNull(takenSummary(DocumentPhotoMetadata(taken_at_offset = "+02:00"), "image/jpeg"))
+        assertEquals(
+            offsets.map { it.textOrNull("offset") to it.text("utcOnly").toBoolean() },
+            offsets.map { it.textOrNull("offset") to isUtcOnlyCapture(it.textOrNull("offset")) },
+        )
     }
 
-    @Test fun `a video's taken row reads its UTC instant in the device's zone`() {
-        val evening = DocumentPhotoMetadata(taken_at = "2026-11-27T19:47:26.000Z", taken_at_offset = "+00:00")
-        val lateNight = evening.copy(taken_at = "2026-11-27T23:30:00.000Z")
-
-        TimeZone.setDefault(TimeZone.getTimeZone("Europe/Helsinki"))
-        assertEquals("Fri, 27 Nov 2026" to "Taken · 21:47", takenSummary(evening, "video/mp4"))
-        assertEquals("Sat, 28 Nov 2026" to "Taken · 01:30", takenSummary(lateNight, "video/quicktime"))
-
-        TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"))
-        assertEquals("Fri, 27 Nov 2026" to "Taken · 14:47", takenSummary(evening, "video/mp4"))
+    @Test fun `the taken row needs a capture time`() {
+        assertNull(takenSummary(DocumentPhotoMetadata(taken_at_offset = "+02:00")))
     }
 
     @Test fun `camera row carries the camera over the exposure line`() {
@@ -96,4 +103,14 @@ class MediaFactsTest {
         assertEquals("H.264 · 30 fps" to "No audio · 0:05", videoSummary(DocumentVideoMetadata(video_codec = "h264", frame_rate = 30.0), 5.0))
         assertNull(videoSummary(DocumentVideoMetadata(), null))
     }
+
+    private fun fixture(key: String): List<JsonObject> {
+        val text = checkNotNull(javaClass.classLoader?.getResource("capture-times.json")) { "Missing fixture" }.readText()
+
+        return Json.parseToJsonElement(text).jsonObject.getValue(key).jsonArray.map { it.jsonObject }
+    }
+
+    private fun JsonObject.textOrNull(key: String): String? = getValue(key).jsonPrimitive.contentOrNull
+
+    private fun JsonObject.text(key: String): String = checkNotNull(textOrNull(key)) { "Missing value: $key" }
 }

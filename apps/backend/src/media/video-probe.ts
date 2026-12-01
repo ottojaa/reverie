@@ -1,4 +1,6 @@
+import { UTC_ONLY_OFFSET } from '@reverie/shared';
 import { execFile } from 'child_process';
+import { toFileOffset } from '../utils/date';
 
 /**
  * A video's technical facts, from one `ffprobe` run. `parseFfprobe` is a pure function of ffprobe's JSON, so it is
@@ -55,7 +57,7 @@ export interface VideoFacts {
 export interface VideoCapture {
     /** The recording clock reading as if it were UTC; the instant is this minus `takenAtOffset`. */
     takenAt: Date | null;
-    /** '+03:00' when the file's own tags carry the local offset; '+00:00' when only the UTC creation time is known. */
+    /** '+03:00' when the file's own tags carry the local offset; `UTC_ONLY_OFFSET` when only the UTC creation time is known. */
     takenAtOffset: string | null;
     latitude: number | null;
     longitude: number | null;
@@ -173,7 +175,7 @@ function toLocalCreation(value: unknown): { takenAt: Date; offset: string } | nu
 
     const takenAt = toPlausibleDate(new Date(`${match[1]}Z`));
 
-    return takenAt ? { takenAt, offset: `${match[2]}${match[3]}:${match[4]}` } : null;
+    return takenAt ? { takenAt, offset: toFileOffset(`${match[2]}${match[3]}:${match[4]}`) } : null;
 }
 
 const ISO_6709 = /^([+-]\d+(?:\.\d+)?)([+-]\d+(?:\.\d+)?)/;
@@ -196,7 +198,9 @@ export function parseIso6709(value: unknown): { latitude: number; longitude: num
 function readCapture(tags: Tags, creationTime: Date | null): VideoCapture {
     const place = parseIso6709(tags['com.apple.quicktime.location.ISO6709'] ?? tags['location']);
     const local = toLocalCreation(tags['com.apple.quicktime.creationdate']);
-    const capture = local ? { takenAt: local.takenAt, takenAtOffset: local.offset } : { takenAt: creationTime, takenAtOffset: creationTime ? '+00:00' : null };
+    const capture = local
+        ? { takenAt: local.takenAt, takenAtOffset: local.offset }
+        : { takenAt: creationTime, takenAtOffset: creationTime ? UTC_ONLY_OFFSET : null };
 
     return { ...capture, latitude: place?.latitude ?? null, longitude: place?.longitude ?? null };
 }

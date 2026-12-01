@@ -1,4 +1,4 @@
-import type { Document } from '@reverie/shared';
+import { isUtcOnlyCapture, type Document } from '@reverie/shared';
 
 /**
  * Turns the stored EXIF and video facts into the short strings the info panel shows. Pure, so the odd cases (a missing
@@ -62,8 +62,13 @@ export function formatFocalLength(focalLength: number | null | undefined, equiva
     return real ?? (full ? `${full} equiv.` : null);
 }
 
-/** The clock reading the camera recorded, with the offset it was in when the file says so. The stored time is that reading as if it were UTC, so it is shown in UTC, never shifted to the viewer's zone. */
+/**
+ * The clock reading the camera recorded, with the offset it was in when the file says so. The stored time is that reading
+ * as if it were UTC, so it is shown in UTC, never shifted to the viewer's zone. A UTC-only time is the instant itself,
+ * with no recorded clock to show, so it reads in the viewer's zone.
+ */
 export function formatCaptureTime(takenAt: string, offset: string | null | undefined): string {
+    const isUtcOnly = isUtcOnlyCapture(offset);
     const clock = new Date(takenAt).toLocaleDateString(undefined, {
         weekday: 'short',
         month: 'short',
@@ -71,10 +76,10 @@ export function formatCaptureTime(takenAt: string, offset: string | null | undef
         year: 'numeric',
         hour: 'numeric',
         minute: '2-digit',
-        timeZone: 'UTC',
+        timeZone: isUtcOnly ? undefined : 'UTC',
     });
 
-    return offset ? `${clock} (UTC${offset})` : clock;
+    return offset && !isUtcOnly ? `${clock} (UTC${offset})` : clock;
 }
 
 /** '3:07' or '1:02:07'. */

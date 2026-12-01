@@ -1,3 +1,4 @@
+import { UTC_ONLY_OFFSET } from '@reverie/shared';
 import { expect, it, vi } from 'vitest';
 
 vi.mock('../db/kysely', async () => ({ db: (await import('../testing/db-proxy.js')).dbProxy.db }));
@@ -89,5 +90,20 @@ describeDb('agent tools and the media facts', () => {
         expect(Object.keys(videoRow).sort()).toEqual(['date', 'filename', 'folder', 'id', 'place', 'tags', 'type']);
         // A video's place and date are the fields the tools already show for photos.
         expect(videoRow).toMatchObject({ filename: 'clip.mov', place: 'Oulu, Finland', date: '2024-05-01' });
+    });
+
+    it('gives a UTC-only capture time as a date alone, with no zone claimed for it', async () => {
+        const { db, alice } = ctx.world();
+        const id = await seedDocument(db, {
+            userId: alice,
+            name: 'utc-only.mp4',
+            mime: 'video/mp4',
+            photo: { takenAt: new Date('2026-11-27T19:47:26Z'), takenAtOffset: UTC_ONLY_OFFSET },
+        });
+
+        const detail = await run(alice, 'get_document', { document_id: id });
+
+        expect(detail.date).toBe('2026-11-27');
+        expect(JSON.stringify(detail)).not.toMatch(/19:47|00:00/);
     });
 });
