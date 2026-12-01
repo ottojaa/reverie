@@ -162,21 +162,31 @@ export async function deleteUser(options: DeleteUserOptions): Promise<void> {
 
     if (target.role === 'admin') throw new Error('Cannot delete admin users');
 
-    const documents = await db.selectFrom('documents').select(['file_path', 'thumbnail_paths']).where('user_id', '=', targetUserId).execute();
+    const documents = await db
+        .selectFrom('documents')
+        .select(['file_path', 'original_file_path', 'thumbnail_paths'])
+        .where('user_id', '=', targetUserId)
+        .execute();
 
     const storageService = getStorageService();
+    // Every row of the account goes, so no reference check: each distinct file (shown or original) is deleted once.
+    const filePaths = new Set(documents.flatMap((doc) => (doc.original_file_path ? [doc.file_path, doc.original_file_path] : [doc.file_path])));
+
+    for (const path of filePaths) {
+        try {
+            await storageService.deleteFile(path);
+        } catch (err) {
+            console.error('Failed to delete file from storage:', path, err);
+        }
+    }
 
     for (const doc of documents) {
         try {
-            await storageService.deleteFile(doc.file_path);
-
-            if (doc.thumbnail_paths) {
-                for (const path of Object.values(doc.thumbnail_paths)) {
-                    await storageService.deleteFile(path);
-                }
+            for (const path of Object.values(doc.thumbnail_paths ?? {})) {
+                await storageService.deleteFile(path);
             }
         } catch (err) {
-            console.error('Failed to delete file from storage:', doc.file_path, err);
+            console.error('Failed to delete thumbnails from storage:', doc.file_path, err);
         }
     }
 

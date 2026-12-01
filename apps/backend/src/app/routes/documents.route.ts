@@ -38,6 +38,7 @@ import { findLiveFolder } from '../../services/folders/load';
 import { checkContent } from '../../services/content-check';
 import { loadOpenDocument } from '../../services/document-access';
 import { loadFolderLocks } from '../../services/folder-locks';
+import { serializeDocumentDetail } from '../../services/document-detail';
 import { serializeDocument } from '../../services/document-serializer';
 import {
     applyDocumentListFilters,
@@ -55,7 +56,6 @@ import { getFileCategory } from '../../services/storage.service';
 import { getUploadService, type UploadedFile } from '../../services/upload.service';
 import { discardUploadedFiles, receiveUploadedFile } from '../../utils/upload-files';
 import { getJobService } from '../../jobs/job.service';
-import { loadDocumentTags } from '../../taught-labels/taught-labels.repository';
 import { getDeduplicatedFilename } from '../../utils/filename';
 
 const uploadService = getUploadService();
@@ -327,6 +327,7 @@ export default async function (fastify: FastifyInstance) {
     // Get document thumbnail (requires authentication)
     fastify.get<{
         Params: { id: string; size: 'sm' | 'md' | 'lg' };
+        Querystring: { v?: string };
     }>(
         '/documents/:id/thumbnail/:size',
         {
@@ -337,10 +338,22 @@ export default async function (fastify: FastifyInstance) {
                     id: UuidSchema,
                     size: z.enum(['sm', 'md', 'lg']),
                 }),
+                querystring: z.object({
+                    v: z
+                        .string()
+                        .regex(/^[0-9a-f]{6,64}$/)
+                        .optional(),
+                }),
             },
         },
         async function (request, reply) {
             const { document, locks } = await loadOpenDocument(fastify, request, request.params.id);
+
+            // The file behind a thumbnail's path changes with an edit, and comes back on revert; a client that names the
+            // version it holds gets a 404 rather than other pixels under a year-long cache key.
+            if (request.query.v !== undefined && !document.file_hash.startsWith(request.query.v)) {
+                return reply.notFound('Thumbnail is for another version of this file');
+            }
 
             if (!document.thumbnail_paths) {
                 return reply.notFound('Thumbnail not available');
@@ -384,14 +397,7 @@ export default async function (fastify: FastifyInstance) {
         async function (request) {
             const { document, locks } = await loadOpenDocument(fastify, request, request.params.id);
 
-            const llmResult = await db.selectFrom('llm_results').selectAll().where('document_id', '=', request.params.id).executeTakeFirst();
-            const photoMeta = await db.selectFrom('photo_metadata').selectAll().where('document_id', '=', request.params.id).executeTakeFirst();
-
-            const videoMeta = await db.selectFrom('video_metadata').selectAll().where('document_id', '=', request.params.id).executeTakeFirst();
-
-            const tags = await loadDocumentTags(db, request.user.id, request.params.id);
-
-            return { ...(await serializeDocument(document, locks, llmResult, photoMeta ?? null, videoMeta ?? null)), tags };
+            return serializeDocumentDetail(document, locks, request.user.id);
         },
     );
 

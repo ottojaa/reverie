@@ -1,4 +1,4 @@
-import { toPositionAgeSeconds, type Document, type DocumentPhotoMetadata, type DocumentVideoMetadata } from '@reverie/shared';
+import { toPositionAgeSeconds, type Document, type DocumentPhotoMetadata, type DocumentVideoMetadata, type PhotoEdit } from '@reverie/shared';
 import type { Document as DbDocument, LlmResult, PhotoMetadata, VideoMetadata } from '../db/schema.js';
 import { formatDateOnly } from '../utils/date.js';
 import { resolveThumbnailUrls } from '../utils/thumbnail-urls.js';
@@ -45,6 +45,7 @@ export async function serializeDocument(
         llm_processed_at: llmResult?.processed_at?.toISOString() ?? null,
         llm_token_count: llmResult?.token_count ?? null,
         is_private: locks.isPrivate(doc.folder_id),
+        is_edited: doc.original_file_path !== null,
         ...takenAtOf(doc, photoMeta),
         ...cityOf(doc, photoMeta),
         created_at: doc.created_at.toISOString(),
@@ -62,6 +63,24 @@ export async function serializeDocument(
         ...serialized,
         photo_metadata: photoMeta ? toDocumentPhotoMetadata(photoMeta) : null,
         video_metadata: videoMeta ? toDocumentVideoMetadata(videoMeta) : null,
+        edit: await toPhotoEdit(doc),
+    };
+}
+
+/** The kept original and recipe of an edited photo (detail only); null when the photo was not edited. */
+async function toPhotoEdit(doc: DbDocument): Promise<PhotoEdit | null> {
+    const { original_file_path, original_file_hash, original_mime_type, edit_recipe, edited_at } = doc;
+
+    if (original_file_path === null || original_file_hash === null || original_mime_type === null || edit_recipe === null || edited_at === null) return null;
+
+    return {
+        recipe: edit_recipe,
+        original_url: await getStorageService().getFileUrl(original_file_path),
+        original_mime_type,
+        original_width: doc.original_width,
+        original_height: doc.original_height,
+        original_file_hash,
+        edited_at: edited_at.toISOString(),
     };
 }
 

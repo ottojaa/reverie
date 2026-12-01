@@ -113,7 +113,9 @@ export async function processDocument(documentId: string, options: ProcessDocume
     const preprocessStart = Date.now();
     const [processedImage, exifMetadata] = await Promise.all([
         options.skipPreprocessing ? Promise.resolve(imageBuffer) : preprocessImage(imageBuffer, {}, imageMetadata),
-        extractExifMetadata(imageBuffer),
+        // An edited photo's shown file is the editor's rendering, which carries none of the camera's facts: they stay the
+        // original's (the media read takes them from the original file). Decided here from the row, never by a caller.
+        document.original_file_path === null ? extractExifMetadata(imageBuffer) : Promise.resolve(undefined),
     ]);
     timings.preprocessMs = Date.now() - preprocessStart;
 

@@ -11,7 +11,7 @@ import { FlipHorizontal, FlipVertical, Lock, LockOpen, RotateCcw, RotateCw, Slid
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import ReactCrop from 'react-image-crop';
-import { ImageEditorPanel } from '../ImageEditorPanel';
+import { EDITED_ON_PHONE_NOTE, ImageEditorPanel } from '../ImageEditorPanel';
 import type { ViewerProps } from '../viewer-registry';
 import { useImageEditState } from './useImageEditState';
 import { useImageSave } from './useImageSave';
@@ -257,11 +257,13 @@ export function ImageEditMode({ document, fileUrl, onToggleEdit }: ViewerProps) 
                             </label>
                             <Checkbox
                                 id="mobile-save-as-copy"
-                                checked={editState.editorState.saveAsCopy}
+                                checked={editState.editorState.saveAsCopy || document.is_edited}
+                                disabled={document.is_edited}
                                 onCheckedChange={(checked) => editState.handleStateChange({ saveAsCopy: checked === true })}
                                 className="shrink-0"
                             />
                         </div>
+                        {document.is_edited && <p className="text-xs text-muted-foreground">{EDITED_ON_PHONE_NOTE}</p>}
                     </div>
                 </DrawerContent>
             </Drawer>

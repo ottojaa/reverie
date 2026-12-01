@@ -59,9 +59,11 @@ export function useImageSave(
     completedPercentCropRef: RefObject<PercentCrop | null>,
     crop: Crop | undefined,
     displayImageSize: { width: number; height: number } | null,
-    editorState: ImageEditorState,
+    chosenState: ImageEditorState,
     onToggleEdit?: () => void,
 ) {
+    // A photo edited on the phone is never replaced in place: its saved file is the phone's rendition of the original.
+    const editorState = document.is_edited && !chosenState.saveAsCopy ? { ...chosenState, saveAsCopy: true } : chosenState;
     const [isSaving, setIsSaving] = useState(false);
     const queryClient = useQueryClient();
     const navigate = useNavigate();

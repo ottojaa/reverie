@@ -1,4 +1,4 @@
-import type { ProcessingLane } from '@reverie/shared';
+import { AppError, PHOTO_EDITED_ERROR_CODE, type ProcessingLane } from '@reverie/shared';
 import { randomUUID } from 'crypto';
 import { sql, type Kysely } from 'kysely';
 import { extname } from 'path';
@@ -68,7 +68,7 @@ const EXTENSION_MIME_MAP: Record<string, string> = {
  * Correct generic/missing MIME types using file extension.
  * Trusts the browser-reported type unless it's a catch-all like application/octet-stream.
  */
-function correctMimeType(filename: string, reportedMime: string): string {
+export function correctMimeType(filename: string, reportedMime: string): string {
     if (reportedMime && reportedMime !== 'application/octet-stream') {
         return reportedMime;
     }
@@ -167,28 +167,48 @@ export class UploadService {
     }
 
     /**
-     * Delete a document's stored files. The main file object is content-addressed
-     * and may be shared by other document rows (duplicate uploads) — it is only
-     * removed when this document holds the last reference. Thumbnails are
-     * per-document (`thumbnails/<documentId>/…`) and always removed.
+     * Delete a stored file unless another document still uses it, as its shown file or as the original of an edited
+     * photo. Files are content-addressed and shared by documents with the same content, so every deleter of a single
+     * document's files goes through here. `ignoreDocumentId` is the document that is giving the file up while its row
+     * still names it.
      */
-    async deleteDocumentFiles(document: Pick<Document, 'id' | 'file_path' | 'file_hash' | 'mime_type' | 'thumbnail_paths'>, userId: string): Promise<void> {
+    async releaseStoredFile(path: string, userId: string, ignoreDocumentId?: string): Promise<void> {
         const otherReference = await db
             .selectFrom('documents')
             .select('id')
-            .where('file_path', '=', document.file_path)
-            .where('id', '!=', document.id)
+            .where((eb) => eb.or([eb('file_path', '=', path), eb('original_file_path', '=', path)]))
+            .$if(ignoreDocumentId !== undefined, (qb) => qb.where('id', '!=', ignoreDocumentId!))
             .executeTakeFirst();
 
-        if (!otherReference) {
-            await this.storageService.deleteFile(document.file_path, userId);
+        if (otherReference) return;
+
+        await this.storageService.deleteFile(path, userId);
+    }
+
+    /** Delete the thumbnails of a document (they are per document: `thumbnails/<documentId>/…`). */
+    async deleteThumbnailFiles(thumbnailPaths: Document['thumbnail_paths'], userId: string): Promise<void> {
+        if (!thumbnailPaths) return;
+
+        for (const path of Object.values(thumbnailPaths)) {
+            await this.storageService.deleteFile(path, userId);
+        }
+    }
+
+    /**
+     * Delete a document's stored files: its shown file and, for an edited photo, the original, each only when no other
+     * document uses it (see releaseStoredFile). Thumbnails are per-document and always removed.
+     */
+    async deleteDocumentFiles(
+        document: Pick<Document, 'id' | 'file_path' | 'file_hash' | 'mime_type' | 'thumbnail_paths' | 'original_file_path'>,
+        userId: string,
+    ): Promise<void> {
+        const paths = new Set([document.file_path, ...(document.original_file_path ? [document.original_file_path] : [])]);
+
+        for (const path of paths) {
+            await this.releaseStoredFile(path, userId, document.id);
         }
 
-        if (document.thumbnail_paths) {
-            for (const path of Object.values(document.thumbnail_paths)) {
-                await this.storageService.deleteFile(path, userId);
-            }
-        }
+        await this.deleteThumbnailFiles(document.thumbnail_paths, userId);
 
         // The HLS renditions are shared by content hash, so they go with the last document that has it.
         if (document.mime_type.startsWith('video/')) {
@@ -428,11 +448,22 @@ export class UploadService {
      * Deletes old file and thumbnails, stores new file, updates document record, queues OCR + thumbnail jobs.
      * Photo metadata is preserved (OCR worker won't overwrite when edited file has no EXIF).
      */
-    async replaceDocumentFile(documentId: string, userId: string, file: UploadedFile): Promise<Document> {
+    replaceDocumentFile(documentId: string, userId: string, file: UploadedFile): Promise<Document> {
+        // The key the photo edit service uses: an edit saved while this one stores its file must not have its original
+        // deleted, and a replace that waits for an edit sees the photo as edited and is refused.
+        return oneAtATime('photo-edit:' + documentId, () => this.replaceDocumentFileNow(documentId, userId, file));
+    }
+
+    private async replaceDocumentFileNow(documentId: string, userId: string, file: UploadedFile): Promise<Document> {
         const document = await this.getDocument(documentId, userId);
 
         if (!document) {
             throw new Error('Document not found');
+        }
+
+        // An edited photo's shown file is the editor's rendition: overwriting it would leave the recipe describing other pixels.
+        if (document.original_file_path !== null) {
+            throw new AppError(409, PHOTO_EDITED_ERROR_CODE, 'This photo was edited; save changes through its edit, or revert it first');
         }
 
         const userContext = await this.storageService.getUserStorageContext(userId);
@@ -449,9 +480,6 @@ export class UploadService {
         } catch (err) {
             console.error('Failed to delete old files from storage:', err);
         }
-
-        // Delete existing processing jobs
-        await db.deleteFrom('processing_jobs').where('target_type', '=', 'document').where('target_id', '=', documentId).execute();
 
         // Update document record
         const updated = await db
@@ -473,6 +501,22 @@ export class UploadService {
             .where('user_id', '=', userId)
             .returningAll()
             .executeTakeFirstOrThrow();
+
+        await this.restartProcessing(updated, canThumbnail);
+
+        return updated;
+    }
+
+    /**
+     * Start a document's processing over after its shown file changed: drop its queued jobs, then queue OCR and a
+     * thumbnail. Call it after the old thumbnails are deleted: they live at a fixed path, so a thumbnail made by a
+     * job that already ran would be deleted along with the old ones.
+     */
+    async restartProcessing(document: Document, canThumbnail: boolean): Promise<void> {
+        const { id: documentId, user_id: userId } = document;
+
+        // Delete existing processing jobs
+        await db.deleteFrom('processing_jobs').where('target_type', '=', 'document').where('target_id', '=', documentId).execute();
 
         const sessionId = randomUUID();
 
@@ -498,7 +542,7 @@ export class UploadService {
                 documentId,
                 userId,
                 sessionId,
-                filePath: updated.file_path,
+                filePath: document.file_path,
             },
             ocrJob.id,
         );
@@ -523,13 +567,11 @@ export class UploadService {
                     documentId,
                     userId,
                     sessionId,
-                    filePath: updated.file_path,
+                    filePath: document.file_path,
                 },
                 thumbnailJob.id,
             );
         }
-
-        return updated;
     }
 
     /**

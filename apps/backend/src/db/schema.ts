@@ -1,4 +1,4 @@
-import type { ProcessingLane } from '@reverie/shared';
+import type { PhotoEditRecipe, ProcessingLane } from '@reverie/shared';
 import type { ColumnType, Generated, Insertable, Selectable, Updateable } from 'kysely';
 import type { LlmMetadata } from '../llm/types';
 
@@ -114,6 +114,20 @@ export interface DocumentsTable {
     /** When the full EXIF (images) or the ffprobe facts (videos) were read from the stored file into photo_metadata / video_metadata; null until they were. */
     media_read_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
     search_vector: unknown | null; // tsvector type — unified search index
+    /**
+     * The file as it was before the photo's first edit (migration 037). The `original_*` columns, `edit_recipe` and
+     * `edited_at` are all null on an unedited row; on an edited row the path, hash, type, size, recipe and time are
+     * set, and `file_*`, `mime_type`, `size_bytes`, `width` and `height` describe the rendition that is shown.
+     */
+    original_file_path: ColumnType<string | null, string | null | undefined, string | null>;
+    original_file_hash: ColumnType<string | null, string | null | undefined, string | null>;
+    original_mime_type: ColumnType<string | null, string | null | undefined, string | null>;
+    original_size_bytes: ColumnType<number | null, number | null | undefined, number | null>;
+    original_width: ColumnType<number | null, number | null | undefined, number | null>;
+    original_height: ColumnType<number | null, number | null | undefined, number | null>;
+    /** The editor's list of changes (`PhotoEditRecipe` in @reverie/shared), kept as the editor wrote it. */
+    edit_recipe: ColumnType<PhotoEditRecipe | null, PhotoEditRecipe | null | undefined, PhotoEditRecipe | null>;
+    edited_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
     /** When the document went to the trash; null while live. */
     deleted_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
     created_at: ColumnType<Date, Date | undefined, never>;

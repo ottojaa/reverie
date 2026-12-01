@@ -1,0 +1,866 @@
+{
+    "valid": [
+        {
+            "name": "only the version: every default applies",
+            "recipe": {
+                "version": 1
+            },
+            "parsed": {
+                "version": 1,
+                "crop": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 1,
+                    "height": 1
+                },
+                "straighten_deg": 0,
+                "quarter_turns": 0,
+                "flip_h": false,
+                "flip_v": false,
+                "adjust": {
+                    "exposure": 0,
+                    "brightness": 0,
+                    "contrast": 0,
+                    "highlights": 0,
+                    "shadows": 0,
+                    "whites": 0,
+                    "blacks": 0,
+                    "saturation": 0,
+                    "warmth": 0,
+                    "tint": 0,
+                    "vignette": 0
+                },
+                "filter": null,
+                "auto_enhance": false
+            }
+        },
+        {
+            "name": "an explicit untouched recipe",
+            "recipe": {
+                "version": 1,
+                "crop": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 1,
+                    "height": 1
+                },
+                "straighten_deg": 0,
+                "quarter_turns": 0,
+                "flip_h": false,
+                "flip_v": false,
+                "adjust": {
+                    "exposure": 0,
+                    "brightness": 0,
+                    "contrast": 0,
+                    "highlights": 0,
+                    "shadows": 0,
+                    "whites": 0,
+                    "blacks": 0,
+                    "saturation": 0,
+                    "warmth": 0,
+                    "tint": 0,
+                    "vignette": 0
+                },
+                "filter": null,
+                "auto_enhance": false
+            },
+            "parsed": {
+                "version": 1,
+                "crop": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 1,
+                    "height": 1
+                },
+                "straighten_deg": 0,
+                "quarter_turns": 0,
+                "flip_h": false,
+                "flip_v": false,
+                "adjust": {
+                    "exposure": 0,
+                    "brightness": 0,
+                    "contrast": 0,
+                    "highlights": 0,
+                    "shadows": 0,
+                    "whites": 0,
+                    "blacks": 0,
+                    "saturation": 0,
+                    "warmth": 0,
+                    "tint": 0,
+                    "vignette": 0
+                },
+                "filter": null,
+                "auto_enhance": false
+            }
+        },
+        {
+            "name": "a crop, tilt, turn and flips",
+            "recipe": {
+                "version": 1,
+                "crop": {
+                    "x": 0.1,
+                    "y": 0.2,
+                    "width": 0.5,
+                    "height": 0.6
+                },
+                "straighten_deg": -12.5,
+                "quarter_turns": 3,
+                "flip_h": true,
+                "flip_v": true
+            },
+            "parsed": {
+                "version": 1,
+                "crop": {
+                    "x": 0.1,
+                    "y": 0.2,
+                    "width": 0.5,
+                    "height": 0.6
+                },
+                "straighten_deg": -12.5,
+                "quarter_turns": 3,
+                "flip_h": true,
+                "flip_v": true,
+                "adjust": {
+                    "exposure": 0,
+                    "brightness": 0,
+                    "contrast": 0,
+                    "highlights": 0,
+                    "shadows": 0,
+                    "whites": 0,
+                    "blacks": 0,
+                    "saturation": 0,
+                    "warmth": 0,
+                    "tint": 0,
+                    "vignette": 0
+                },
+                "filter": null,
+                "auto_enhance": false
+            }
+        },
+        {
+            "name": "some sliders, the rest stay 0",
+            "recipe": {
+                "version": 1,
+                "adjust": {
+                    "exposure": 25,
+                    "warmth": -40.5
+                }
+            },
+            "parsed": {
+                "version": 1,
+                "crop": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 1,
+                    "height": 1
+                },
+                "straighten_deg": 0,
+                "quarter_turns": 0,
+                "flip_h": false,
+                "flip_v": false,
+                "adjust": {
+                    "exposure": 25,
+                    "brightness": 0,
+                    "contrast": 0,
+                    "highlights": 0,
+                    "shadows": 0,
+                    "whites": 0,
+                    "blacks": 0,
+                    "saturation": 0,
+                    "warmth": -40.5,
+                    "tint": 0,
+                    "vignette": 0
+                },
+                "filter": null,
+                "auto_enhance": false
+            }
+        },
+        {
+            "name": "every slider at its limit",
+            "recipe": {
+                "version": 1,
+                "adjust": {
+                    "exposure": 100,
+                    "brightness": -100,
+                    "contrast": 100,
+                    "highlights": -100,
+                    "shadows": 100,
+                    "whites": -100,
+                    "blacks": 100,
+                    "saturation": -100,
+                    "warmth": 100,
+                    "tint": -100,
+                    "vignette": 100
+                }
+            },
+            "parsed": {
+                "version": 1,
+                "crop": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 1,
+                    "height": 1
+                },
+                "straighten_deg": 0,
+                "quarter_turns": 0,
+                "flip_h": false,
+                "flip_v": false,
+                "adjust": {
+                    "exposure": 100,
+                    "brightness": -100,
+                    "contrast": 100,
+                    "highlights": -100,
+                    "shadows": 100,
+                    "whites": -100,
+                    "blacks": 100,
+                    "saturation": -100,
+                    "warmth": 100,
+                    "tint": -100,
+                    "vignette": 100
+                },
+                "filter": null,
+                "auto_enhance": false
+            }
+        },
+        {
+            "name": "a filter with a strength, and auto enhance",
+            "recipe": {
+                "version": 1,
+                "filter": {
+                    "id": "dusk",
+                    "strength": 0.65
+                },
+                "auto_enhance": true
+            },
+            "parsed": {
+                "version": 1,
+                "crop": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 1,
+                    "height": 1
+                },
+                "straighten_deg": 0,
+                "quarter_turns": 0,
+                "flip_h": false,
+                "flip_v": false,
+                "adjust": {
+                    "exposure": 0,
+                    "brightness": 0,
+                    "contrast": 0,
+                    "highlights": 0,
+                    "shadows": 0,
+                    "whites": 0,
+                    "blacks": 0,
+                    "saturation": 0,
+                    "warmth": 0,
+                    "tint": 0,
+                    "vignette": 0
+                },
+                "filter": {
+                    "id": "dusk",
+                    "strength": 0.65
+                },
+                "auto_enhance": true
+            }
+        },
+        {
+            "name": "the straighten limits",
+            "recipe": {
+                "version": 1,
+                "straighten_deg": 45
+            },
+            "parsed": {
+                "version": 1,
+                "crop": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 1,
+                    "height": 1
+                },
+                "straighten_deg": 45,
+                "quarter_turns": 0,
+                "flip_h": false,
+                "flip_v": false,
+                "adjust": {
+                    "exposure": 0,
+                    "brightness": 0,
+                    "contrast": 0,
+                    "highlights": 0,
+                    "shadows": 0,
+                    "whites": 0,
+                    "blacks": 0,
+                    "saturation": 0,
+                    "warmth": 0,
+                    "tint": 0,
+                    "vignette": 0
+                },
+                "filter": null,
+                "auto_enhance": false
+            }
+        },
+        {
+            "name": "a crop that ends exactly at the frame's edge",
+            "recipe": {
+                "version": 1,
+                "crop": {
+                    "x": 0.25,
+                    "y": 0.25,
+                    "width": 0.75,
+                    "height": 0.75
+                }
+            },
+            "parsed": {
+                "version": 1,
+                "crop": {
+                    "x": 0.25,
+                    "y": 0.25,
+                    "width": 0.75,
+                    "height": 0.75
+                },
+                "straighten_deg": 0,
+                "quarter_turns": 0,
+                "flip_h": false,
+                "flip_v": false,
+                "adjust": {
+                    "exposure": 0,
+                    "brightness": 0,
+                    "contrast": 0,
+                    "highlights": 0,
+                    "shadows": 0,
+                    "whites": 0,
+                    "blacks": 0,
+                    "saturation": 0,
+                    "warmth": 0,
+                    "tint": 0,
+                    "vignette": 0
+                },
+                "filter": null,
+                "auto_enhance": false
+            }
+        },
+        {
+            "name": "filter vivid",
+            "recipe": {
+                "version": 1,
+                "filter": {
+                    "id": "vivid",
+                    "strength": 1
+                }
+            },
+            "parsed": {
+                "version": 1,
+                "crop": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 1,
+                    "height": 1
+                },
+                "straighten_deg": 0,
+                "quarter_turns": 0,
+                "flip_h": false,
+                "flip_v": false,
+                "adjust": {
+                    "exposure": 0,
+                    "brightness": 0,
+                    "contrast": 0,
+                    "highlights": 0,
+                    "shadows": 0,
+                    "whites": 0,
+                    "blacks": 0,
+                    "saturation": 0,
+                    "warmth": 0,
+                    "tint": 0,
+                    "vignette": 0
+                },
+                "filter": {
+                    "id": "vivid",
+                    "strength": 1
+                },
+                "auto_enhance": false
+            }
+        },
+        {
+            "name": "filter warm",
+            "recipe": {
+                "version": 1,
+                "filter": {
+                    "id": "warm",
+                    "strength": 1
+                }
+            },
+            "parsed": {
+                "version": 1,
+                "crop": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 1,
+                    "height": 1
+                },
+                "straighten_deg": 0,
+                "quarter_turns": 0,
+                "flip_h": false,
+                "flip_v": false,
+                "adjust": {
+                    "exposure": 0,
+                    "brightness": 0,
+                    "contrast": 0,
+                    "highlights": 0,
+                    "shadows": 0,
+                    "whites": 0,
+                    "blacks": 0,
+                    "saturation": 0,
+                    "warmth": 0,
+                    "tint": 0,
+                    "vignette": 0
+                },
+                "filter": {
+                    "id": "warm",
+                    "strength": 1
+                },
+                "auto_enhance": false
+            }
+        },
+        {
+            "name": "filter cool",
+            "recipe": {
+                "version": 1,
+                "filter": {
+                    "id": "cool",
+                    "strength": 1
+                }
+            },
+            "parsed": {
+                "version": 1,
+                "crop": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 1,
+                    "height": 1
+                },
+                "straighten_deg": 0,
+                "quarter_turns": 0,
+                "flip_h": false,
+                "flip_v": false,
+                "adjust": {
+                    "exposure": 0,
+                    "brightness": 0,
+                    "contrast": 0,
+                    "highlights": 0,
+                    "shadows": 0,
+                    "whites": 0,
+                    "blacks": 0,
+                    "saturation": 0,
+                    "warmth": 0,
+                    "tint": 0,
+                    "vignette": 0
+                },
+                "filter": {
+                    "id": "cool",
+                    "strength": 1
+                },
+                "auto_enhance": false
+            }
+        },
+        {
+            "name": "filter dusk",
+            "recipe": {
+                "version": 1,
+                "filter": {
+                    "id": "dusk",
+                    "strength": 1
+                }
+            },
+            "parsed": {
+                "version": 1,
+                "crop": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 1,
+                    "height": 1
+                },
+                "straighten_deg": 0,
+                "quarter_turns": 0,
+                "flip_h": false,
+                "flip_v": false,
+                "adjust": {
+                    "exposure": 0,
+                    "brightness": 0,
+                    "contrast": 0,
+                    "highlights": 0,
+                    "shadows": 0,
+                    "whites": 0,
+                    "blacks": 0,
+                    "saturation": 0,
+                    "warmth": 0,
+                    "tint": 0,
+                    "vignette": 0
+                },
+                "filter": {
+                    "id": "dusk",
+                    "strength": 1
+                },
+                "auto_enhance": false
+            }
+        },
+        {
+            "name": "filter fade",
+            "recipe": {
+                "version": 1,
+                "filter": {
+                    "id": "fade",
+                    "strength": 1
+                }
+            },
+            "parsed": {
+                "version": 1,
+                "crop": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 1,
+                    "height": 1
+                },
+                "straighten_deg": 0,
+                "quarter_turns": 0,
+                "flip_h": false,
+                "flip_v": false,
+                "adjust": {
+                    "exposure": 0,
+                    "brightness": 0,
+                    "contrast": 0,
+                    "highlights": 0,
+                    "shadows": 0,
+                    "whites": 0,
+                    "blacks": 0,
+                    "saturation": 0,
+                    "warmth": 0,
+                    "tint": 0,
+                    "vignette": 0
+                },
+                "filter": {
+                    "id": "fade",
+                    "strength": 1
+                },
+                "auto_enhance": false
+            }
+        },
+        {
+            "name": "filter film",
+            "recipe": {
+                "version": 1,
+                "filter": {
+                    "id": "film",
+                    "strength": 1
+                }
+            },
+            "parsed": {
+                "version": 1,
+                "crop": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 1,
+                    "height": 1
+                },
+                "straighten_deg": 0,
+                "quarter_turns": 0,
+                "flip_h": false,
+                "flip_v": false,
+                "adjust": {
+                    "exposure": 0,
+                    "brightness": 0,
+                    "contrast": 0,
+                    "highlights": 0,
+                    "shadows": 0,
+                    "whites": 0,
+                    "blacks": 0,
+                    "saturation": 0,
+                    "warmth": 0,
+                    "tint": 0,
+                    "vignette": 0
+                },
+                "filter": {
+                    "id": "film",
+                    "strength": 1
+                },
+                "auto_enhance": false
+            }
+        },
+        {
+            "name": "filter mono",
+            "recipe": {
+                "version": 1,
+                "filter": {
+                    "id": "mono",
+                    "strength": 1
+                }
+            },
+            "parsed": {
+                "version": 1,
+                "crop": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 1,
+                    "height": 1
+                },
+                "straighten_deg": 0,
+                "quarter_turns": 0,
+                "flip_h": false,
+                "flip_v": false,
+                "adjust": {
+                    "exposure": 0,
+                    "brightness": 0,
+                    "contrast": 0,
+                    "highlights": 0,
+                    "shadows": 0,
+                    "whites": 0,
+                    "blacks": 0,
+                    "saturation": 0,
+                    "warmth": 0,
+                    "tint": 0,
+                    "vignette": 0
+                },
+                "filter": {
+                    "id": "mono",
+                    "strength": 1
+                },
+                "auto_enhance": false
+            }
+        },
+        {
+            "name": "filter noir",
+            "recipe": {
+                "version": 1,
+                "filter": {
+                    "id": "noir",
+                    "strength": 1
+                }
+            },
+            "parsed": {
+                "version": 1,
+                "crop": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 1,
+                    "height": 1
+                },
+                "straighten_deg": 0,
+                "quarter_turns": 0,
+                "flip_h": false,
+                "flip_v": false,
+                "adjust": {
+                    "exposure": 0,
+                    "brightness": 0,
+                    "contrast": 0,
+                    "highlights": 0,
+                    "shadows": 0,
+                    "whites": 0,
+                    "blacks": 0,
+                    "saturation": 0,
+                    "warmth": 0,
+                    "tint": 0,
+                    "vignette": 0
+                },
+                "filter": {
+                    "id": "noir",
+                    "strength": 1
+                },
+                "auto_enhance": false
+            }
+        }
+    ],
+    "invalid": [
+        {
+            "name": "no version",
+            "recipe": {}
+        },
+        {
+            "name": "a version this schema does not know",
+            "recipe": {
+                "version": 2
+            }
+        },
+        {
+            "name": "straighten past 45 degrees",
+            "recipe": {
+                "version": 1,
+                "straighten_deg": 45.5
+            }
+        },
+        {
+            "name": "straighten below -45 degrees",
+            "recipe": {
+                "version": 1,
+                "straighten_deg": -46
+            }
+        },
+        {
+            "name": "a fifth quarter turn",
+            "recipe": {
+                "version": 1,
+                "quarter_turns": 4
+            }
+        },
+        {
+            "name": "a negative quarter turn",
+            "recipe": {
+                "version": 1,
+                "quarter_turns": -1
+            }
+        },
+        {
+            "name": "a fractional quarter turn",
+            "recipe": {
+                "version": 1,
+                "quarter_turns": 1.5
+            }
+        },
+        {
+            "name": "a slider above 100",
+            "recipe": {
+                "version": 1,
+                "adjust": {
+                    "contrast": 101
+                }
+            }
+        },
+        {
+            "name": "a slider below -100",
+            "recipe": {
+                "version": 1,
+                "adjust": {
+                    "tint": -100.5
+                }
+            }
+        },
+        {
+            "name": "a slider the editor does not have",
+            "recipe": {
+                "version": 1,
+                "adjust": {
+                    "sharpness": 10
+                }
+            }
+        },
+        {
+            "name": "an unknown field",
+            "recipe": {
+                "version": 1,
+                "perspective": {
+                    "x": 1
+                }
+            }
+        },
+        {
+            "name": "a filter the editor does not have",
+            "recipe": {
+                "version": 1,
+                "filter": {
+                    "id": "sepia",
+                    "strength": 0.5
+                }
+            }
+        },
+        {
+            "name": "a filter strength above 1",
+            "recipe": {
+                "version": 1,
+                "filter": {
+                    "id": "warm",
+                    "strength": 1.01
+                }
+            }
+        },
+        {
+            "name": "a filter strength below 0",
+            "recipe": {
+                "version": 1,
+                "filter": {
+                    "id": "warm",
+                    "strength": -0.1
+                }
+            }
+        },
+        {
+            "name": "a filter without a strength",
+            "recipe": {
+                "version": 1,
+                "filter": {
+                    "id": "warm"
+                }
+            }
+        },
+        {
+            "name": "a crop that runs out of the frame to the right",
+            "recipe": {
+                "version": 1,
+                "crop": {
+                    "x": 0.6,
+                    "y": 0,
+                    "width": 0.5,
+                    "height": 1
+                }
+            }
+        },
+        {
+            "name": "a crop that runs out of the frame below",
+            "recipe": {
+                "version": 1,
+                "crop": {
+                    "x": 0,
+                    "y": 0.9,
+                    "width": 1,
+                    "height": 0.2
+                }
+            }
+        },
+        {
+            "name": "a crop with no width",
+            "recipe": {
+                "version": 1,
+                "crop": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 0,
+                    "height": 1
+                }
+            }
+        },
+        {
+            "name": "a crop with a negative origin",
+            "recipe": {
+                "version": 1,
+                "crop": {
+                    "x": -0.1,
+                    "y": 0,
+                    "width": 0.5,
+                    "height": 0.5
+                }
+            }
+        },
+        {
+            "name": "a crop missing its height",
+            "recipe": {
+                "version": 1,
+                "crop": {
+                    "x": 0,
+                    "y": 0,
+                    "width": 1
+                }
+            }
+        },
+        {
+            "name": "a flip that is not a boolean",
+            "recipe": {
+                "version": 1,
+                "flip_h": "yes"
+            }
+        },
+        {
+            "name": "auto enhance that is not a boolean",
+            "recipe": {
+                "version": 1,
+                "auto_enhance": 1
+            }
+        }
+    ]
+}

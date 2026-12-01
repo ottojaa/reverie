@@ -34,6 +34,8 @@ function isMissingFile(error: unknown): boolean {
 interface ReadTarget {
     id: string;
     file_path: string;
+    /** Set on an edited photo: its EXIF is read from the original, never from the editor's rendering. */
+    original_file_path: string | null;
     mime_type: string;
     camera_read_at: Date | null;
 }
@@ -72,7 +74,7 @@ async function readImage(deps: MediaReadDeps, document: ReadTarget): Promise<Med
     let buffer: Buffer;
 
     try {
-        buffer = await readFile(document.file_path);
+        buffer = await readFile(document.original_file_path ?? document.file_path);
     } catch (error) {
         if (!isMissingFile(error)) throw error;
 
@@ -95,7 +97,7 @@ async function readImage(deps: MediaReadDeps, document: ReadTarget): Promise<Med
 export async function readDocumentMedia(deps: MediaReadDeps, documentId: string): Promise<MediaReadOutcome> {
     const document = await deps.db
         .selectFrom('documents')
-        .select(['id', 'file_path', 'mime_type', 'camera_read_at'])
+        .select(['id', 'file_path', 'original_file_path', 'mime_type', 'camera_read_at'])
         .where('id', '=', documentId)
         .executeTakeFirst();
 

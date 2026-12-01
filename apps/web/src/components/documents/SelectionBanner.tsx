@@ -4,7 +4,7 @@ import { useDeleteDocuments } from '@/lib/api/documents';
 import { buildDownloadUrl, buildFileUrl } from '@/lib/commonhelpers';
 import { useConfirm } from '@/lib/confirm';
 import { useSelection } from '@/lib/selection';
-import type { Document } from '@reverie/shared';
+import { toDownloadName, type Document } from '@reverie/shared';
 import { useLocation } from '@tanstack/react-router';
 import { Download, Tag, Trash2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -40,7 +40,7 @@ export function SelectionBanner({ documents }: { documents: Document[] }) {
 
             window.setTimeout(() => {
                 const a = window.document.createElement('a');
-                a.href = buildDownloadUrl(fileUrl, doc.original_filename);
+                a.href = buildDownloadUrl(fileUrl, toDownloadName(doc));
                 a.rel = 'noopener';
                 a.click();
             }, index * 300);
