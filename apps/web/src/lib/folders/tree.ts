@@ -1,4 +1,4 @@
-import type { FolderWithChildren } from '@reverie/shared';
+import type { DocumentKind, FolderWithChildren } from '@reverie/shared';
 
 export interface FolderRow {
     folder: FolderWithChildren;
@@ -61,6 +61,13 @@ export function toTotalCount(folder: FolderWithChildren): number {
     const { image, video, file } = folder.kind_counts;
 
     return image + video + file;
+}
+
+/** How many documents of one kind the folder itself holds, leaving out those in subfolders behind the same lock. */
+export function toOwnKindCount(folder: FolderWithChildren, kind: DocumentKind): number {
+    const sameLock = folder.children.filter((child) => child.lock_id === folder.lock_id);
+
+    return sameLock.reduce((count, child) => count - child.kind_counts[kind], folder.kind_counts[kind]);
 }
 
 /** The folder's own documents: its total minus what the subfolders behind the same lock added to it. */

@@ -53,11 +53,20 @@ export function fitName(name: string, width: number, measure: MeasureText, lines
     const end = endOf(name);
     const room = name.length - end.length;
 
-    for (let keep = room - 1; keep > 0; keep -= 1) {
-        const candidate = name.slice(0, keep).trimEnd() + ELLIPSIS + end;
+    const fits = (keep: number) => countLines(name.slice(0, keep).trimEnd() + ELLIPSIS + end, width, measure) <= lines;
 
-        if (countLines(candidate, width, measure) <= lines) return candidate;
+    // The more of the beginning is kept, the more lines it takes, so the longest beginning that fits is found by halving.
+    let low = 0;
+    let high = room - 1;
+
+    while (low < high) {
+        const middle = Math.ceil((low + high) / 2);
+
+        if (fits(middle)) low = middle;
+        else high = middle - 1;
     }
+
+    if (low > 0) return name.slice(0, low).trimEnd() + ELLIPSIS + end;
 
     return ELLIPSIS + end;
 }

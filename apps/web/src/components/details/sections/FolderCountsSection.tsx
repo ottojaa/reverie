@@ -1,4 +1,5 @@
 import { MetaCell } from '@/components/document-viewer/insights/MetaCell';
+import { toOwnKindCount } from '@/lib/folders/tree';
 import type { DocumentKind } from '@reverie/shared';
 import { Link } from '@tanstack/react-router';
 import { DetailsSection } from '../DetailsSection';
@@ -12,7 +13,8 @@ const COUNTS: { kind: DocumentKind; label: string }[] = [
 
 /**
  * How many photos, videos and files the folder holds, counting what is inside its subfolders. Each count opens that
- * kind's view of the folder; a count of 0 has nothing to open, so it is plain text.
+ * kind's view of the folder, which lists only the folder's own files: a count whose files all sit in subfolders has
+ * nothing to open there, so it is plain text, as is a count of 0.
  */
 export function FolderCountsSection({ folder }: FolderSectionProps) {
     if (folder.locked) return null;
@@ -25,7 +27,7 @@ export function FolderCountsSection({ folder }: FolderSectionProps) {
                     const count = folder.kind_counts[kind];
                     const cell = <MetaCell label={label} value={count.toLocaleString()} />;
 
-                    if (count === 0)
+                    if (toOwnKindCount(folder, kind) === 0)
                         return (
                             <div key={kind} className="px-2 py-1">
                                 {cell}

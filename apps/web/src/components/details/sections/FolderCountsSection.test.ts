@@ -46,6 +46,14 @@ describe('FolderCountsSection', () => {
         expect(text).toContain('Files');
     });
 
+    it("leaves a count plain when all its files sit in subfolders, since the view lists only the folder's own", () => {
+        const child = toTestFolder('day-1', { kind_counts: { image: 12, video: 1, file: 0 } });
+        const { links, text } = show({ image: 12, video: 3, file: 0 }, { children: [child] });
+
+        expect(links).toEqual(['/browse/trip?kind=video']);
+        expect(text).toContain('12');
+    });
+
     it('draws nothing for a locked folder', () => {
         expect(show({ image: 1, video: 1, file: 1 }, { locked: true })).toEqual({ links: [], text: '' });
     });
