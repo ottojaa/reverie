@@ -1,14 +1,16 @@
-import { AppError, ConflictError, NotFoundError, type PhotoEditRecipe } from '@reverie/shared';
+import { AppError, NotFoundError, type PhotoEditRecipe } from '@reverie/shared';
 import { sql } from 'kysely';
 import { db } from '../db/kysely';
 import type { Document } from '../db/schema';
-import { oneAtATime } from '../utils/one-at-a-time';
 import type { UploadedFile } from '../utils/upload-files';
+import { toStaleBaseError, isVideoMime } from './edit-errors';
+import { withEditLock } from './edit-lock';
+import { cancelTrimJobs } from './video-trim-jobs';
 import { canGenerateThumbnail, getFileCategory, getStorageService } from './storage.service';
 import { correctMimeType, getUploadService } from './upload.service';
 
 /**
- * Edits of a photo that keep the untouched original (migration 037).
+ * Edits that keep the untouched original (migration 037 for photos, 038 for video trims).
  *
  * Saving stores the editor's full-size rendering and makes it the shown file; the first save moves the file that was
  * shown into the `original_*` columns (a pointer move, the bytes stay where they are). Reverting makes the original
@@ -34,10 +36,6 @@ function notAnImage(): AppError {
     return new AppError(415, 'NOT_AN_IMAGE', 'Only photos can be edited');
 }
 
-function staleBase(): ConflictError {
-    return new ConflictError('The photo changed after the editor opened it');
-}
-
 async function loadEditable(documentId: string, userId: string): Promise<Document> {
     const document = await getUploadService().getDocument(documentId, userId);
 
@@ -51,18 +49,22 @@ async function loadEditable(documentId: string, userId: string): Promise<Documen
  * The thumbnails go before the jobs are queued: the old and the new thumbnails share their paths, so a thumbnail made
  * by a job that already ran would be deleted with the old ones.
  */
-async function settleAfterChange(before: Document, after: Document, previousRendition: string | null): Promise<void> {
+export async function settleAfterChange(before: Document, after: Document, previousRendition: string | null, keepJobId?: string): Promise<void> {
     const uploads = getUploadService();
 
     try {
         if (previousRendition) await uploads.releaseStoredFile(previousRendition, after.user_id);
 
+        // A video's HLS renditions are kept by content hash: the file that stopped being shown takes its set along unless
+        // a document still has it, as the original of this one does.
+        if (isVideoMime(before.mime_type)) await uploads.deleteTranscodeSets([before.file_hash], after.id);
+
         await uploads.deleteThumbnailFiles(before.thumbnail_paths, after.user_id);
     } catch (err) {
-        console.error('Failed to delete files of an edited photo from storage:', err);
+        console.error('Failed to delete files of an edited document from storage:', err);
     }
 
-    await uploads.restartProcessing(after, canGenerateThumbnail(after.mime_type, after.original_filename));
+    await uploads.restartProcessing(after, canGenerateThumbnail(after.mime_type, after.original_filename), keepJobId);
 }
 
 async function storeAndSwap(input: SaveEditInput, document: Document): Promise<Document> {
@@ -112,7 +114,7 @@ async function storeAndSwap(input: SaveEditInput, document: Document): Promise<D
         .releaseStoredFile(processed.storagePath, userId)
         .catch((err: unknown) => console.error('Failed to delete a rejected rendering from storage:', err));
 
-    throw staleBase();
+    throw toStaleBaseError(document.mime_type);
 }
 
 async function saveEditNow(input: SaveEditInput): Promise<Document> {
@@ -120,7 +122,7 @@ async function saveEditNow(input: SaveEditInput): Promise<Document> {
 
     if (!isRaster(document.mime_type)) throw notAnImage();
 
-    if (document.file_hash !== input.baseFileHash) throw staleBase();
+    if (document.file_hash !== input.baseFileHash) throw toStaleBaseError(document.mime_type);
 
     const updated = await storeAndSwap(input, document);
     // Nothing to free after a first save: the file that was shown is now the original.
@@ -136,13 +138,25 @@ async function saveEditNow(input: SaveEditInput): Promise<Document> {
  * longer the file the editor opened, 415 when the photo or the rendering is not a raster image.
  */
 export function saveEdit(input: SaveEditInput): Promise<Document> {
-    return oneAtATime('photo-edit:' + input.documentId, () => saveEditNow(input));
+    return withEditLock(input.documentId, () => saveEditNow(input));
 }
 
 async function revertEditNow(documentId: string, userId: string): Promise<Document> {
     const document = await loadEditable(documentId, userId);
 
+    // A trim in line was asked for against the file that is about to stop being shown.
+    await cancelTrimJobs(documentId);
+
     if (document.original_file_path === null) return document;
+
+    const videoColumns = isVideoMime(document.mime_type)
+        ? {
+              duration_seconds: sql<number | null>`original_duration_seconds`,
+              original_duration_seconds: null,
+              // The original's renditions are still there; the thumbnail step queues the transcode that finds them.
+              transcode_status: 'pending' as const,
+          }
+        : {};
 
     const updated = await db
         .updateTable('documents')
@@ -159,6 +173,7 @@ async function revertEditNow(documentId: string, userId: string): Promise<Docume
             original_size_bytes: null,
             original_width: null,
             original_height: null,
+            ...videoColumns,
             edit_recipe: null,
             edited_at: null,
             thumbnail_paths: null,
@@ -181,7 +196,10 @@ async function revertEditNow(documentId: string, userId: string): Promise<Docume
     return updated;
 }
 
-/** Makes the original the shown file again and frees the rendition. A photo that was not edited is returned as it is. */
+/**
+ * Makes the original the shown file again and frees the rendition. A document that was not edited is returned as it is.
+ * Any trim of a video that is in line is cancelled.
+ */
 export function revertEdit(documentId: string, userId: string): Promise<Document> {
-    return oneAtATime('photo-edit:' + documentId, () => revertEditNow(documentId, userId));
+    return withEditLock(documentId, () => revertEditNow(documentId, userId));
 }

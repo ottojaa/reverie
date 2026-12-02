@@ -43,8 +43,12 @@ export class RetryableJobError extends Error {
 }
 
 export class NonRetryableJobError extends Error {
-    constructor(message: string) {
+    /** A stable name for why the job failed, kept on the failed job's `result` and sent with its `job:failed` event. */
+    readonly code: string | undefined;
+
+    constructor(message: string, code?: string) {
         super(message);
         this.name = 'NonRetryableJobError';
+        this.code = code;
     }
 }

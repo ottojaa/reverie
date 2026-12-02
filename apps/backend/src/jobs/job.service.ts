@@ -92,11 +92,12 @@ export class JobService {
     /**
      * Mark job as failed
      */
-    async markJobFailed(jobId: string, errorMessage: string, attempts: number): Promise<ProcessingJob | undefined> {
+    async markJobFailed(jobId: string, errorMessage: string, attempts: number, code?: string): Promise<ProcessingJob | undefined> {
         return this.updateJobStatus(jobId, {
             status: 'failed',
             error_message: errorMessage,
             attempts,
+            ...(code !== undefined && { result: { code } }),
             completed_at: new Date(),
         });
     }

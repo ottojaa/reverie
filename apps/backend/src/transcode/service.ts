@@ -193,19 +193,19 @@ export async function transcodeDocument(
     if (document.deleted_at !== null) return { skipped: true, reason: 'document is in the trash' };
 
     if (await hasStoredSet(deps, document.file_hash)) {
-        await setTranscodeStatus(deps.db, documentId, 'complete');
+        await setTranscodeStatus(deps.db, documentId, 'complete', document.file_hash);
 
         return { shared: true };
     }
 
-    await setTranscodeStatus(deps.db, documentId, 'processing');
+    await setTranscodeStatus(deps.db, documentId, 'processing', document.file_hash);
 
     try {
         const result = await encodeAndStore(deps, document, report, options);
 
         if (result.skipped) return result;
 
-        await setTranscodeStatus(deps.db, documentId, 'complete');
+        await setTranscodeStatus(deps.db, documentId, 'complete', document.file_hash);
 
         return result;
     } catch (error) {

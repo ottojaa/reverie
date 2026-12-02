@@ -49,6 +49,7 @@ import {
     applyDocumentListOrder,
 } from '../../services/document-list-filters';
 import { loadMediaDates, summariseDocuments } from '../../services/document-summary';
+import { toEditedError } from '../../services/edit-errors';
 import { excludeTrashed } from '../../services/privacy';
 import { getTrashService } from '../../services/trash.service';
 import { getStorageService } from '../../services/storage.service';
@@ -535,6 +536,9 @@ export default async function (fastify: FastifyInstance) {
 
             const body = TrimVideoRequestSchema.parse(request.body);
 
+            // A trimmed video's shown file is a rendition: replacing it would leave the trim describing other content.
+            if (!body.saveAsCopy && document.original_file_path !== null) throw toEditedError(document.mime_type);
+
             const jobService = getJobService();
             const job = await jobService.createJob({
                 userId,
@@ -553,6 +557,7 @@ export default async function (fastify: FastifyInstance) {
                     end: body.end,
                     saveAsCopy: body.saveAsCopy,
                     sessionId: body.sessionId,
+                    mode: 'legacy',
                 },
                 job.id,
             );

@@ -14,7 +14,9 @@ interface UseVideoSaveOptions {
     onToggleEdit?: () => void;
 }
 
-export function useVideoSave({ document, start, end, saveAsCopy, onToggleEdit }: UseVideoSaveOptions) {
+export function useVideoSave({ document, start, end, saveAsCopy: wantsCopy, onToggleEdit }: UseVideoSaveOptions) {
+    // A trimmed video keeps its original: the server refuses to replace its file, so the only save is a copy.
+    const saveAsCopy = wantsCopy || document.is_edited;
     const [isSaving, setIsSaving] = useState(false);
     const queryClient = useQueryClient();
     const navigate = useNavigate();

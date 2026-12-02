@@ -1,9 +1,10 @@
-import { toPositionAgeSeconds, type Document, type DocumentPhotoMetadata, type DocumentVideoMetadata, type PhotoEdit } from '@reverie/shared';
+import { isVideoTrimRecipe, toPositionAgeSeconds, type Document, type DocumentPhotoMetadata, type DocumentVideoMetadata, type EditJob, type PhotoEdit, type VideoEdit } from '@reverie/shared';
 import type { Document as DbDocument, LlmResult, PhotoMetadata, VideoMetadata } from '../db/schema.js';
 import { formatDateOnly } from '../utils/date.js';
 import { resolveThumbnailUrls } from '../utils/thumbnail-urls.js';
 import type { FolderLocks } from './folder-locks.js';
-import { buildHlsMasterUrl } from './hls-url.js';
+import { buildHlsMasterUrl, buildOriginalHlsMasterUrl } from './hls-url.js';
+import { fetchLiveTrimJobId } from './video-trim-jobs.js';
 import { getStorageService } from './storage.service.js';
 
 // Detail-only (GET /documents/:id): pass `photoMeta ?? null` (and `videoMeta ?? null`) to include the
@@ -64,14 +65,18 @@ export async function serializeDocument(
         photo_metadata: photoMeta ? toDocumentPhotoMetadata(photoMeta) : null,
         video_metadata: videoMeta ? toDocumentVideoMetadata(videoMeta) : null,
         edit: await toPhotoEdit(doc),
+        video_edit: await toVideoEdit(doc),
+        edit_job: await toEditJob(doc),
     };
 }
 
-/** The kept original and recipe of an edited photo (detail only); null when the photo was not edited. */
+/** The kept original and recipe of an edited photo (detail only); null when the photo was not edited. A trimmed video's recipe is `video_edit`'s, never `edit`'s. */
 async function toPhotoEdit(doc: DbDocument): Promise<PhotoEdit | null> {
     const { original_file_path, original_file_hash, original_mime_type, edit_recipe, edited_at } = doc;
 
     if (original_file_path === null || original_file_hash === null || original_mime_type === null || edit_recipe === null || edited_at === null) return null;
+
+    if (isVideoTrimRecipe(edit_recipe)) return null;
 
     return {
         recipe: edit_recipe,
@@ -82,6 +87,33 @@ async function toPhotoEdit(doc: DbDocument): Promise<PhotoEdit | null> {
         original_file_hash,
         edited_at: edited_at.toISOString(),
     };
+}
+
+/** The kept original and trim of a trimmed video (detail only); null when the video was not trimmed. */
+async function toVideoEdit(doc: DbDocument): Promise<VideoEdit | null> {
+    const { original_file_path, original_file_hash, edit_recipe, edited_at } = doc;
+
+    if (original_file_path === null || original_file_hash === null || edit_recipe === null || edited_at === null) return null;
+
+    if (!isVideoTrimRecipe(edit_recipe)) return null;
+
+    return {
+        recipe: edit_recipe,
+        original_url: await getStorageService().getFileUrl(original_file_path),
+        original_hls_url: await buildOriginalHlsMasterUrl(original_file_hash),
+        original_duration_seconds: doc.original_duration_seconds,
+        original_file_hash,
+        edited_at: edited_at.toISOString(),
+    };
+}
+
+/** The trim of this video that is queued or running (detail only); null when there is none. */
+async function toEditJob(doc: DbDocument): Promise<EditJob | null> {
+    if (!doc.mime_type.startsWith('video/')) return null;
+
+    const jobId = await fetchLiveTrimJobId(doc.id);
+
+    return jobId === null ? null : { job_id: jobId };
 }
 
 /** `taken_at` as the API shows it; omitted when the row carries neither a listed value nor photo metadata. */

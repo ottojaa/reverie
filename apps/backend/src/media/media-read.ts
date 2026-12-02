@@ -34,15 +34,23 @@ function isMissingFile(error: unknown): boolean {
 interface ReadTarget {
     id: string;
     file_path: string;
-    /** Set on an edited photo: its EXIF is read from the original, never from the editor's rendering. */
+    /** Set on an edited document: its capture facts are read from the original, never from the rendition. */
     original_file_path: string | null;
     mime_type: string;
     camera_read_at: Date | null;
 }
 
+/**
+ * The file a document's capture facts are read from: the untouched original when the document was edited, never the
+ * rendition. A trimmed video can lose the tags that say when and where it was filmed, and a photo's rendering has no EXIF.
+ */
+export function toCaptureSourcePath(document: { file_path: string; original_file_path: string | null }): string {
+    return document.original_file_path ?? document.file_path;
+}
+
 async function readVideo(deps: MediaReadDeps, document: ReadTarget): Promise<MediaReadOutcome> {
     try {
-        await saveVideoProbe(deps.db, document.id, await deps.probeVideo(document.file_path, document.mime_type));
+        await saveVideoProbe(deps.db, document.id, await deps.probeVideo(toCaptureSourcePath(document), document.mime_type));
     } catch (error) {
         // A missing or unparseable file will not improve by retrying: mark it read with nothing found.
         if (!isMissingFile(error) && !(error instanceof VideoUnreadableError)) throw error;
@@ -74,7 +82,7 @@ async function readImage(deps: MediaReadDeps, document: ReadTarget): Promise<Med
     let buffer: Buffer;
 
     try {
-        buffer = await readFile(document.original_file_path ?? document.file_path);
+        buffer = await readFile(toCaptureSourcePath(document));
     } catch (error) {
         if (!isMissingFile(error)) throw error;
 
