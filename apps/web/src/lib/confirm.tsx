@@ -17,6 +17,8 @@ export interface ConfirmOptions {
     confirmText?: string;
     cancelText?: string;
     variant?: ButtonProps['variant'];
+    /** The question is about the selection: a click on it or its backdrop must not clear the selection. */
+    keepSelection?: boolean;
 }
 
 interface PendingConfirm extends ConfirmOptions {
@@ -80,7 +82,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         <ConfirmContext.Provider value={confirmFn}>
             {children}
             <AlertDialog open={!!pending} onOpenChange={handleOpenChange}>
-                <AlertDialogContent>
+                <AlertDialogContent keepSelection={pending?.keepSelection}>
                     <AlertDialogHeader>
                         <AlertDialogTitle>{pending?.title}</AlertDialogTitle>
                         {pending?.description && <AlertDialogDescription>{pending.description}</AlertDialogDescription>}

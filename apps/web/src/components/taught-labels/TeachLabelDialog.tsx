@@ -64,7 +64,7 @@ export function TeachLabelDialog({ documentIds, open, onOpenChange, onTaught }: 
     return (
         <>
             <Dialog open={open} onOpenChange={onOpenChange}>
-                <DialogContent className="sm:max-w-md">
+                <DialogContent className="sm:max-w-md" keepSelection>
                     <form onSubmit={handleSubmit} className="space-y-4">
                         <DialogHeader>
                             <DialogTitle>Teach a label</DialogTitle>
