@@ -31,6 +31,26 @@ function SectionLabel({ children }: { children: string }) {
     return <p className="px-2 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{children}</p>;
 }
 
+/** The Folders label with the button for a new top-level folder; the tree and its filter sit under it. */
+function FoldersHeader({ onNewFolder }: { onNewFolder: () => void }) {
+    return (
+        <div className="flex items-center justify-between">
+            <SectionLabel>Folders</SectionLabel>
+            <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground dark:hover:bg-sidebar-accent"
+                aria-label="New folder"
+                title="New folder"
+                onClick={onNewFolder}
+            >
+                <Plus className="size-[18px]" />
+            </Button>
+        </div>
+    );
+}
+
 function FolderSkeleton({ onNewFolder }: { onNewFolder: () => void }) {
     return (
         <>
@@ -139,7 +159,7 @@ export function Sidebar({ onClose, treeDragHandlersRef }: SidebarProps) {
 
                 {/* In a tall window only the folder tree scrolls, so Tools stay in reach however long it is; in a short one the whole list scrolls. */}
                 <div className="flex min-h-40 flex-1 flex-col gap-0.5 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-                    <SectionLabel>Folders</SectionLabel>
+                    <FoldersHeader onNewFolder={() => setNewFolderParent(null)} />
                     {isLoading ? (
                         <FolderSkeleton onNewFolder={() => setNewFolderParent(null)} />
                     ) : (

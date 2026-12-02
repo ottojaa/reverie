@@ -46,6 +46,17 @@ function highlightedAt(pathname: string, where: Where = {}): string[] {
 }
 
 describe('Sidebar entries', () => {
+    it('puts the one Folders label and the new-folder button on the same row', () => {
+        const view = mountAt('/browse');
+        const label = Array.from(document.querySelectorAll('p')).filter((p) => p.textContent === 'Folders');
+        const add = document.querySelectorAll('button[aria-label="New folder"]');
+
+        expect(label).toHaveLength(1);
+        expect(add).toHaveLength(1);
+        expect(label[0]?.parentElement).toBe(add[0]?.parentElement);
+        view.unmount();
+    });
+
     it('lists Library, Folders and Tools in order, with no Favourites', () => {
         const view = mountAt('/browse');
         const text = document.body.textContent ?? '';

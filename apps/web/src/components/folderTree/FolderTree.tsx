@@ -27,25 +27,6 @@ interface FolderTreeProps {
     onClose?: (() => void) | undefined;
 }
 
-function FolderTreeHeader({ onNewFolder }: { onNewFolder: () => void }) {
-    return (
-        <div className="flex items-center justify-between pl-0.5">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Folders</h2>
-            <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground dark:hover:bg-sidebar-accent"
-                aria-label="New folder"
-                title="New folder"
-                onClick={onNewFolder}
-            >
-                <Plus className="size-[18px]" />
-            </Button>
-        </div>
-    );
-}
-
 /** A line that slides in under the filter when nothing matches it. */
 function NoMatches({ isShown }: { isShown: boolean }) {
     return (
@@ -149,7 +130,6 @@ export function FolderTree({ tree, currentId, dragHandlersRef, onNewFolder, onCl
 
     return (
         <div className="flex shrink-0 flex-col gap-1.5">
-            <FolderTreeHeader onNewFolder={() => onNewFolder(null)} />
             <FolderFilterInput value={query} onChange={setQuery} />
             <NoMatches isShown={isFiltering && rows.length === 0} />
             <FolderRows rows={rows} />
