@@ -41,6 +41,8 @@ interface UseDocumentsOptions {
     processing?: boolean | undefined;
     /** With `kind`: order for a cover, screenshots and screen recordings last. Leave out for a list by date. */
     preview?: boolean | undefined;
+    /** Photos and videos together, by date taken: what the Library's "Latest photos and videos" shows. */
+    media?: boolean | undefined;
 }
 
 /** The query string of `GET /documents`: `kind` is sent only when set, so an omitted kind is exactly today's request. */
@@ -58,6 +60,8 @@ export function toDocumentListParams(options: UseDocumentsOptions): Record<strin
     if (options.processing) params.processing = 'true';
 
     if (options.preview) params.preview = 'true';
+
+    if (options.media) params.media = 'true';
 
     return params;
 }

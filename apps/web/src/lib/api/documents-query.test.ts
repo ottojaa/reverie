@@ -36,6 +36,11 @@ describe('per-tab queries', () => {
         expect(toDocumentListParams({ folderId: 'f1' })).not.toHaveProperty('processing');
     });
 
+    it('asks for photos and videos together only when told to', () => {
+        expect(toDocumentListParams({ media: true, limit: 9 })).toMatchObject({ media: 'true', limit: '9' });
+        expect(toDocumentListParams({ limit: 9 })).not.toHaveProperty('media');
+    });
+
     it('puts the kind in the query key, so each tab keeps its own pages', () => {
         const all = infiniteDocumentsKey(toInfiniteDocumentsOptions({ folderId: 'f1' }));
         const photos = infiniteDocumentsKey(toInfiniteDocumentsOptions({ folderId: 'f1', kind: 'image' }));
