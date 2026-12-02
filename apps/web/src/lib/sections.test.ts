@@ -46,7 +46,7 @@ describe('useUpdateFolder', () => {
         expect(await afterUpdate({ name: 'New name' })).toEqual(['favourites', 'search', 'sections']);
     });
 
-    it('leaves the lists alone when only the icon changes', async () => {
+    it('refreshes only the tree and favourites when only the icon changes', async () => {
         expect(await afterUpdate({ emoji: 'star' })).toEqual(['favourites', 'sections']);
     });
 });
