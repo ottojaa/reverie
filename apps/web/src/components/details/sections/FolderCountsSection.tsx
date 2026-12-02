@@ -18,31 +18,34 @@ export function FolderCountsSection({ folder }: FolderSectionProps) {
     if (folder.locked) return null;
 
     return (
-        <DetailsSection isRuled className="grid grid-cols-3 gap-x-2 gap-y-2.5 space-y-0">
-            {COUNTS.map(({ kind, label }) => {
-                const count = folder.kind_counts[kind];
-                const cell = <MetaCell label={label} value={count.toLocaleString()} />;
+        <DetailsSection isRuled>
+            {/* The grid reaches 8px into the section's padding so each hover box has room around its text, and none touches the next label. */}
+            <div className="-mx-2 grid grid-cols-3 gap-x-1">
+                {COUNTS.map(({ kind, label }) => {
+                    const count = folder.kind_counts[kind];
+                    const cell = <MetaCell label={label} value={count.toLocaleString()} />;
 
-                if (count === 0)
+                    if (count === 0)
+                        return (
+                            <div key={kind} className="px-2 py-1">
+                                {cell}
+                            </div>
+                        );
+
                     return (
-                        <div key={kind} className="-mx-2 px-2 py-1">
+                        <Link
+                            key={kind}
+                            to="/browse/$sectionId"
+                            params={{ sectionId: folder.id }}
+                            search={{ kind }}
+                            aria-label={`${label}: ${count.toLocaleString()}, open`}
+                            className="min-w-0 rounded-md px-2 py-1 transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
+                        >
                             {cell}
-                        </div>
+                        </Link>
                     );
-
-                return (
-                    <Link
-                        key={kind}
-                        to="/browse/$sectionId"
-                        params={{ sectionId: folder.id }}
-                        search={{ kind }}
-                        aria-label={`${label}: ${count.toLocaleString()}, open`}
-                        className="-mx-2 min-w-0 rounded-md px-2 py-1 transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
-                    >
-                        {cell}
-                    </Link>
-                );
-            })}
+                })}
+            </div>
         </DetailsSection>
     );
 }
