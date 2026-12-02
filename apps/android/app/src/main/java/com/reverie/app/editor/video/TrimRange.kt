@@ -28,6 +28,14 @@ object TrimMath {
     /** The server checks a recipe's end against the duration rounded up to a whole millisecond. */
     fun durationMs(seconds: Double): Long = ceil(seconds * 1000).toLong()
 
+    /**
+     * Where Play must seek first, or null to play on from where the preview is. The kept part plays from its start
+     * whenever a handle was dragged since the last Play (the preview then sits on the dragged moment, which after
+     * the end handle is its last second) or the preview is outside the kept part.
+     */
+    fun playFromMs(positionMs: Long, range: TrimRange, draggedSincePlay: Boolean): Long? =
+        if (draggedSincePlay || positionMs !in range.startMs until range.endMs) range.startMs else null
+
     /** The shortest range for a video of [durationMs]: a video shorter than the minimum can only be kept whole. */
     fun minLengthMs(durationMs: Long): Long = minOf(MIN_LENGTH_MS, durationMs)
 

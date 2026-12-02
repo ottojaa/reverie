@@ -3,6 +3,7 @@ package com.reverie.app.editor.video
 import com.reverie.app.editor.recipe.VideoTrimRecipe
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -99,5 +100,31 @@ class TrimMathTest {
         assertEquals("0:04.2", formatTrimTime(4_299))
         assertEquals("1:05.3", formatTrimTime(65_300))
         assertEquals("12:00.0", formatTrimTime(720_000))
+    }
+
+    @Test
+    fun `play after dragging the end handle starts the kept part from its start`() {
+        val range = TrimRange(10_000, 40_000)
+
+        // The end handle was dragged: the preview sits on the last second, which is inside the kept part.
+        assertEquals(10_000L, TrimMath.playFromMs(39_900, range, draggedSincePlay = true))
+    }
+
+    @Test
+    fun `play after dragging the start handle starts from the start too`() {
+        assertEquals(10_000L, TrimMath.playFromMs(10_000, TrimRange(10_000, 40_000), draggedSincePlay = true))
+    }
+
+    @Test
+    fun `play after a pause with no drag goes on from where it paused`() {
+        assertNull(TrimMath.playFromMs(25_000, TrimRange(10_000, 40_000), draggedSincePlay = false))
+    }
+
+    @Test
+    fun `play with the preview outside the kept part starts from the start`() {
+        val range = TrimRange(10_000, 40_000)
+
+        assertEquals(10_000L, TrimMath.playFromMs(0, range, draggedSincePlay = false))
+        assertEquals(10_000L, TrimMath.playFromMs(40_000, range, draggedSincePlay = false))
     }
 }

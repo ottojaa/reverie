@@ -37,6 +37,7 @@ import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import com.reverie.app.di.AuthedOkHttpEntryPoint
+import com.reverie.app.editor.video.TrimMath
 import com.reverie.app.editor.video.TrimRange
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.delay
@@ -70,6 +71,7 @@ fun TrimPreview(url: String, range: TrimRange, scrubMs: Long?, modifier: Modifie
     var playing by remember(player) { mutableStateOf(false) }
     var failed by remember(player) { mutableStateOf(false) }
     val currentRange by rememberUpdatedState(range)
+    var draggedSincePlay by remember(player) { mutableStateOf(false) }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -90,6 +92,7 @@ fun TrimPreview(url: String, range: TrimRange, scrubMs: Long?, modifier: Modifie
 
     LaunchedEffect(player, scrubMs) {
         val at = scrubMs ?: return@LaunchedEffect
+        draggedSincePlay = true
         player.pause()
         player.seekTo(at)
     }
@@ -118,7 +121,8 @@ fun TrimPreview(url: String, range: TrimRange, scrubMs: Long?, modifier: Modifie
         }
         PlayButton(playing) {
             if (playing) return@PlayButton player.pause()
-            if (player.currentPosition !in range.startMs until range.endMs) player.seekTo(range.startMs)
+            TrimMath.playFromMs(player.currentPosition, range, draggedSincePlay)?.let(player::seekTo)
+            draggedSincePlay = false
             player.play()
         }
     }
