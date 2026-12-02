@@ -31,7 +31,10 @@ class TrimmerScreenshotTest {
 
     @Test fun unedited() = paparazzi.snapshotTrimmer(edited = false, range = TrimRange(0, LONG_MS))
 
-    @Test fun editedReopened() = paparazzi.snapshotTrimmer(edited = true, range = TrimRange(754_300, 1_241_800))
+    // A reopened trim: the handles sit where the saved trim is, so there is nothing to save.
+    @Test fun editedReopened() = TrimRange(754_300, 1_241_800).let { saved ->
+        paparazzi.snapshotTrimmer(edited = true, range = saved, opened = saved)
+    }
 
     @Test fun savedStateWhileSaving() = paparazzi.snapshotTrimmer(edited = true, range = TrimRange(754_300, 1_241_800), saving = true)
 
@@ -69,13 +72,19 @@ class TrimmerLargeTextScreenshotTest {
 /** A 30-minute original, as long as the times can get in practice. */
 private const val LONG_MS = 1_800_200L
 
-private fun video(edited: Boolean) = OpenedVideo(
-    baseFileHash = "h", durationMs = LONG_MS, range = TrimRange(0, LONG_MS), isEdited = edited, previewUrl = "", previewIsStream = false,
+private fun video(edited: Boolean, opened: TrimRange) = OpenedVideo(
+    baseFileHash = "h", durationMs = LONG_MS, range = opened, isEdited = edited, previewUrl = "", previewIsStream = false,
     filmstripVersion = "v", trimRunning = false,
 )
 
-private fun Paparazzi.snapshotTrimmer(edited: Boolean, range: TrimRange, saving: Boolean = false, dialog: TrimmerDialog? = null) {
-    val state = TrimmerUiState(load = TrimmerLoad.Ready, video = video(edited), range = range, saving = saving, dialog = dialog)
+private fun Paparazzi.snapshotTrimmer(
+    edited: Boolean,
+    range: TrimRange,
+    opened: TrimRange = TrimRange(0, LONG_MS),
+    saving: Boolean = false,
+    dialog: TrimmerDialog? = null,
+) {
+    val state = TrimmerUiState(load = TrimmerLoad.Ready, video = video(edited, opened), range = range, saving = saving, dialog = dialog)
     snapshot {
         Dark {
             TrimmerContent(state, filmstrip = strip(), actions = TrimmerActions(), preview = { modifier ->

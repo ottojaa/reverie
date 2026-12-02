@@ -71,6 +71,7 @@ class TrimJobFollower(
     private val jobEvents: DocumentJobEvents,
     private val scope: CoroutineScope,
     private val pollInterval: Duration = POLL_INTERVAL,
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     @Inject
     constructor(
@@ -95,7 +96,10 @@ class TrimJobFollower(
     /** The state of the trim of each document that has one (or just had one that failed or made a copy). */
     val states: StateFlow<Map<String, TrimJobState>> = _states.asStateFlow()
 
-    private val following = mutableMapOf<String, Pair<String, Job>>()
+    private class Following(val jobId: String, val triggers: Channel<Unit>, var job: Job? = null)
+
+    private val following = mutableMapOf<String, Following>()
+    private val settledAt = mutableMapOf<String, Long>()
 
     /**
      * Starts following [jobId], the trim of [documentId]. Following the same job again does nothing, so the
@@ -104,22 +108,50 @@ class TrimJobFollower(
      */
     @Synchronized
     fun follow(documentId: String, jobId: String) {
-        if (following[documentId]?.first == jobId) return
-        following.remove(documentId)?.second?.cancel()
+        if (following[documentId]?.jobId == jobId) return
+        following.remove(documentId)?.job?.cancel()
+        settledAt -= documentId
         _states.update { it + (documentId to TrimJobState.Pending(jobId)) }
-        following[documentId] = jobId to scope.launch { run(documentId, jobId) }
+        val entry = Following(jobId, Channel(Channel.CONFLATED))
+        following[documentId] = entry
+        entry.job = scope.launch { run(documentId, entry) }
+    }
+
+    /**
+     * The viewer read [documentId] and it has no trim running. If the follower still holds a pending one, an event
+     * may have been lost (the job ended before the room was joined): ask the server again.
+     */
+    @Synchronized
+    fun recheck(documentId: String) {
+        following[documentId]?.triggers?.trySend(Unit)
     }
 
     /** The viewer has shown or used a state that does not follow a running job. */
+    @Synchronized
     fun dismiss(documentId: String) {
+        settledAt -= documentId
         _states.update { states -> if (states[documentId] is TrimJobState.Pending) states else states - documentId }
     }
 
-    private suspend fun run(documentId: String, jobId: String) {
+    /**
+     * Drops the outcomes that settled more than [OUTCOME_LIFETIME] ago and were never shown, so one that settled while
+     * no viewer was open does not turn up much later.
+     */
+    @Synchronized
+    fun dismissStale() {
+        val limit = now() - OUTCOME_LIFETIME_MS
+        val stale = settledAt.filterValues { it < limit }.keys
+        if (stale.isEmpty()) return
+        settledAt -= stale
+        _states.update { it - stale }
+    }
+
+    private suspend fun run(documentId: String, entry: Following) {
+        val jobId = entry.jobId
         // Events only reach a client that joined the document's room, and the viewer's room ends with the viewer.
         val room = jobEvents.subscribeDocument(documentId)
         try {
-            val outcome = awaitOutcome(jobId)
+            val outcome = awaitOutcome(jobId, entry.triggers)
             reload(documentId)
             finish(documentId, jobId, outcome)
         } finally {
@@ -128,8 +160,7 @@ class TrimJobFollower(
     }
 
     /** Returns how the job ended, or null when it ended leaving nothing to show. */
-    private suspend fun awaitOutcome(jobId: String): TrimJobState? = coroutineScope {
-        val triggers = Channel<Unit>(Channel.CONFLATED)
+    private suspend fun awaitOutcome(jobId: String, triggers: Channel<Unit>): TrimJobState? = coroutineScope {
         val watchers = launch {
             launch { jobEvents.events.filter { it.settles(jobId) }.collect { triggers.trySend(Unit) } }
             launch { jobEvents.connected.drop(1).filter { it }.collect { triggers.trySend(Unit) } }
@@ -190,8 +221,9 @@ class TrimJobFollower(
 
     @Synchronized
     private fun finish(documentId: String, jobId: String, outcome: TrimJobState?) {
-        if (following[documentId]?.first != jobId) return
+        if (following[documentId]?.jobId != jobId) return
         following.remove(documentId)
+        if (outcome == null) settledAt -= documentId else settledAt[documentId] = now()
         _states.update { if (outcome == null) it - documentId else it + (documentId to outcome) }
     }
 
@@ -207,6 +239,9 @@ class TrimJobFollower(
         /** The job code the server gives a trim that lost a race with another change of the video. */
         const val EDIT_CONFLICT_CODE = "edit_conflict"
         private val POLL_INTERVAL = 5.seconds
+
+        /** How long an outcome waits for a viewer to show it. */
+        const val OUTCOME_LIFETIME_MS = 60_000L
     }
 
     private sealed interface Look {

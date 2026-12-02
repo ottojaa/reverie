@@ -79,7 +79,8 @@ class TrimJobFollowerTest {
     private class Harness(scope: TestScope) {
         val source = FakeSource()
         val events = FakeJobEvents()
-        val follower = TrimJobFollower(source, events, scope.backgroundScope, pollInterval = 5.seconds)
+        var clock = 0L
+        val follower = TrimJobFollower(source, events, scope.backgroundScope, pollInterval = 5.seconds, now = { clock })
         val state get() = follower.states.value["doc-1"]
     }
 
@@ -285,5 +286,61 @@ class TrimJobFollowerTest {
         runCurrent()
         h.follower.dismiss("doc-1")
         assertEquals(TrimJobState.Pending("job-2"), h.state)
+    }
+
+    @Test
+    fun `a viewer that sees no trim running settles a job whose event was lost`() = runTest {
+        val h = Harness(this)
+        h.source.set(JobStatus.PROCESSING)
+        h.follower.follow("doc-1", "job-1")
+        runCurrent()
+
+        // The job ends, but the event never arrives: the socket is up and nothing else wakes the follower.
+        h.source.set(JobStatus.COMPLETE)
+        runCurrent()
+        assertEquals(TrimJobState.Pending("job-1"), h.state)
+
+        h.follower.recheck("doc-1")
+        runCurrent()
+
+        assertNull(h.state)
+        assertEquals(listOf("doc-1"), h.source.reloaded)
+    }
+
+    @Test
+    fun `a recheck of a job still running keeps it pending, and of an unfollowed document does nothing`() = runTest {
+        val h = Harness(this)
+        h.follower.recheck("doc-1")
+        runCurrent()
+        assertTrue(h.source.looks.isEmpty())
+
+        h.source.set(JobStatus.PROCESSING)
+        h.follower.follow("doc-1", "job-1")
+        runCurrent()
+        h.follower.recheck("doc-1")
+        runCurrent()
+
+        assertEquals(2, h.source.looks.size)
+        assertEquals(TrimJobState.Pending("job-1"), h.state)
+    }
+
+    @Test
+    fun `an outcome nobody showed is dropped once it is stale, a fresh one and a running job stay`() = runTest {
+        val h = Harness(this)
+        h.source.set(JobStatus.FAILED)
+        h.follower.follow("doc-1", "job-1")
+        runCurrent()
+        h.clock = TrimJobFollower.OUTCOME_LIFETIME_MS - 1
+        h.follower.dismissStale()
+        assertEquals(TrimJobState.Failed, h.state)
+
+        h.clock = TrimJobFollower.OUTCOME_LIFETIME_MS + 1
+        h.source.set(JobStatus.PROCESSING)
+        h.follower.follow("doc-2", "job-2")
+        runCurrent()
+        h.follower.dismissStale()
+
+        assertNull(h.state)
+        assertEquals(TrimJobState.Pending("job-2"), h.follower.states.value["doc-2"])
     }
 }

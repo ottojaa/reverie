@@ -17,6 +17,7 @@ import com.reverie.app.data.local.PrivateDataPurger
 import com.reverie.app.data.local.PrivateDocumentStore
 import com.reverie.app.data.local.toCacheableEntities
 import com.reverie.app.di.IoDispatcher
+import com.reverie.app.editor.recipe.VideoTrimRecipe
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -328,6 +329,19 @@ class DocumentRepository @Inject constructor(
     /** Reads [id] again after a server-side edit (a video trim) ended, and shows the result everywhere. */
     suspend fun fetchEditedDocument(id: String) = withContext(io) {
         absorbEdited(documentsApi.get(id))
+    }
+
+    /**
+     * Asks the server to cut [recipe] out of the video; returns the job's id. Throws [VideoChangedException] when the
+     * video is no longer the file [baseFileHash] names, or a trim is already running.
+     */
+    suspend fun saveVideoTrim(id: String, recipe: VideoTrimRecipe, baseFileHash: String, asCopy: Boolean): String = withContext(io) {
+        documentsApi.saveVideoTrim(id, recipe, baseFileHash, asCopy)
+    }
+
+    /** The server's strip of [count] frames of the video as one JPEG; [version] pins it to the original it was cut from. */
+    suspend fun fetchFilmstrip(id: String, count: Int, version: String): ByteArray = withContext(io) {
+        documentsApi.filmstrip(id, count, version)
     }
 
     /** Brings back the original of an edited photo or video. Throws what [DocumentsApi.revertEdit] throws. */

@@ -107,6 +107,9 @@ class DocumentViewModel @Inject constructor(
     /** The viewer has shown how a trim ended. */
     fun dismissTrimState(id: String) = trimJobs.dismiss(id)
 
+    /** Drops trim outcomes nobody showed in time. */
+    fun dismissStaleTrimStates() = trimJobs.dismissStale()
+
     // Documents the server refused with FOLDER_LOCKED (document id -> the lock that guards it), so
     // the page can offer an unlock instead of an endless spinner.
     private val _lockedDocuments = MutableStateFlow<Map<String, String>>(emptyMap())
@@ -223,9 +226,15 @@ class DocumentViewModel @Inject constructor(
     private fun refresh(id: String) {
         viewModelScope.launch {
             runCatching { documentRepository.fetchDocument(id) }
-                .onSuccess { dto -> dto.edit_job?.let { trimJobs.follow(id, it.job_id) } }
+                .onSuccess { dto -> followTrimOf(id, dto) }
                 .onFailure { onFetchFailed(id, it) }
         }
+    }
+
+    /** A running trim is followed; no trim running settles one the follower still thinks is pending. */
+    private fun followTrimOf(id: String, dto: DocumentDto) {
+        val job = dto.edit_job ?: return trimJobs.recheck(id)
+        trimJobs.follow(id, job.job_id)
     }
 
     private fun absoluteUrls(urls: SignedUrls): SignedUrls =

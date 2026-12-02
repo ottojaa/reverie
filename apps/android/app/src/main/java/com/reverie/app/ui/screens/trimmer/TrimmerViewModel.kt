@@ -6,7 +6,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.reverie.app.data.api.DocumentsApi
 import com.reverie.app.data.api.ReverieApiException
 import com.reverie.app.data.api.ServerUrlProvider
 import com.reverie.app.data.api.VideoChangedException
@@ -36,7 +35,6 @@ import javax.inject.Inject
 @HiltViewModel
 class TrimmerViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val documentsApi: DocumentsApi,
     private val documents: DocumentRepository,
     private val trimJobs: TrimJobFollower,
     private val serverUrls: ServerUrlProvider,
@@ -82,7 +80,7 @@ class TrimmerViewModel @Inject constructor(
     }
 
     private suspend fun fetchFilmstrip(video: OpenedVideo): ImageBitmap? = try {
-        val bytes = documentsApi.filmstrip(documentId, FILMSTRIP_FRAMES, video.filmstripVersion)
+        val bytes = documents.fetchFilmstrip(documentId, FILMSTRIP_FRAMES, video.filmstripVersion)
         withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }
     } catch (e: CancellationException) {
         throw e
@@ -153,7 +151,7 @@ class TrimmerViewModel @Inject constructor(
     private fun trim(decision: TrimDecision.Trim, asCopy: Boolean) {
         val video = _state.value.video ?: return
         launchSaving {
-            val jobId = documentsApi.saveVideoTrim(documentId, decision.recipe, video.baseFileHash, asCopy)
+            val jobId = documents.saveVideoTrim(documentId, decision.recipe, video.baseFileHash, asCopy)
             trimJobs.follow(documentId, jobId)
         }
     }

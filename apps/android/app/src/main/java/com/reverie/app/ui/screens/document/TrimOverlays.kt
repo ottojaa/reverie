@@ -59,9 +59,13 @@ fun TrimmingOverlay(modifier: Modifier = Modifier) {
     }
 }
 
+/** The outcome to tell about while [currentId] shows: only its own, and never a running trim. */
+internal fun outcomeToShow(states: Map<String, TrimJobState>, currentId: String): TrimJobState? =
+    states[currentId]?.takeUnless { it is TrimJobState.Pending }
+
 /**
- * Tells how a trim ended, once: a copy opens, a failed or dropped trim says so in the snackbar. A copy is opened
- * only from the video it was cut from, so a copy that finished while another video was showing is not forced on the user.
+ * Tells how a trim ended, once, while the video it belongs to shows: a copy opens, a failed or dropped trim says so in
+ * the snackbar. An outcome of another video waits for that video, and is dropped when nobody shows it in time.
  */
 @Composable
 internal fun TrimOutcomes(
@@ -74,14 +78,14 @@ internal fun TrimOutcomes(
     val scope = rememberCoroutineScope()
     val open by rememberUpdatedState(onOpenCopy)
     LaunchedEffect(states, currentId) {
-        for ((id, state) in states) {
-            when (state) {
-                is TrimJobState.Pending -> continue
-                is TrimJobState.Copied -> if (id == currentId) open(state.newDocumentId)
-                TrimJobState.Failed -> scope.launch { snackbar.showSnackbar(TRIM_FAILED_MESSAGE) }
-                TrimJobState.Conflict -> scope.launch { snackbar.showSnackbar(TRIM_CONFLICT_MESSAGE) }
-            }
-            viewModel.dismissTrimState(id)
+        viewModel.dismissStaleTrimStates()
+        val state = outcomeToShow(viewModel.trimStates.value, currentId) ?: return@LaunchedEffect
+        when (state) {
+            is TrimJobState.Copied -> open(state.newDocumentId)
+            TrimJobState.Failed -> scope.launch { snackbar.showSnackbar(TRIM_FAILED_MESSAGE) }
+            TrimJobState.Conflict -> scope.launch { snackbar.showSnackbar(TRIM_CONFLICT_MESSAGE) }
+            is TrimJobState.Pending -> return@LaunchedEffect
         }
+        viewModel.dismissTrimState(currentId)
     }
 }
