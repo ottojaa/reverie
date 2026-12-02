@@ -1,3 +1,4 @@
+import { FavouriteStar } from '@/components/favourites/StarBadge';
 import { cn } from '@/lib/utils';
 import type { CollectionSearchResult } from '@reverie/shared';
 import { Folder } from 'lucide-react';
@@ -37,7 +38,10 @@ export const CollectionResultItem = memo(function CollectionResultItem({ result,
             </div>
 
             <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-foreground">{result.name}</p>
+                <div className="flex min-w-0 items-center gap-1.5">
+                    <p className="truncate text-sm font-medium text-foreground">{result.name}</p>
+                    <FavouriteStar type="folder" id={result.id} size="sm" />
+                </div>
 
                 {result.snippet ? (
                     <p

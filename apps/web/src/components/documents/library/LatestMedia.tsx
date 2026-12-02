@@ -1,3 +1,4 @@
+import { FavouriteStar } from '@/components/favourites/StarBadge';
 import { cn } from '@/lib/utils';
 import type { Document } from '@reverie/shared';
 import { Link } from '@tanstack/react-router';
@@ -46,6 +47,7 @@ function MediaTile({ document }: { document: Document }) {
             className={cn('group relative block aspect-square overflow-hidden rounded-lg outline-none', 'focus-visible:ring-2 focus-visible:ring-primary')}
         >
             <DocumentThumbnail document={document} variant="tile" size="md" />
+            <FavouriteStar type="document" id={document.id} size="sm" className="absolute top-1.5 right-1.5 z-10" />
         </Link>
     );
 }

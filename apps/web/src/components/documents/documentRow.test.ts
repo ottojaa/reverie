@@ -17,6 +17,7 @@ vi.mock('@tanstack/react-router', () => ({
     Link: ({ to: _, params: __, preload: ___, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & Record<string, unknown>) =>
         createElement('a', { ...props, href: '#' }),
 }));
+vi.mock('@/lib/api/favourites', async () => (await import('../../testing/favourites')).noFavourites);
 vi.mock('@/lib/hooks/useIsMobile', () => ({ useIsMobile: () => state.isMobile }));
 vi.mock('@/lib/hooks/useConfirmedDelete', () => ({ useConfirmedDelete: () => state.deleted }));
 vi.mock('@/lib/hooks/usePrefetchDocument', () => ({ usePrefetchDocument: () => () => {} }));
@@ -158,7 +159,7 @@ describe('a document row on a touch screen', () => {
 
         await press(actionsButton(0));
 
-        expect(menu()?.textContent).toBe('DownloadRenameMove to…Delete');
+        expect(menu()?.textContent).toBe('DownloadRenameMove to…Add to favouritesDelete');
         expect(selected()).toEqual(['doc-1']);
     });
 
@@ -213,7 +214,7 @@ describe('a document row with a mouse', () => {
 
         await fire(linkAt(0), new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
 
-        expect(menu()?.textContent).toBe('DownloadRenameMove to…Delete');
+        expect(menu()?.textContent).toBe('DownloadRenameMove to…Add to favouritesDelete');
     });
 
     it('moves the whole selection from the right-click menu', async () => {

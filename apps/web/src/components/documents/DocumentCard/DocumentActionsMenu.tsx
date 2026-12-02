@@ -2,9 +2,10 @@ import { Button } from '@/components/ui/button';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { MenuItems, type MenuEntry } from '@/components/ui/MenuItems';
+import { useFavouriteAction } from '@/lib/api/favourites';
 import type { useDocumentInteraction } from '@/lib/hooks/useDocumentInteraction';
 import type { Document } from '@reverie/shared';
-import { Download, FolderInput, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { Download, FolderInput, MoreHorizontal, Pencil, Star, Trash2 } from 'lucide-react';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 
 import { MoveToFolderDialog } from './MoveToFolderDialog';
@@ -26,10 +27,13 @@ export function DocumentActionsMenu({ document, interaction, isButtonOnly = fals
     const [renameOpen, setRenameOpen] = useState(false);
     // Noted when Move is chosen: a menu is outside the document list, so the click that picks an item also clears the selection.
     const [moveIds, setMoveIds] = useState<string[] | null>(null);
+    // Like Move to…, it acts on the whole selection when this document is in it.
+    const favourite = useFavouriteAction(interaction.targetIds.map((id) => ({ type: 'document', id })));
     const entries: MenuEntry[] = [
         { label: 'Download', icon: Download, onSelect: interaction.handleDownload },
         { label: 'Rename', icon: Pencil, onSelect: () => setRenameOpen(true) },
         { label: 'Move to…', icon: FolderInput, onSelect: () => setMoveIds(interaction.targetIds) },
+        { label: favourite.label, icon: Star, onSelect: favourite.toggle },
         { label: 'Delete', icon: Trash2, onSelect: interaction.handleDelete, isDestructive: true },
     ];
 

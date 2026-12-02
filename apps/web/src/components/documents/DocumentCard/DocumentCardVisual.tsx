@@ -1,3 +1,4 @@
+import { FavouriteStar } from '@/components/favourites/StarBadge';
 import { cn } from '@/lib/utils';
 import type { Document } from '@reverie/shared';
 import { memo } from 'react';
@@ -39,6 +40,7 @@ export const DocumentCardVisual = memo(function DocumentCardVisual({
                 {isSelected && <div className="z-10 pointer-events-none absolute inset-0 rounded-md bg-primary/12 dark:bg-primary/15" aria-hidden />}
 
                 <DocumentThumbnail document={document} />
+                <FavouriteStar type="document" id={document.id} className="absolute top-2 right-2 z-10" />
                 <DocumentInfoFooter document={document} />
             </div>
 

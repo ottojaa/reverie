@@ -1,10 +1,11 @@
 import { TeachLabelDialog } from '@/components/taught-labels/TeachLabelDialog';
 import { Button } from '@/components/ui/button';
+import { useFavouriteAction } from '@/lib/api/favourites';
 import { buildDownloadUrl } from '@/lib/commonhelpers';
 import { cn } from '@/lib/utils';
 import { toDownloadName, type Document } from '@reverie/shared';
 import { useRouter } from '@tanstack/react-router';
-import { ArrowLeft, Download, Edit3, Images, Pencil, Tag } from 'lucide-react';
+import { ArrowLeft, Download, Edit3, Images, Pencil, Star, Tag } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useCallback, useState } from 'react';
 import { InsightTitle } from './insights/InsightTitle';
@@ -29,6 +30,8 @@ export function ViewerToolbar({ document, fileUrl, isInsightsOpen, onToggleInsig
     const [isTeachOpen, setIsTeachOpen] = useState(false);
     const isImage = document.mime_type.startsWith('image/');
     const isTextLike = document.mime_type.startsWith('text/') || document.mime_type === 'application/json';
+
+    const favourite = useFavouriteAction([{ type: 'document', id: document.id }]);
 
     const handleDownload = useCallback(() => {
         if (!fileUrl) return;
@@ -97,6 +100,19 @@ export function ViewerToolbar({ document, fileUrl, isInsightsOpen, onToggleInsig
                         <TeachLabelDialog documentIds={[document.id]} open={isTeachOpen} onOpenChange={setIsTeachOpen} />
                     </>
                 )}
+
+                {/* Favourite */}
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={favourite.toggle}
+                    title={favourite.label}
+                    aria-label={favourite.label}
+                    aria-pressed={favourite.isStarred}
+                    className="text-muted-foreground"
+                >
+                    <Star className={cn('size-4 transition-colors', favourite.isStarred && 'fill-current text-foreground')} />
+                </Button>
 
                 {/* Download */}
                 {fileUrl && (

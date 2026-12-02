@@ -5,14 +5,25 @@ import { MenuItems, type MenuEntry } from '@/components/ui/MenuItems';
 import { isInheritedPrivate } from '@/lib/folders/privacy.js';
 import { cn } from '@/lib/utils';
 import type { FolderWithChildren } from '@reverie/shared';
-import { FolderPlus, Lock, LockOpen, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { FolderPlus, Lock, LockOpen, MoreHorizontal, Pencil, Star, Trash2 } from 'lucide-react';
 import { type ComponentProps, type ReactNode } from 'react';
 
 export interface FolderRowActions {
-    onNewFolder: (parentId: string) => void;
+    /** Left out where there is no way to create a folder (the Favourites view): the entry is not offered. */
+    onNewFolder?: (parentId: string) => void;
     onEdit: (folder: FolderWithChildren) => void;
     onTogglePrivate: (folder: FolderWithChildren) => void;
     onDelete: (folder: FolderWithChildren) => void;
+    isFavourite: (folder: FolderWithChildren) => boolean;
+    onToggleFavourite: (folder: FolderWithChildren) => void;
+}
+
+function toFavouriteEntry(folder: FolderWithChildren, actions: FolderRowActions): MenuEntry {
+    return {
+        label: actions.isFavourite(folder) ? 'Remove from favourites' : 'Add to favourites',
+        icon: Star,
+        onSelect: () => actions.onToggleFavourite(folder),
+    };
 }
 
 function toPrivateEntry(folder: FolderWithChildren, actions: FolderRowActions): MenuEntry {
@@ -26,12 +37,14 @@ function toPrivateEntry(folder: FolderWithChildren, actions: FolderRowActions): 
 
 /** The row's actions, with the destructive one last. A locked folder cannot be added into. */
 function toMenuEntries(folder: FolderWithChildren, actions: FolderRowActions): MenuEntry[] {
-    const newFolder = { label: 'New folder inside', icon: FolderPlus, onSelect: () => actions.onNewFolder(folder.id) };
+    const { onNewFolder } = actions;
+    const newFolder = onNewFolder && { label: 'New folder inside', icon: FolderPlus, onSelect: () => onNewFolder(folder.id) };
 
     return [
-        ...(folder.locked ? [] : [newFolder]),
+        ...(folder.locked || !newFolder ? [] : [newFolder]),
         { label: 'Edit', icon: Pencil, onSelect: () => actions.onEdit(folder) },
         toPrivateEntry(folder, actions),
+        toFavouriteEntry(folder, actions),
         { label: 'Delete', icon: Trash2, onSelect: () => actions.onDelete(folder), isDestructive: true },
     ];
 }

@@ -123,6 +123,9 @@ export function useUpdateFolder() {
             if (isRelisting) queryClient.invalidateQueries({ queryKey: ['documents'] });
 
             if (isRelisting || data.name !== undefined) queryClient.invalidateQueries({ queryKey: ['search'] });
+
+            // The Favourites view shows the folder's name, icon and privacy.
+            queryClient.invalidateQueries({ queryKey: ['favourites'] });
         },
     });
 }
@@ -138,6 +141,7 @@ export function useDeleteFolder() {
             queryClient.invalidateQueries({ queryKey: ['documents'] });
             queryClient.invalidateQueries({ queryKey: ['search'] });
             queryClient.invalidateQueries({ queryKey: ['trash'] });
+            queryClient.invalidateQueries({ queryKey: ['favourites'] });
         },
         onError: () => toast.error('Failed to delete section'),
     });
@@ -169,6 +173,7 @@ export function useMoveDocuments() {
             queryClient.invalidateQueries({ queryKey: ['documents'] });
             queryClient.invalidateQueries({ queryKey: ['search'] });
             queryClient.invalidateQueries({ queryKey: ['sections'] });
+            queryClient.invalidateQueries({ queryKey: ['favourites'] });
         },
     });
 }

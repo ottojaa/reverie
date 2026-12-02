@@ -1,4 +1,6 @@
+import { FavouriteStarAll } from '@/components/favourites/StarBadge';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
+import { useFavouriteAction } from '@/lib/api/favourites';
 import { formatAddedDate } from '@/lib/browse/format-added';
 import { foldLabel, stackLabel, type RecentRow } from '@/lib/browse/recent-rows';
 import { formatFileSize } from '@/lib/commonhelpers';
@@ -7,7 +9,7 @@ import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { useSelectionOptional } from '@/lib/selection';
 import { cn } from '@/lib/utils';
 import { useDraggable } from '@dnd-kit/core';
-import { ChevronRight, FolderInput, Trash2 } from 'lucide-react';
+import { ChevronRight, FolderInput, Star, Trash2 } from 'lucide-react';
 import { memo, useState, type MouseEvent } from 'react';
 
 import { MoveToFolderDialog } from './DocumentCard/MoveToFolderDialog';
@@ -63,6 +65,8 @@ export const RecentGroupRow = memo(function RecentGroupRow({
         data: { type: 'documents' as const, documentIds: targetIds },
         disabled: isMobile,
     });
+    // Starring a group stars its loaded members; it reads "Remove" only when every one is starred.
+    const favourite = useFavouriteAction(targetIds.map((id) => ({ type: 'document', id })));
     const isFold = row.groupKind === 'fold';
     const title = isFold ? foldLabel(row.docs) : newest.original_filename;
 
@@ -133,6 +137,7 @@ export const RecentGroupRow = memo(function RecentGroupRow({
                                     </span>
                                     {!isFold && <span className="truncate text-xs text-primary">{stackLabel(row.docs)}</span>}
                                 </span>
+                                <FavouriteStarAll documentIds={memberIds} size="sm" />
                             </span>
                             {folderName !== undefined && <span className="truncate text-muted-foreground">{folderName ?? '—'}</span>}
                             <span className="text-right font-mono text-[13px] text-muted-foreground">{isFold ? '' : formatFileSize(newest.size_bytes)}</span>
@@ -144,6 +149,10 @@ export const RecentGroupRow = memo(function RecentGroupRow({
                     <ContextMenuItem onSelect={() => setMoveOpen(true)}>
                         <FolderInput className="size-4" />
                         Move to…
+                    </ContextMenuItem>
+                    <ContextMenuItem onSelect={favourite.toggle}>
+                        <Star className="size-4" />
+                        {favourite.label}
                     </ContextMenuItem>
                     <ContextMenuItem variant="destructive" onSelect={() => void deleteWithConfirm(targetIds)}>
                         <Trash2 className="size-4" />

@@ -1,3 +1,4 @@
+import { FavouriteStar } from '@/components/favourites/StarBadge';
 import { useDocumentInteraction } from '@/lib/hooks/useDocumentInteraction';
 import { usePrefetchDocument } from '@/lib/hooks/usePrefetchDocument';
 import { cn } from '@/lib/utils';
@@ -56,6 +57,7 @@ export const DocumentTile = memo(function DocumentTile({ document, orderedIds, w
                     <DocumentThumbnail document={document} variant="tile" />
                     {isSelected && <div className="pointer-events-none absolute inset-0 rounded-sm bg-primary/15" aria-hidden />}
                 </Link>
+                <FavouriteStar type="document" id={document.id} size="sm" className="absolute top-1.5 right-1.5 z-10" />
                 {shouldPulse && <PulseOverlay onComplete={() => onPulseComplete?.(document.id)} />}
             </div>
         </DocumentActionsMenu>

@@ -1,3 +1,4 @@
+import { FavouriteStar } from '@/components/favourites/StarBadge';
 import { formatDate, formatFileSize, getThumbnailUrl } from '@/lib/commonhelpers';
 import { cn } from '@/lib/utils';
 import { formatFilterChip, type SearchResult } from '@reverie/shared';
@@ -114,6 +115,7 @@ export const SearchResultItem = memo(function SearchResultItem({
                     </div>
                 )}
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{displayName}</span>
+                <FavouriteStar type="document" id={result.document_id} size="sm" />
             </Button>
         );
     }
@@ -154,7 +156,10 @@ export const SearchResultItem = memo(function SearchResultItem({
 
             {/* Content */}
             <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-foreground">{displayName}</p>
+                <div className="flex min-w-0 items-center gap-1.5">
+                    <p className="truncate text-sm font-medium text-foreground">{displayName}</p>
+                    <FavouriteStar type="document" id={result.document_id} size="sm" />
+                </div>
 
                 {result.snippet &&
                     (isFilenameEcho(result.snippet, result.filename) ? (

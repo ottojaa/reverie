@@ -1,3 +1,4 @@
+import { FavouriteStar } from '@/components/favourites/StarBadge';
 import { Button } from '@/components/ui/button';
 import { ImageLoader } from '@/components/ui/image-loader';
 import { SectionIcon } from '@/components/ui/SectionIcon';
@@ -48,6 +49,7 @@ function DocumentTile({ result, onOpen }: { result: DocumentSearchResult; onOpen
                 <span className="absolute inset-x-0 bottom-0 truncate bg-background/70 p-2 text-left text-xs text-foreground backdrop-blur-sm">
                     {result.display_name}
                 </span>
+                <FavouriteStar type="document" id={result.document_id} size="sm" className="absolute top-1.5 right-1.5 z-10" />
             </Button>
         );
     }
@@ -60,6 +62,7 @@ function DocumentTile({ result, onOpen }: { result: DocumentSearchResult; onOpen
                 <span className="w-full truncate text-left text-xs font-medium text-white">{result.display_name}</span>
                 <span className="text-[10px] tabular-nums text-white/70">{formatDate(date)}</span>
             </span>
+            <FavouriteStar type="document" id={result.document_id} size="sm" className="absolute top-1.5 right-1.5 z-10" />
         </Button>
     );
 }
@@ -83,6 +86,7 @@ export const PhotoResultGrid = memo(function PhotoResultGrid({ results, onOpenDo
                             <span className="absolute inset-x-0 bottom-0 truncate bg-background/70 p-2 text-left text-xs text-foreground backdrop-blur-sm">
                                 {result.name}
                             </span>
+                            <FavouriteStar type="folder" id={result.id} size="sm" className="absolute top-1.5 right-1.5 z-10" />
                         </Button>
                     );
                 }

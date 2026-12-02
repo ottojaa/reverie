@@ -14,6 +14,7 @@ vi.mock('@/lib/api/folders', () => ({ foldersApi: api }));
 vi.mock('@/lib/confirm', () => ({ useConfirm: () => () => Promise.resolve(true) }));
 vi.mock('@/lib/SectionEditContext', () => ({ useSectionEdit: () => ({ openEdit: () => {} }) }));
 vi.mock('@/lib/vault', () => ({ useVault: () => ({ hasPassword: true, requestUnlock: () => Promise.resolve(true) }) }));
+vi.mock('@/lib/api/favourites', () => ({ useFavouriteKeys: () => ({ keys: new Set(), isLoaded: true }), useSetFavourites: () => () => {} }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
 
 const toApiError = (status: number) => Object.assign(new Error('Request failed'), { isAxiosError: true, response: { status, data: {} } });

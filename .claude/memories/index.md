@@ -166,3 +166,7 @@ Format each entry as a short dated bullet:
 ## Web tests
 
 - `2026-12-02` — **Run the web tests on Node 22** (the Dockerfile's `node:22`). With Node 25 first on PATH its built-in `localStorage` shadows jsdom's and web tests that touch it (`signOut.test.ts`, `auth.test.ts`, …) fail with `localStorage.clear is not a function`.
+
+## Favourites (web)
+
+- `2026-12-02` — **A card, row, tile or menu that shows a favourite reads the list through `useFavouriteKeys` (one `Set` of `type:id`), so a test that mounts one needs `vi.mock('@/lib/api/favourites', async () => (await import('../../testing/favourites')).noFavourites)`** (`testing/favourites.ts`), or it fails with "No QueryClient set". The query (`['favourites']`) is `staleTime: Infinity` (every card, row and menu is its own observer, so a stale-by-default query would refetch the whole list on each mount) and refetches on window focus, which is how a star set on the phone shows up on refocus; anything that deletes, renames, moves or restores items must invalidate `['favourites']` too, since the Favourites view draws its cards from that payload. A star is only PUT for ids that change, and the server refuses to star anything inside a locked folder (403 `FOLDER_LOCKED`), which the optimistic update rolls back.
