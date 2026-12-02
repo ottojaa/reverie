@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DocumentKind } from '@reverie/shared';
-import { DEFAULT_BROWSE_LAYOUT, hasLayoutChoice, parseBrowseLayout } from './browse-layout';
+import { BROWSE_LAYOUT_STORAGE_KEY, DEFAULT_BROWSE_LAYOUT, hasLayoutChoice, parseBrowseLayout } from './browse-layout';
 
 describe('parseBrowseLayout', () => {
     it('reads each stored layout', () => {
@@ -20,9 +20,13 @@ describe('parseBrowseLayout', () => {
 });
 
 describe('DEFAULT_BROWSE_LAYOUT', () => {
-    it('is the small tiles with names, and a layout stored before it still wins', () => {
+    it('is the small tiles with names, and a layout picked later is still read', () => {
         expect(DEFAULT_BROWSE_LAYOUT).toBe('named');
         expect(parseBrowseLayout('"cards"')).toBe('cards');
+    });
+
+    it('is stored under v2, so a value from the old Cards default is not read', () => {
+        expect(BROWSE_LAYOUT_STORAGE_KEY).toBe('reverie:browse-layout:v2');
     });
 });
 

@@ -10,9 +10,10 @@ export const BROWSE_LAYOUTS: ReadonlyArray<{ layout: BrowseLayout; label: string
     { layout: 'justified', label: 'Justified' },
 ];
 
-export const BROWSE_LAYOUT_STORAGE_KEY = 'reverie:browse-layout:v1';
+/** v2: the key moved when the default changed, so a layout picked under the old Cards default does not hide the new one; a layout picked from now on is kept. */
+export const BROWSE_LAYOUT_STORAGE_KEY = 'reverie:browse-layout:v2';
 
-/** Small tiles with the name under them: about 6 across at 1440px with the details pane open. A layout picked before this default stays. */
+/** Small tiles with the name under them: about 6 across at 1440px with the details pane open. A layout picked after this default stays. */
 export const DEFAULT_BROWSE_LAYOUT: BrowseLayout = 'named';
 
 export function isBrowseLayout(value: unknown): value is BrowseLayout {
