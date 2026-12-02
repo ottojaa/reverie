@@ -48,7 +48,7 @@ private const val WATCH_INTERVAL_MS = 50L
  * Plays the original video inside the kept part only: it loops from the start handle to the end handle. The player
  * is not clipped (that would load it again on every drag); a watcher sends it back to the start when it reaches the end.
  * [scrubMs], set while a handle is dragged, shows that moment. Seeks land on the keyframe before the time, as the
- * server's cut will.
+ * server's cut will, so playback may begin a little before the start handle: only the end is watched.
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -96,9 +96,7 @@ fun TrimPreview(url: String, range: TrimRange, scrubMs: Long?, modifier: Modifie
     LaunchedEffect(player) {
         while (true) {
             delay(WATCH_INTERVAL_MS)
-            if (player.isPlaying && player.currentPosition !in currentRange.startMs until currentRange.endMs) {
-                player.seekTo(currentRange.startMs)
-            }
+            if (player.isPlaying && player.currentPosition >= currentRange.endMs) player.seekTo(currentRange.startMs)
         }
     }
 
