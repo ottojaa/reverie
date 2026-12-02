@@ -12,28 +12,32 @@ export function LoadFailedBanner() {
 }
 
 interface BrowseFrameProps {
-    /** The documents the page lists: the status bar counts the selection out of them. */
+    /** The documents the page has loaded: the status bar counts the selection out of them. */
     documents: Document[];
+    /** How many documents the page lists in all, when it pages and knows; the status bar counts out of this instead. */
+    total?: number | undefined;
     children: ReactNode;
 }
 
 /**
- * What the dashboard and the kind views share: the page padding, and a click outside a document clearing the selection.
- * The shell's own controls (toolbar, details pane, status bar, and the dialogs and popovers they open) mark themselves
- * `data-keep-selection`, and a click inside one leaves the selection alone.
+ * What the dashboard and the kind views share: the page padding, and a click on empty space clearing the selection.
+ * "Empty space" is a click inside the content area that lands on no document. A click anywhere else (the toolbar, the
+ * details pane, the status bar, the sidebar, a dialog or menu opened from them) leaves the selection alone.
  */
-export function BrowseFrame({ documents, children }: BrowseFrameProps) {
+export function BrowseFrame({ documents, total, children }: BrowseFrameProps) {
     const selection = useSelectionOptional();
 
-    useReportViewCount(documents.length);
+    useReportViewCount(Math.max(total ?? 0, documents.length));
 
     useEffect(() => {
         if (!selection) return;
 
         const handler = (e: MouseEvent) => {
-            const target = e.target instanceof Node ? e.target : null;
+            const target = e.target instanceof Element ? e.target : null;
 
-            if (target && (target as Element).closest?.('[data-document-card], [data-keep-selection]')) return;
+            if (!target?.closest('#main-scroll-area')) return;
+
+            if (target.closest('[data-document-card]')) return;
 
             selection.clear();
         };

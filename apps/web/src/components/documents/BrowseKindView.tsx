@@ -49,7 +49,7 @@ export function BrowseKindView({ kind, sectionId }: BrowseKindViewProps) {
     };
 
     return (
-        <BrowseFrame documents={documents}>
+        <BrowseFrame documents={documents} total={total}>
             <BrowseHeader
                 section={section}
                 title={kindTitle(kind)}

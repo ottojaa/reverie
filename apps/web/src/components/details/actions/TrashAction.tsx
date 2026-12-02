@@ -24,7 +24,6 @@ export function TrashAction({ documents, source }: DocumentActionProps) {
             confirmText: 'Move to Trash',
             cancelText: 'Cancel',
             variant: 'destructive',
-            keepSelection: true,
         });
 
         if (!confirmed) return;

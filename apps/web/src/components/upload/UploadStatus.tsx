@@ -59,7 +59,7 @@ export function UploadStatus() {
                         )}
                     </Button>
                 </PopoverTrigger>
-                <PopoverContent align="end" side="top" className="w-96 max-w-[calc(100vw-1rem)]" data-keep-selection="">
+                <PopoverContent align="end" side="top" className="w-96 max-w-[calc(100vw-1rem)]">
                     <UploadPopover upload={upload} />
                 </PopoverContent>
             </Popover>

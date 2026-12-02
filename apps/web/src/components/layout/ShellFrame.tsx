@@ -4,9 +4,10 @@ import { Group, Panel, Separator, useDefaultLayout } from 'react-resizable-panel
 import type { DetailsPaneControl } from './useDetailsPane';
 import type { ShellMode } from './useShellMode';
 
-const PANEL_IDS: Record<'wide' | 'mid', string[]> = {
+const PANEL_IDS: Record<ShellMode, string[]> = {
     wide: ['sidebar', 'content', 'details'],
     mid: ['sidebar', 'content'],
+    narrow: ['content'],
 };
 
 /** The thin line between two panels: a wider invisible hit area, a teal line while hovered, focused or dragged. */
@@ -24,30 +25,42 @@ function ResizeHandle({ label }: { label: string }) {
 }
 
 interface PanelFrameProps {
-    /** Only `wide` and `mid` have panels; a narrow window has nothing to resize. */
-    mode: Exclude<ShellMode, 'narrow'>;
+    mode: ShellMode;
+    /** Shown as a panel in a wide or mid window; a narrow window has it in a drawer instead. */
     sidebar: ReactNode;
     content: ReactNode;
+    /** Shown as a panel in a wide window; a smaller one has it in an overlay instead. */
     details: ReactNode;
     detailsPane: DetailsPaneControl;
 }
 
 /**
- * Sidebar | content | details as resizable panels. Each mode keeps its own stored sizes, because a layout saved for one
- * set of panels cannot be restored into another. The details panel stays mounted when collapsed, so toggling it never
- * remounts the page.
+ * Sidebar | content | details as resizable panels. The group and the content panel are the same in every mode and only
+ * the panels around the content come and go, so resizing the window across a breakpoint never remounts the page. Each
+ * set of panels keeps its own stored sizes, because a layout saved for one set cannot be restored into another. The
+ * details panel stays mounted when collapsed, so toggling it never remounts the page either.
  */
 export function PanelFrame({ mode, sidebar, content, details, detailsPane }: PanelFrameProps) {
-    const id = `reverie-shell-${mode}`;
-    const layout = useDefaultLayout({ id, panelIds: PANEL_IDS[mode], storage: localStorage });
+    const layout = useDefaultLayout({ id: 'reverie-shell', panelIds: PANEL_IDS[mode], storage: localStorage });
+    const hasSidebar = mode !== 'narrow';
 
     return (
-        <Group id={id} orientation="horizontal" defaultLayout={layout.defaultLayout} onLayoutChanged={layout.onLayoutChanged} className="min-h-0 flex-1">
-            <Panel id="sidebar" defaultSize="240px" minSize="200px" maxSize="360px" groupResizeBehavior="preserve-pixel-size">
-                {sidebar}
-            </Panel>
-            <ResizeHandle label="Resize sidebar" />
-            <Panel id="content" minSize="360px">
+        <Group
+            id="reverie-shell"
+            orientation="horizontal"
+            defaultLayout={layout.defaultLayout}
+            onLayoutChanged={layout.onLayoutChanged}
+            className="min-h-0 flex-1"
+        >
+            {hasSidebar && (
+                <>
+                    <Panel id="sidebar" defaultSize="240px" minSize="200px" maxSize="360px" groupResizeBehavior="preserve-pixel-size">
+                        {sidebar}
+                    </Panel>
+                    <ResizeHandle label="Resize sidebar" />
+                </>
+            )}
+            <Panel id="content" minSize={hasSidebar ? '360px' : undefined}>
                 {content}
             </Panel>
             {mode === 'wide' && (

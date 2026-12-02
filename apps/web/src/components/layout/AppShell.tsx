@@ -58,7 +58,7 @@ function ShellBody({ treeDragHandlersRef, children }: ShellBodyProps) {
     const isNarrow = mode === 'narrow';
     const sidebar = <Sidebar treeDragHandlersRef={treeDragHandlersRef} onClose={isNarrow ? closeDrawer : undefined} />;
     const details = (
-        <div data-keep-selection className="h-full overflow-y-auto">
+        <div className="h-full overflow-y-auto">
             <DetailsPane />
         </div>
     );
@@ -83,16 +83,12 @@ function ShellBody({ treeDragHandlersRef, children }: ShellBodyProps) {
         <ToolbarSlotContext.Provider value={slotElement}>
             <div className="flex h-dvh flex-col overflow-hidden bg-background">
                 <GlobalDropzone>
-                    {isNarrow ? (
-                        <>
-                            <SidebarDrawer isOpen={isDrawerOpen} onClose={closeDrawer}>
-                                {sidebar}
-                            </SidebarDrawer>
-                            <div className="flex min-h-0 flex-1 flex-col">{content}</div>
-                        </>
-                    ) : (
-                        <PanelFrame key={mode} mode={mode} sidebar={sidebar} content={content} details={details} detailsPane={detailsPane} />
+                    {isNarrow && (
+                        <SidebarDrawer isOpen={isDrawerOpen} onClose={closeDrawer}>
+                            {sidebar}
+                        </SidebarDrawer>
                     )}
+                    <PanelFrame mode={mode} sidebar={sidebar} content={content} details={details} detailsPane={detailsPane} />
                     {mode !== 'wide' && (
                         <DetailsOverlay isOpen={detailsPane.isOpen} onClose={detailsPane.close}>
                             {details}

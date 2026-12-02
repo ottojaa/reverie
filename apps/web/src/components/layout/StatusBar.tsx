@@ -46,7 +46,7 @@ function SelectionSummary() {
 /** The strip at the foot of the window: the selection on the left, the upload queue on the right. A click in it keeps the selection. */
 export function StatusBar() {
     return (
-        <footer data-keep-selection className="flex h-8 shrink-0 items-center justify-between gap-3 bg-sidebar px-3 text-xs">
+        <footer className="flex h-8 shrink-0 items-center justify-between gap-3 bg-sidebar px-3 text-xs">
             <SelectionSummary />
             <UploadStatus />
         </footer>

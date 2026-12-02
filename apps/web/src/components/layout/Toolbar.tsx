@@ -68,7 +68,7 @@ export function Toolbar({ onMenuClick, onUpload, isDetailsOpen, onToggleDetails,
 
     return (
         <>
-            <header data-keep-selection className="flex h-11 shrink-0 items-center gap-2 border-b bg-background px-3">
+            <header className="flex h-11 shrink-0 items-center gap-2 border-b bg-background px-3">
                 {onMenuClick && (
                     <Button variant="ghost" size="icon-sm" className={quietHover} onClick={onMenuClick} aria-label="Open menu">
                         <Menu className="size-5" />
