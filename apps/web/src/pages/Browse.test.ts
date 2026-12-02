@@ -15,6 +15,8 @@ vi.mock('@/lib/vault', () => ({ useVault: () => ({ requestUnlock: () => Promise.
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
 vi.mock('@/components/documents/BrowseDashboard', () => ({ BrowseDashboard: () => null }));
 vi.mock('@/components/documents/BrowseKindView', () => ({ BrowseKindView: () => null }));
+vi.mock('@/components/documents/library/LibraryDashboard', () => ({ LibraryDashboard: () => null }));
+vi.mock('@/lib/hooks/useIsMobile', () => ({ useIsMobile: () => false }));
 
 const toApiError = (status: number) => Object.assign(new Error('Request failed'), { isAxiosError: true, response: { status, data: {} } });
 

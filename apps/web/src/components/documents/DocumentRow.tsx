@@ -6,10 +6,11 @@ import { useDocumentInteraction } from '@/lib/hooks/useDocumentInteraction';
 import { cn } from '@/lib/utils';
 import type { Document } from '@reverie/shared';
 import { Link } from '@tanstack/react-router';
-import { memo } from 'react';
+import { memo, useState } from 'react';
 
 import { DocumentActionsButton, DocumentActionsMenu } from './DocumentCard/DocumentActionsMenu';
 import { RowThumb } from './RowThumb';
+import { ROW_APPEAR_CLASS, type TableDensity } from './TableShell';
 
 interface DocumentRowProps {
     document: Document;
@@ -26,6 +27,9 @@ interface DocumentRowProps {
     leading?: 'badge' | 'thumbnail';
     /** A member of an expanded group: set in from the edge, on a darker band. */
     member?: boolean;
+    density?: TableDensity;
+    /** Fade in on first mount (the row's first showing in its list); a row drawn again later does not. */
+    appear?: boolean;
 }
 
 /** A touch screen's way to a row's actions, at the visible end of the row. Presses on it and in its menu are not the row's. */
@@ -50,7 +54,12 @@ export const DocumentRow = memo(function DocumentRow({
     style,
     leading = 'badge',
     member = false,
+    density = 'comfortable',
+    appear = false,
 }: DocumentRowProps) {
+    const isCompact = density === 'compact';
+    // Frozen at mount: the list marks the row as seen once it is drawn, and that must not cut the fade short.
+    const [fadesIn] = useState(appear);
     const interaction = useDocumentInteraction({ document, orderedIds });
     const { isSelected, isDragging, isMobile, handleClick, handleDoubleClick, handleKeyDown, dragRef, gestureHandlers } = interaction;
     const config = getFileTypeConfig(document.mime_type, document.original_filename);
@@ -64,7 +73,7 @@ export const DocumentRow = memo(function DocumentRow({
             <div
                 ref={dragRef}
                 data-document-card
-                className={cn('absolute left-0 right-0', isDragging && 'opacity-50')}
+                className={cn('absolute left-0 right-0', isDragging && 'opacity-50', fadesIn && ROW_APPEAR_CLASS)}
                 style={{ ...style, touchAction: isMobile ? 'pan-y' : 'none' }}
                 {...gestureHandlers}
                 onContextMenu={isMobile ? (e) => e.preventDefault() : undefined}
@@ -78,7 +87,8 @@ export const DocumentRow = memo(function DocumentRow({
                     onKeyDown={handleKeyDown}
                     draggable={false}
                     className={cn(
-                        'grid h-full items-center gap-4 border-t border-border/60 px-4 text-sm transition-colors hover:bg-muted/50',
+                        'grid h-full items-center border-t border-border/60 px-4 text-sm transition-colors hover:bg-muted/50',
+                        isCompact ? 'gap-3' : 'gap-4',
                         member && 'pl-6',
                         background,
                         'focus-visible:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary',
@@ -90,8 +100,8 @@ export const DocumentRow = memo(function DocumentRow({
                         {leading === 'thumbnail' ? (
                             <>
                                 <span className="w-3.5 shrink-0" aria-hidden />
-                                <span className="size-9 shrink-0">
-                                    <RowThumb document={document} />
+                                <span className={cn('shrink-0', isCompact ? 'size-7' : 'size-9')}>
+                                    <RowThumb document={document} className={isCompact ? 'rounded-md text-[9px]' : undefined} />
                                 </span>
                             </>
                         ) : (
