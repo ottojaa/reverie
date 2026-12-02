@@ -1,6 +1,5 @@
 import { TeachLabelDialog } from '@/components/taught-labels/TeachLabelDialog';
 import { Button } from '@/components/ui/button';
-import { getFileTypeConfig } from '@/components/ui/FileTypeIcon';
 import { buildDownloadUrl } from '@/lib/commonhelpers';
 import { cn } from '@/lib/utils';
 import { toDownloadName, type Document } from '@reverie/shared';
@@ -8,11 +7,14 @@ import { useRouter } from '@tanstack/react-router';
 import { ArrowLeft, Download, Edit3, Images, Pencil, Tag } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useCallback, useState } from 'react';
+import { InsightTitle } from './insights/InsightTitle';
 import { SimilarImagesDialog } from './SimilarImagesDialog';
 
 interface ViewerToolbarProps {
     document: Document;
     fileUrl: string | null;
+    isInsightsOpen: boolean;
+    onToggleInsights: () => void;
     /** Whether this file type supports editing */
     canEdit?: boolean;
     /** Whether edit mode is active (e.g. image editor) */
@@ -21,7 +23,7 @@ interface ViewerToolbarProps {
     onToggleEdit?: () => void;
 }
 
-export function ViewerToolbar({ document, fileUrl, canEdit = false, isEditMode = false, onToggleEdit }: ViewerToolbarProps) {
+export function ViewerToolbar({ document, fileUrl, isInsightsOpen, onToggleInsights, canEdit = false, isEditMode = false, onToggleEdit }: ViewerToolbarProps) {
     const router = useRouter();
     const [isSimilarOpen, setIsSimilarOpen] = useState(false);
     const [isTeachOpen, setIsTeachOpen] = useState(false);
@@ -51,18 +53,13 @@ export function ViewerToolbar({ document, fileUrl, canEdit = false, isEditMode =
             {/* Glass background */}
             <div className="absolute inset-0 bg-background/70 backdrop-blur-xl mask-[linear-gradient(to_bottom,black_70%,transparent)]" />
 
-            {/* Left: back + filename. What the AI made of the document lives in the details pane. */}
+            {/* Left: back + title / AI insight teaser */}
             <div className="relative z-10 flex min-w-0 items-center gap-2">
                 <Button variant="ghost" size="icon-sm" className="shrink-0" onClick={() => router.history.back()}>
                     <ArrowLeft className="size-4" />
                 </Button>
 
-                <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground" title={document.original_filename}>
-                        {document.original_filename}
-                    </p>
-                    <p className="text-xs text-muted-foreground">{getFileTypeConfig(document.mime_type).label}</p>
-                </div>
+                <InsightTitle document={document} isOpen={isInsightsOpen} onToggle={onToggleInsights} />
             </div>
 
             {/* Right: actions */}

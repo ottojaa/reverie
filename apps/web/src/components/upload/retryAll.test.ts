@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement, useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findByText, mount, press, settle } from '../../testing/render';
-import { UploadStatus } from './UploadStatus';
+import { UploadModal } from './UploadModal';
 
 vi.mock('@tanstack/react-router', () => ({ useParams: () => ({}) }));
 vi.mock('@/lib/sections', async (importOriginal) => ({
@@ -42,18 +42,17 @@ function AddFile() {
     return null;
 }
 
-/** The status bar's upload section with one file whose first upload has just failed, and its queue open. */
+/** The modal with one file whose first upload has just failed. */
 async function mountFailedUpload() {
     const view = mount(
         createElement(
             QueryClientProvider,
             { client: new QueryClient() },
-            createElement(UploadProvider, null, createElement(AddFile), createElement(UploadStatus)),
+            createElement(UploadProvider, null, createElement(AddFile), createElement(UploadModal)),
         ),
     );
 
     await settle();
-    await press(document.querySelector('[aria-label="Upload queue"]'));
     upload.mockRejectedValueOnce(new Error('Disk is full'));
     await press(findByText('button', 'Upload 1 file'));
     await settle(10);

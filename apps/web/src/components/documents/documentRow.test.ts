@@ -20,6 +20,8 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('@/lib/hooks/useIsMobile', () => ({ useIsMobile: () => state.isMobile }));
 vi.mock('@/lib/hooks/useConfirmedDelete', () => ({ useConfirmedDelete: () => state.deleted }));
 vi.mock('@/lib/hooks/usePrefetchDocument', () => ({ usePrefetchDocument: () => () => {} }));
+vi.mock('@/components/upload', () => ({ UploadFAB: () => null }));
+vi.mock('./SelectionBanner', () => ({ SelectionBanner: () => null }));
 vi.mock('./DocumentCard/RenameDialog', () => ({ RenameDialog: () => null }));
 vi.mock('./DocumentCard/MoveToFolderDialog', () => ({
     MoveToFolderDialog: ({ documentIds }: { documentIds: string[] }) => createElement('output', null, documentIds.join(' ')),

@@ -94,10 +94,10 @@ function TrashPage() {
     };
 
     return (
-        <div className="p-4">
+        <div className="container max-w-4xl p-4 sm:p-6">
             <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h1 className="text-xl font-semibold tracking-tight">Trash</h1>
+                    <h1 className="text-2xl font-bold tracking-tight">Trash</h1>
                     <p className="mt-1 text-sm text-muted-foreground">
                         {data
                             ? `Deleted items are kept for ${data.retention_days} day${data.retention_days === 1 ? '' : 's'}, then removed for good.`

@@ -16,7 +16,7 @@ export function StatusBanner({ state, onRecheck, checking }: StatusBannerProps) 
     const Icon = isSignedOut ? KeyRound : PlugZap;
 
     return (
-        <div className="w-full px-3 pt-3 sm:px-4" data-testid="agent-status-banner">
+        <div className="mx-auto w-full max-w-3xl px-3 pt-3 sm:px-4" data-testid="agent-status-banner">
             <div className="rounded-lg border border-warning/40 bg-warning/5 p-4">
                 <div className="flex items-start gap-3">
                     <Icon className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />

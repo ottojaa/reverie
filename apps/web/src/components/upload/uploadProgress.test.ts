@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findByText, mount, press, settle } from '../../testing/render';
-import { UploadStatus } from './UploadStatus';
+import { UploadModal } from './UploadModal';
 
 vi.mock('@tanstack/react-router', () => ({ useParams: () => ({}) }));
 vi.mock('@/lib/sections', async (importOriginal) => ({
@@ -88,7 +88,7 @@ beforeEach(() => {
         createElement(
             QueryClientProvider,
             { client: new QueryClient() },
-            createElement(UploadProvider, null, createElement(ReadUpload), createElement(UploadStatus)),
+            createElement(UploadProvider, null, createElement(ReadUpload), createElement(UploadModal)),
         ),
     );
 });
@@ -99,10 +99,10 @@ describe('upload progress', () => {
     it('counts only the second batch, not the files already uploaded', async () => {
         upload.mockResolvedValueOnce(stored);
         await add(toFile('first.bin', 3 * MB));
-        await pressButton('Upload to');
+        await pressButton('Upload 1 file');
 
         await add(toFile('second.bin', MB));
-        await pressButton('Upload to');
+        await pressButton('Upload 1 file');
         await byName('second.bin').progress(MB / 2);
 
         expect(document.body.textContent).toContain('Uploading 500.0 KB of 1.0 MB');
@@ -112,9 +112,8 @@ describe('upload progress', () => {
         upload.mockResolvedValueOnce(stored);
         upload.mockRejectedValueOnce(new Error('Disk is full'));
         await add(toFile('first.bin', 3 * MB), toFile('second.bin', MB));
-        await pressButton('Upload to');
+        await pressButton('Upload 2 files');
 
-        await press(document.querySelector('[aria-label="Upload queue"]'));
         await pressButton('Retry all');
         await byName('second.bin').progress(MB / 2);
 
@@ -123,7 +122,7 @@ describe('upload progress', () => {
 
     it('drops a file that fails from both sides of the count', async () => {
         await add(toFile('first.bin', 3 * MB), toFile('second.bin', MB));
-        await pressButton('Upload to');
+        await pressButton('Upload 2 files');
         await byName('first.bin').progress(2 * MB);
         await byName('second.bin').progress(MB / 2);
         expect(document.body.textContent).toContain('Uploading 2.5 MB of 4.0 MB');
@@ -135,7 +134,7 @@ describe('upload progress', () => {
 
     it('stops showing bytes as soon as every file has failed', async () => {
         await add(toFile('first.bin', 3 * MB), toFile('second.bin', MB));
-        await pressButton('Upload to');
+        await pressButton('Upload 2 files');
 
         await byName('first.bin').fail();
         await byName('second.bin').fail();

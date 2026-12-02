@@ -66,10 +66,9 @@ function SettingsPage() {
     const storagePercentage = (user.storage_used_bytes / user.storage_quota_bytes) * 100;
 
     return (
-        <div className="p-4">
-            {/* One column, two from xl: the cards are independent, so each takes the room it needs. */}
-            <div className="grid w-full items-start gap-4 xl:grid-cols-2">
-                <h1 className="text-xl font-semibold tracking-tight xl:col-span-2">Settings</h1>
+        <div className="container p-6">
+            <div className="space-y-6 w-full">
+                <h1 className="text-2xl font-bold mb-8">Settings</h1>
                 {/* Account Info */}
                 <Card>
                     <CardHeader>

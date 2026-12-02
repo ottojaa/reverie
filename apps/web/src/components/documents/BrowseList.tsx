@@ -1,8 +1,8 @@
-import type { KindLayout } from '@/lib/browse/browse-layout';
+import type { BrowseLayout } from '@/lib/browse/browse-layout';
 import { emptyKindMessage } from '@/lib/browse/browse-kinds';
 import type { Document, DocumentKind } from '@reverie/shared';
 import { DocumentGrid } from './DocumentGrid';
-import { DocumentRowsSkeleton, GridSkeleton } from './DocumentSkeleton';
+import { DocumentRowsSkeleton, DocumentSkeleton } from './DocumentSkeleton';
 import { DocumentTable } from './DocumentTable';
 
 interface BrowseListProps {
@@ -17,11 +17,11 @@ interface BrowseListProps {
     isFetchingNextPage: boolean;
     /** Open at the scroll position the router remembered; false once the layout was switched here. */
     restoreScroll: boolean;
-    /** Tiles of one of the four kinds, or the table. */
-    layout: KindLayout;
+    /** How Photos and Videos draw their pictures. */
+    layout: BrowseLayout;
 }
 
-/** What a kind view shows: the grid (with month headers) in one of its layouts, or the table. */
+/** What a kind view shows: the grid (Photos and Videos, with month headers) or the Files table. */
 export function BrowseList({
     kind,
     documents,
@@ -34,7 +34,7 @@ export function BrowseList({
     restoreScroll,
     layout,
 }: BrowseListProps) {
-    if (isLoading) return <LoadingList isTable={layout === 'table'} showSkeleton={showSkeleton} />;
+    if (isLoading) return <LoadingList kind={kind} showSkeleton={showSkeleton} />;
 
     if (documents.length === 0) {
         return <p className="py-16 text-center text-sm text-muted-foreground">{emptyKindMessage(kind, isFolderView)}</p>;
@@ -44,7 +44,7 @@ export function BrowseList({
 
     return (
         <>
-            {layout === 'table' ? (
+            {kind === 'file' ? (
                 <DocumentTable
                     documents={documents}
                     fetchNextPage={fetchNextPage}
@@ -64,8 +64,8 @@ export function BrowseList({
     );
 }
 
-function LoadingList({ isTable, showSkeleton }: { isTable: boolean; showSkeleton: boolean }) {
-    if (isTable) {
+function LoadingList({ kind, showSkeleton }: { kind: DocumentKind; showSkeleton: boolean }) {
+    if (kind === 'file') {
         return (
             <div className={showSkeleton ? undefined : 'pointer-events-none opacity-0'} aria-hidden={!showSkeleton}>
                 <DocumentRowsSkeleton />
@@ -73,13 +73,17 @@ function LoadingList({ isTable, showSkeleton }: { isTable: boolean; showSkeleton
         );
     }
 
-    if (!showSkeleton) {
-        return (
-            <div className="pointer-events-none opacity-0" aria-hidden>
-                <GridSkeleton />
-            </div>
-        );
-    }
-
-    return <GridSkeleton />;
+    return (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            {Array.from({ length: 10 }).map((_, i) =>
+                showSkeleton ? (
+                    <DocumentSkeleton key={i} />
+                ) : (
+                    <div key={i} className="opacity-0 pointer-events-none" aria-hidden>
+                        <DocumentSkeleton />
+                    </div>
+                ),
+            )}
+        </div>
+    );
 }

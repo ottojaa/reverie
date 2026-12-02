@@ -1,3 +1,4 @@
+import { HeaderActions } from '@/components/layout/Header';
 import { FilterBar } from '@/components/search/filter-bar/FilterBar';
 import { useFolderFilterName } from '@/components/search/filter-bar/useFolderFilterName';
 import { SearchHarderAction } from '@/components/search/harder/SearchHarderAction';
@@ -5,7 +6,6 @@ import { SearchHarderResults } from '@/components/search/harder/SearchHarderResu
 import { SearchResultsList } from '@/components/search/results/SearchResultsList';
 import { EmptySearchState, NoQueryState } from '@/components/search/SearchEmptyStates';
 import { SortMenu } from '@/components/search/SortMenu';
-import { InToolbar } from '@/components/layout/ToolbarSlot';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useInfiniteSearch } from '@/lib/api/search';
@@ -128,10 +128,11 @@ export function SearchPage() {
         <div className="flex flex-1 flex-col">
             {/* Search shell: input + filter pills + meta, one sticky glass block */}
             <div className="sticky top-0 z-30 border-b border-border/40 bg-background/80 backdrop-blur-xl">
-                <div className="px-4 pb-1.5 pt-2">
-                    <div className="mb-1.5 flex items-center gap-2">
+                <div className="mx-auto max-w-4xl px-4 pb-2 pt-2 md:px-6">
+                    {/* On desktop this row IS the app header — Header.tsx skips its own bar on /search */}
+                    <div className="mb-2 flex items-center gap-2">
                         <div className="relative min-w-0 flex-1">
-                            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                             <Input
                                 ref={inputRef}
                                 type="text"
@@ -146,7 +147,7 @@ export function SearchPage() {
                                     setLocalQuery(freeText);
                                 }}
                                 placeholder="Search documents..."
-                                className="h-9 rounded-lg border-border/50 bg-card/80 pl-10 pr-10 text-sm shadow-sm focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-card/80"
+                                className="h-12 rounded-xl border-border/50 bg-card/80 pl-11 pr-10 text-base shadow-sm focus-visible:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-card/80"
                             />
                             {q && (
                                 <Button
@@ -160,12 +161,16 @@ export function SearchPage() {
                                 </Button>
                             )}
                         </div>
+
+                        <div className="hidden md:block">
+                            <HeaderActions />
+                        </div>
                     </div>
 
                     <FilterBar search={search} total={total} />
 
-                    {/* Meta row: the count echo (sort and view are in the toolbar) */}
-                    <div className="mt-1.5 flex h-6 items-center justify-between gap-2">
+                    {/* Meta row: count echo left, sort + view right */}
+                    <div className="mt-2 flex h-7 items-center justify-between gap-2">
                         <div className="min-w-0 truncate text-sm text-muted-foreground">
                             {hasQuery && (isHarder || !isLoading) && (
                                 <>
@@ -185,45 +190,45 @@ export function SearchPage() {
                                 </>
                             )}
                         </div>
+
+                        <div className="flex shrink-0 items-center gap-1">
+                            {/* A search harder run comes in one order, best matches first */}
+                            {!isHarder && <SortMenu sortBy={sortBy} sortOrder={sortOrder} onSort={search.setSort} />}
+
+                            {/* List / grid toggle */}
+                            <div className="flex rounded-md border border-border/60 p-0.5">
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    aria-label="List view"
+                                    onClick={() => search.setView('list')}
+                                    className={cn(
+                                        'size-6 rounded-[5px] p-0 text-muted-foreground hover:bg-secondary dark:hover:bg-secondary',
+                                        view === 'list' && 'bg-secondary text-foreground',
+                                    )}
+                                >
+                                    <List className="size-3.5" />
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    aria-label="Grid view"
+                                    onClick={() => search.setView('grid')}
+                                    className={cn(
+                                        'size-6 rounded-[5px] p-0 text-muted-foreground hover:bg-secondary dark:hover:bg-secondary',
+                                        view === 'grid' && 'bg-secondary text-foreground',
+                                    )}
+                                >
+                                    <LayoutGrid className="size-3.5" />
+                                </Button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <InToolbar>
-                {/* A search harder run comes in one order, best matches first */}
-                {!isHarder && <SortMenu sortBy={sortBy} sortOrder={sortOrder} onSort={search.setSort} />}
-
-                {/* List / grid toggle */}
-                <div className="flex rounded-md border border-border/60 p-0.5">
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        aria-label="List view"
-                        onClick={() => search.setView('list')}
-                        className={cn(
-                            'size-6 rounded-[5px] p-0 text-muted-foreground hover:bg-secondary dark:hover:bg-secondary',
-                            view === 'list' && 'bg-secondary text-foreground',
-                        )}
-                    >
-                        <List className="size-3.5" />
-                    </Button>
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        aria-label="Grid view"
-                        onClick={() => search.setView('grid')}
-                        className={cn(
-                            'size-6 rounded-[5px] p-0 text-muted-foreground hover:bg-secondary dark:hover:bg-secondary',
-                            view === 'grid' && 'bg-secondary text-foreground',
-                        )}
-                    >
-                        <LayoutGrid className="size-3.5" />
-                    </Button>
-                </div>
-            </InToolbar>
-
             {/* Results */}
-            <div className="w-full flex-1 px-2 py-2">
+            <div className="mx-auto w-full max-w-4xl flex-1 px-4 py-4 md:px-6">
                 {harder.results ? (
                     <SearchHarderResults
                         results={harder.results}
