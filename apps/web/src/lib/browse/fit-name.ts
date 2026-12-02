@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+
 /** Width in px of one line of text. */
 export type MeasureText = (text: string) => number;
 
@@ -60,6 +62,8 @@ export function fitName(name: string, width: number, measure: MeasureText, lines
     return ELLIPSIS + end;
 }
 
+const CAPTION_FONT = '12px Geist, ui-sans-serif, system-ui, sans-serif';
+
 let context: CanvasRenderingContext2D | null | undefined;
 
 /** Measures with a canvas in the tile's font; without one (a test) every character counts 6.5px. */
@@ -67,8 +71,36 @@ export function measureCaption(text: string): number {
     if (context === undefined) {
         context = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
 
-        if (context) context.font = '12px Geist, ui-sans-serif, system-ui, sans-serif';
+        if (context) context.font = CAPTION_FONT;
     }
 
     return context ? context.measureText(text).width : text.length * 6.5;
+}
+
+// A canvas measures in a fallback font until the web font has loaded: names are fitted again once it has.
+const hasFontApi = typeof document !== 'undefined' && !!document.fonts;
+let isFontLoaded = !hasFontApi;
+const fontLoading = hasFontApi ? document.fonts.load(CAPTION_FONT).catch(() => undefined) : Promise.resolve();
+
+/** False until the caption font is loaded; the names fitted before that were measured in the wrong font. */
+export function useCaptionFontLoaded(): boolean {
+    const [isLoaded, setIsLoaded] = useState(isFontLoaded);
+
+    useEffect(() => {
+        if (isLoaded) return;
+
+        let isCurrent = true;
+
+        void fontLoading.then(() => {
+            isFontLoaded = true;
+
+            if (isCurrent) setIsLoaded(true);
+        });
+
+        return () => {
+            isCurrent = false;
+        };
+    }, [isLoaded]);
+
+    return isLoaded;
 }

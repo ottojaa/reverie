@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import type { Document } from '@reverie/shared';
 import { Link } from '@tanstack/react-router';
 import { memo, useMemo } from 'react';
-import { fitName, measureCaption } from '@/lib/browse/fit-name';
+import { fitName, measureCaption, useCaptionFontLoaded } from '@/lib/browse/fit-name';
 import { DocumentActionsMenu } from './DocumentCard/DocumentActionsMenu';
 import { DocumentThumbnail } from './DocumentCard/DocumentThumbnail';
 import { PulseOverlay } from './DocumentCard/PulseOverlay';
@@ -14,6 +14,7 @@ export const CAPTION_GAP = 6;
 const CAPTION_LINE_HEIGHT = 16;
 const CAPTION_LINES = 2;
 const CAPTION_PADDING_X = 6;
+const CAPTION_SLACK = 10;
 export const CAPTION_HEIGHT = CAPTION_GAP + CAPTION_LINE_HEIGHT * CAPTION_LINES;
 
 interface DocumentTileProps {
@@ -43,9 +44,11 @@ export const DocumentTile = memo(function DocumentTile({
 }: DocumentTileProps) {
     const prefetchDocument = usePrefetchDocument(document);
     const interaction = useDocumentInteraction({ document, orderedIds });
+    const isFontLoaded = useCaptionFontLoaded();
     const caption = useMemo(
-        () => (showName ? fitName(document.original_filename, width - CAPTION_PADDING_X * 2 - 2, measureCaption, CAPTION_LINES) : ''),
-        [showName, document.original_filename, width],
+        // The margin covers what a line loses where a long word is broken, and a few pixels of difference between canvas and layout.
+        () => (showName ? fitName(document.original_filename, width - CAPTION_PADDING_X * 2 - CAPTION_SLACK, measureCaption, CAPTION_LINES) : ''),
+        [showName, document.original_filename, width, isFontLoaded], // isFontLoaded: the names are fitted again once the font is there,
     );
     const { isSelected, isDragging, isMobile, handleClick, handleDoubleClick, dragRef, dragAttributes, gestureHandlers } = interaction;
 
