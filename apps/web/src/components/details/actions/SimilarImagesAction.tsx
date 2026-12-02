@@ -1,7 +1,7 @@
 import { SimilarImagesDialog } from '@/components/document-viewer/SimilarImagesDialog';
-import { Button } from '@/components/ui/button';
 import { Images } from 'lucide-react';
 import { useState } from 'react';
+import { ActionRow } from '../ActionRow';
 import type { DocumentActionProps } from '../registry';
 
 /** Find images that look like this one. A single image only. */
@@ -13,10 +13,7 @@ export function SimilarImagesAction({ documents }: DocumentActionProps) {
 
     return (
         <>
-            <Button type="button" variant="outline" size="sm" onClick={() => setIsOpen(true)}>
-                <Images className="size-4" />
-                Similar
-            </Button>
+            <ActionRow icon={Images} label="Similar" onClick={() => setIsOpen(true)} />
             <SimilarImagesDialog documentId={only.id} open={isOpen} onOpenChange={setIsOpen} />
         </>
     );

@@ -1,9 +1,9 @@
-import { Button } from '@/components/ui/button';
 import { useDeleteDocuments } from '@/lib/api/documents';
 import { useConfirm } from '@/lib/confirm';
 import { useSelection } from '@/lib/selection';
 import { useNavigate } from '@tanstack/react-router';
 import { Trash2 } from 'lucide-react';
+import { ActionRow } from '../ActionRow';
 import type { DocumentActionProps } from '../registry';
 
 /** Move the documents to Trash after a confirmation. Leaves the viewer when it was the open document that went. */
@@ -40,10 +40,5 @@ export function TrashAction({ documents, source }: DocumentActionProps) {
         );
     };
 
-    return (
-        <Button type="button" variant="destructive" size="sm" onClick={handleTrash} disabled={deleteDocuments.isPending}>
-            <Trash2 className="size-4" />
-            Trash
-        </Button>
-    );
+    return <ActionRow icon={Trash2} label="Trash" onClick={handleTrash} disabled={deleteDocuments.isPending} isDestructive />;
 }

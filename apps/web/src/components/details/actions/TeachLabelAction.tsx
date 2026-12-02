@@ -1,7 +1,7 @@
 import { TeachLabelDialog } from '@/components/taught-labels/TeachLabelDialog';
-import { Button } from '@/components/ui/button';
 import { Tag } from 'lucide-react';
 import { useState } from 'react';
+import { ActionRow } from '../ActionRow';
 import type { DocumentActionProps } from '../registry';
 
 /** Teach a label from the images in view. One document offers it only when it is an image; a selection always does. */
@@ -15,18 +15,14 @@ export function TeachLabelAction({ documents }: DocumentActionProps) {
 
     return (
         <>
-            <Button
-                type="button"
-                variant="outline"
-                size="sm"
+            <ActionRow
+                icon={Tag}
+                label="Teach label…"
                 onClick={() => {
                     setTeachIds(documents.map((document) => document.id));
                     setIsOpen(true);
                 }}
-            >
-                <Tag className="size-4" />
-                Teach label…
-            </Button>
+            />
             <TeachLabelDialog documentIds={teachIds} open={isOpen} onOpenChange={setIsOpen} />
         </>
     );

@@ -1,6 +1,7 @@
 import { RowThumb } from '@/components/documents/RowThumb';
 import { formatFileSize } from '@/lib/commonhelpers';
 import type { Document } from '@reverie/shared';
+import { ActionList } from './ActionRow';
 import { BATCH_ACTIONS } from './registry';
 
 const PREVIEW_COUNT = 4;
@@ -24,11 +25,11 @@ export function BatchDetails({ documents, source }: { documents: Document[]; sou
                     <p className="text-xs text-muted-foreground">{formatFileSize(totalBytes)} in total</p>
                 </div>
             </header>
-            <div className="flex flex-wrap gap-2">
+            <ActionList>
                 {BATCH_ACTIONS.map((Action, index) => (
                     <Action key={index} documents={documents} source={source} />
                 ))}
-            </div>
+            </ActionList>
         </div>
     );
 }

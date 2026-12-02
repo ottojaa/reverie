@@ -43,4 +43,27 @@ describe('details actions', () => {
     it('offers several documents the actions that apply to all of them, not Similar', () => {
         expect(buttonsFor(BATCH_ACTIONS, [image('a'), image('b'), pdf('c')])).toEqual(['Download', 'Teach label…', 'Trash']);
     });
+
+    it.each([
+        ['one document', DOCUMENT_ACTIONS, [image('a')]],
+        ['several documents', BATCH_ACTIONS, [image('a'), image('b')]],
+    ] as const)('puts Trash last for %s, as red text on a plain row rather than a filled red button, with no key beside it', (_, actions, documents) => {
+        buttonsFor(actions, documents);
+        const rows = Array.from(document.querySelectorAll('button'));
+        const trash = rows[rows.length - 1]!;
+
+        expect(trash.textContent).toBe('Trash');
+        expect(trash.dataset.variant).toBe('ghost');
+        expect(trash.className).toContain('text-destructive');
+        expect(trash.querySelector('kbd')).toBeNull();
+    });
+
+    it('gives every action its own full-width row, no key on any of them (none has one today)', () => {
+        buttonsFor(DOCUMENT_ACTIONS, [image('a')]);
+
+        for (const row of Array.from(document.querySelectorAll('button'))) {
+            expect(row.className).toContain('w-full');
+            expect(row.querySelector('kbd')).toBeNull();
+        }
+    });
 });

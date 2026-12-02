@@ -1,4 +1,5 @@
 import type { Document } from '@reverie/shared';
+import { ActionList } from './ActionRow';
 import { DocumentHeader } from './DocumentHeader';
 import { DOCUMENT_ACTIONS, DOCUMENT_SECTIONS } from './registry';
 
@@ -7,11 +8,11 @@ export function DocumentDetails({ document, source }: { document: Document; sour
     return (
         <div className="space-y-4 p-4">
             <DocumentHeader document={document} />
-            <div className="flex flex-wrap gap-2">
+            <ActionList>
                 {DOCUMENT_ACTIONS.map((Action, index) => (
                     <Action key={index} documents={[document]} source={source} />
                 ))}
-            </div>
+            </ActionList>
             {DOCUMENT_SECTIONS.map((Section, index) => (
                 <Section key={index} document={document} />
             ))}
