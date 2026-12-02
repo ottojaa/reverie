@@ -21,6 +21,9 @@ interface VideoEditorPanelProps {
     isSaving: boolean;
 }
 
+/** A trimmed video keeps its original, so the web's trim, which would replace the file, can only make a copy. */
+export const TRIMMED_ON_PHONE_NOTE = 'This video was trimmed on the phone, so it can only be saved as a copy here.';
+
 const sectionLabelCn = 'text-xs font-semibold uppercase tracking-wider text-foreground';
 const rowLabelCn = 'text-sm text-muted-foreground min-w-0';
 
@@ -60,11 +63,13 @@ export function VideoEditorPanel({ document, state, onStateChange, onCancel, onS
                     </label>
                     <Checkbox
                         id="video-save-as-copy"
-                        checked={state.saveAsCopy}
+                        checked={state.saveAsCopy || document.is_edited}
+                        disabled={document.is_edited}
                         onCheckedChange={(checked) => onStateChange({ saveAsCopy: checked === true })}
                         className="shrink-0"
                     />
                 </div>
+                {document.is_edited && <p className="text-xs text-muted-foreground">{TRIMMED_ON_PHONE_NOTE}</p>}
             </section>
 
             <section className="mt-auto flex gap-3 pt-4">

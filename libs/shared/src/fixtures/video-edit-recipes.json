@@ -1,0 +1,76 @@
+{
+    "valid": [
+        {
+            "name": "a trim from the start",
+            "recipe": { "kind": "video_trim", "version": 1, "start_ms": 0, "end_ms": 5000 }
+        },
+        {
+            "name": "a trim in the middle",
+            "recipe": { "kind": "video_trim", "version": 1, "start_ms": 1200, "end_ms": 61250 }
+        },
+        {
+            "name": "the shortest trim: one millisecond",
+            "recipe": { "kind": "video_trim", "version": 1, "start_ms": 999, "end_ms": 1000 }
+        }
+    ],
+    "invalid": [
+        {
+            "name": "an end before the start",
+            "recipe": { "kind": "video_trim", "version": 1, "start_ms": 5000, "end_ms": 1000 }
+        },
+        {
+            "name": "an end equal to the start",
+            "recipe": { "kind": "video_trim", "version": 1, "start_ms": 1000, "end_ms": 1000 }
+        },
+        {
+            "name": "a negative start",
+            "recipe": { "kind": "video_trim", "version": 1, "start_ms": -1, "end_ms": 1000 }
+        },
+        {
+            "name": "a fractional start",
+            "recipe": { "kind": "video_trim", "version": 1, "start_ms": 0.5, "end_ms": 1000 }
+        },
+        {
+            "name": "a fractional end",
+            "recipe": { "kind": "video_trim", "version": 1, "start_ms": 0, "end_ms": 1000.5 }
+        },
+        {
+            "name": "an end given as text",
+            "recipe": { "kind": "video_trim", "version": 1, "start_ms": 0, "end_ms": "1000" }
+        },
+        {
+            "name": "a missing end",
+            "recipe": { "kind": "video_trim", "version": 1, "start_ms": 0 }
+        },
+        {
+            "name": "a missing kind: that is a photo recipe's shape",
+            "recipe": { "version": 1, "start_ms": 0, "end_ms": 1000 }
+        },
+        {
+            "name": "another kind",
+            "recipe": { "kind": "video_speed", "version": 1, "start_ms": 0, "end_ms": 1000 }
+        },
+        {
+            "name": "another version",
+            "recipe": { "kind": "video_trim", "version": 2, "start_ms": 0, "end_ms": 1000 }
+        },
+        {
+            "name": "a field it does not know",
+            "recipe": { "kind": "video_trim", "version": 1, "start_ms": 0, "end_ms": 1000, "mute": true }
+        },
+        {
+            "name": "a photo recipe",
+            "recipe": { "version": 1 }
+        },
+        {
+            "name": "a photo recipe with edits",
+            "recipe": { "version": 1, "quarter_turns": 1, "flip_h": true }
+        }
+    ],
+    "rejectedByThePhotoSchema": [
+        {
+            "name": "a video recipe",
+            "recipe": { "kind": "video_trim", "version": 1, "start_ms": 0, "end_ms": 1000 }
+        }
+    ]
+}

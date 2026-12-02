@@ -124,6 +124,7 @@ export async function publishJobFailed(
     sessionId?: string,
     userId?: string,
     jobType?: JobType,
+    code?: string,
 ): Promise<void> {
     const event: JobEventPayload = {
         type: 'job:failed',
@@ -133,6 +134,8 @@ export async function publishJobFailed(
         error_message: errorMessage,
         timestamp: new Date().toISOString(),
     };
+
+    if (code !== undefined) event.result = { code };
 
     if (userId) event.user_id = userId;
 
@@ -212,8 +215,10 @@ export async function processJobWithTracking<TData extends { documentId: string;
 
         if (!shouldRetry) {
             // Mark as failed (no more retries)
-            await jobService.markJobFailed(jobId, errorMessage, attempts);
-            await publishJobFailed(jobId, errorMessage, documentId, sessionId, userId, options?.jobType);
+            const code = error instanceof NonRetryableJobError ? error.code : undefined;
+
+            await jobService.markJobFailed(jobId, errorMessage, attempts, code);
+            await publishJobFailed(jobId, errorMessage, documentId, sessionId, userId, options?.jobType, code);
         }
 
         // Re-throw to let BullMQ handle retry logic

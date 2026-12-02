@@ -1,10 +1,11 @@
-import { DocumentSchema, PhotoEditSaveFieldsSchema, UuidSchema, type Document } from '@reverie/shared';
+import { DocumentSchema, PhotoEditSaveFieldsSchema, UuidSchema, VideoEditAcceptedSchema, type Document, type VideoEditAccepted } from '@reverie/shared';
 import type { Multipart } from '@fastify/multipart';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { loadOpenDocument } from '../../services/document-access';
 import { serializeDocumentDetail } from '../../services/document-detail';
 import { revertEdit, saveEdit } from '../../services/photo-edit.service';
+import { parseVideoEditBody, requestVideoEdit } from '../../services/video-edit.service';
 import { discardUploadedFiles, receiveUploadedFile, type UploadedFile } from '../../utils/upload-files';
 
 interface ReceivedEdit {
@@ -53,20 +54,30 @@ function parseRecipeField(raw: string | undefined): unknown {
 }
 
 export default async function (fastify: FastifyInstance) {
-    // Save an edit: keep the rendering as the shown file and the original beside it (requires authentication)
-    fastify.put<{ Params: { id: string }; Reply: Document }>(
+    // Save an edit: a photo's rendering is kept as the shown file with the original beside it; a video's trim is queued (requires authentication)
+    fastify.put<{ Params: { id: string }; Reply: Document | VideoEditAccepted }>(
         '/documents/:id/edit',
         {
             preHandler: [fastify.authenticate],
             schema: {
-                description: 'Save an edit of a photo: the recipe and its full-size rendering. The first save keeps the original.',
-                consumes: ['multipart/form-data'],
+                description:
+                    'Save an edit. A photo (multipart: recipe, base_file_hash and its full-size rendering) answers 200 with the document; the first save keeps the original. ' +
+                    'A video (JSON: a video_trim recipe, base_file_hash, as_copy?) answers 202 with the id of the job that cuts it.',
+                consumes: ['multipart/form-data', 'application/json'],
                 params: z.object({ id: UuidSchema }),
-                response: { 200: DocumentSchema },
+                response: { 200: DocumentSchema, 202: VideoEditAcceptedSchema },
             },
         },
         async function (request, reply) {
             const { document, locks } = await loadOpenDocument(fastify, request, request.params.id);
+
+            if (!request.isMultipart()) {
+                const body = parseVideoEditBody(document, request.body);
+                const jobId = await requestVideoEdit(document.id, request.user.id, body);
+
+                return reply.code(202).send({ job_id: jobId });
+            }
+
             const { file, fields } = await receiveEditParts(request.parts());
 
             try {
@@ -98,7 +109,7 @@ export default async function (fastify: FastifyInstance) {
         {
             preHandler: [fastify.authenticate],
             schema: {
-                description: 'Revert a photo to its original. Does nothing for a photo that was not edited.',
+                description: 'Revert a photo or video to its original, and cancel a trim in progress. Does nothing for a document that was not edited.',
                 params: z.object({ id: UuidSchema }),
                 response: { 200: DocumentSchema },
             },

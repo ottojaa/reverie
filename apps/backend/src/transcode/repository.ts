@@ -57,12 +57,15 @@ export async function deleteTranscodeSetRow(db: Kysely<Database>, fileHash: stri
     return row?.files ?? null;
 }
 
-/** Trashed documents count: they keep their file, and their renditions, until purged. `exceptDocumentId` leaves out the document being deleted or replaced. */
+/**
+ * A document uses a hash as its shown file (`file_hash`) or as the original a trimmed video keeps (`original_file_hash`).
+ * Trashed documents count: they keep their file, and their renditions, until purged. `exceptDocumentId` leaves out the document being deleted or replaced.
+ */
 export async function hasDocumentWithHash(db: Kysely<Database>, fileHash: string, exceptDocumentId?: string): Promise<boolean> {
     const row = await db
         .selectFrom('documents')
         .select('id')
-        .where('file_hash', '=', fileHash)
+        .where((eb) => eb.or([eb('file_hash', '=', fileHash), eb('original_file_hash', '=', fileHash)]))
         .$if(exceptDocumentId !== undefined, (query) => query.where('id', '!=', exceptDocumentId!))
         .limit(1)
         .executeTakeFirst();
@@ -70,6 +73,17 @@ export async function hasDocumentWithHash(db: Kysely<Database>, fileHash: string
     return row !== undefined;
 }
 
-export async function setTranscodeStatus(db: Kysely<Database>, documentId: string, status: JobStatus): Promise<void> {
-    await db.updateTable('documents').set({ transcode_status: status, updated_at: new Date() }).where('id', '=', documentId).execute();
+/**
+ * `forFileHash` ties the write to the file a transcode worked on: a document whose shown file changed since (a trim, a
+ * revert) keeps the status of its new file, whatever the old file's job reports when it ends.
+ */
+export async function setTranscodeStatus(db: Kysely<Database>, documentId: string, status: JobStatus, forFileHash?: string): Promise<void> {
+    await db
+        .updateTable('documents')
+        .set({ transcode_status: status, updated_at: new Date() })
+        .where('id', '=', documentId)
+        .$if(forFileHash !== undefined, (query) => query.where('file_hash', '=', forFileHash!))
+        // A transcode that ran out of retries must not take finished renditions away: its file may no longer be the one shown.
+        .$if(status === 'failed', (query) => query.where('transcode_status', '!=', 'complete'))
+        .execute();
 }

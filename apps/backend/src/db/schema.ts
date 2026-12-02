@@ -1,4 +1,4 @@
-import type { PhotoEditRecipe, ProcessingLane } from '@reverie/shared';
+import type { ProcessingLane, StoredEditRecipe } from '@reverie/shared';
 import type { ColumnType, Generated, Insertable, Selectable, Updateable } from 'kysely';
 import type { LlmMetadata } from '../llm/types';
 
@@ -125,8 +125,10 @@ export interface DocumentsTable {
     original_size_bytes: ColumnType<number | null, number | null | undefined, number | null>;
     original_width: ColumnType<number | null, number | null | undefined, number | null>;
     original_height: ColumnType<number | null, number | null | undefined, number | null>;
-    /** The editor's list of changes (`PhotoEditRecipe` in @reverie/shared), kept as the editor wrote it. */
-    edit_recipe: ColumnType<PhotoEditRecipe | null, PhotoEditRecipe | null | undefined, PhotoEditRecipe | null>;
+    /** Length of the original video (migration 038); null for photos, for an unedited row, and for a video whose length was never probed. */
+    original_duration_seconds: ColumnType<number | null, number | null | undefined, number | null>;
+    /** The editor's list of changes, kept as it was written: a photo recipe (no `kind`) or a video trim (`kind: 'video_trim'`). */
+    edit_recipe: ColumnType<StoredEditRecipe | null, StoredEditRecipe | null | undefined, StoredEditRecipe | null>;
     edited_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
     /** When the document went to the trash; null while live. */
     deleted_at: ColumnType<Date | null, Date | null | undefined, Date | null>;

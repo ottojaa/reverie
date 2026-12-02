@@ -5,6 +5,7 @@ import { spawn } from 'child_process';
 import sharp from 'sharp';
 import { db } from '../db/kysely';
 import { NonRetryableJobError } from '../jobs/job.types';
+import { toCaptureSourcePath } from '../media/media-read';
 import { saveVideoProbe } from '../media/video-metadata.repository';
 import { probeVideoFile, toVideoExtension, type VideoProbe } from '../media/video-probe';
 import { enqueueImageEmbedding } from '../embeddings/enqueue';
@@ -302,7 +303,7 @@ async function processThumbnailJob(job: Job<ThumbnailJobData>): Promise<Thumbnai
 
     // The video's technical facts, place and date. Not worth failing the thumbnail for: the embed backfill reads any video this misses.
     if (videoProbe) {
-        await saveVideoProbe(db, documentId, videoProbe).catch((error: unknown) =>
+        await saveVideoProbe(db, documentId, await probeForCaptureFacts(storageService, document, videoProbe)).catch((error: unknown) =>
             logger.warn('Could not store video metadata', { documentId, error: error instanceof Error ? error.message : String(error) }),
         );
     }
@@ -320,6 +321,31 @@ async function processThumbnailJob(job: Job<ThumbnailJobData>): Promise<Thumbnai
     });
 
     return result;
+}
+
+/**
+ * The probe whose facts are stored for the video: the shown file's, or, when the video was trimmed, the original's
+ * (see `toCaptureSourcePath`). Duration and the poster still follow the shown file. An original that cannot be probed
+ * falls back to the shown file's probe rather than losing the facts altogether.
+ */
+async function probeForCaptureFacts(
+    storageService: ReturnType<typeof getStorageService>,
+    document: { file_path: string; original_file_path: string | null; mime_type: string },
+    shownProbe: VideoProbe,
+): Promise<VideoProbe> {
+    const sourcePath = toCaptureSourcePath(document);
+
+    if (sourcePath === document.file_path) return shownProbe;
+
+    const localFile = await storageService.getLocalFilePath(sourcePath, toVideoExtension(document.mime_type));
+
+    try {
+        return await probeVideoFile(localFile.path);
+    } catch {
+        return shownProbe;
+    } finally {
+        await localFile.cleanup().catch(() => {});
+    }
 }
 
 async function runTrackedThumbnailJob(job: Job<ThumbnailJobData>): Promise<ThumbnailJobResult> {

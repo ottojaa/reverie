@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { DateOnlySchema, PaginatedResponseSchema, PaginationQuerySchema, QueryFlagSchema, UuidSchema } from './common.js';
 import { JobStatusEnum } from './jobs.js';
 import { PhotoEditSchema } from './photo-edit.js';
+import { EditJobSchema, VideoEditSchema } from './video-edit.js';
 
 /** Where a document's tag came from. `taught` tags come from a taught label and carry its id. */
 export const DocumentTagSourceEnum = z.enum(['user', 'auto', 'taught']);
@@ -177,8 +178,8 @@ export const DocumentSchema = z.object({
     // privacy setting of their own; they are private exactly when their folder is. A document
     // is only ever returned while its folder's lock is open.
     is_private: z.boolean(),
-    // True for a photo that was edited: the shown file (`file_url`, `file_hash`, ...) is the edited rendition, and the
-    // untouched original is kept (`edit` on the detail endpoint). Sent on lists too.
+    // True for a photo or video that was edited: the shown file (`file_url`, `file_hash`, ...) is the edited rendition, and
+    // the untouched original is kept (`edit` or `video_edit` on the detail endpoint). Sent on lists too.
     is_edited: z.boolean(),
     // When the photo or video was taken, a local clock reading stored as if it were UTC (2026-11-23T14:03:00.000Z
     // means 14:03 on the wall clock where it was taken): group it by its own date, never shift it to a time zone.
@@ -201,7 +202,12 @@ export const DocumentSchema = z.object({
     // Detail-only as well; null for a video not probed yet and for anything that is not a video.
     video_metadata: DocumentVideoMetadataSchema.nullable().optional(),
     // Detail-only as well: the recipe and the original of an edited photo; null when it was not edited.
+    // It is null for a video, whose trim is in `video_edit`: an older client that reads `edit` must never see a trim.
     edit: PhotoEditSchema.nullable().optional(),
+    // Detail-only: the trim and the original of a trimmed video; null when it was not trimmed.
+    video_edit: VideoEditSchema.nullable().optional(),
+    // Detail-only: a trim that is queued or running for this video; null when none is.
+    edit_job: EditJobSchema.nullable().optional(),
     // Detail-only too: the document's tags with where each came from.
     tags: z.array(DocumentTagSchema).optional(),
 });

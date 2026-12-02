@@ -1,4 +1,4 @@
-import { AppError, PHOTO_EDITED_ERROR_CODE, type ProcessingLane } from '@reverie/shared';
+import type { ProcessingLane } from '@reverie/shared';
 import { randomUUID } from 'crypto';
 import { sql, type Kysely } from 'kysely';
 import { extname } from 'path';
@@ -12,6 +12,8 @@ import { deleteTranscodeSetIfUnused } from '../transcode/cleanup';
 import { getDeduplicatedFilename, toNumberedCopyPattern } from '../utils/filename';
 import { oneAtATime } from '../utils/one-at-a-time';
 import type { UploadedFile } from '../utils/upload-files';
+import { withEditLock } from './edit-lock';
+import { toEditedError } from './edit-errors';
 import { excludeTrashed } from './privacy';
 import { canGenerateThumbnail, getFileCategory, getStorageService, type UserStorageContext } from './storage.service';
 
@@ -195,11 +197,22 @@ export class UploadService {
     }
 
     /**
-     * Delete a document's stored files: its shown file and, for an edited photo, the original, each only when no other
+     * Removes the HLS renditions of these content hashes, each only when no document uses it (as its shown file or as
+     * the original of a trimmed video). `exceptDocumentId` is the document that is giving them up while its row may
+     * still name them.
+     */
+    async deleteTranscodeSets(fileHashes: (string | null)[], exceptDocumentId?: string): Promise<void> {
+        for (const hash of new Set(fileHashes)) {
+            if (hash) await deleteTranscodeSetIfUnused(db, this.storageService, hash, exceptDocumentId);
+        }
+    }
+
+    /**
+     * Delete a document's stored files: its shown file and, for an edited photo or video, the original, each only when no other
      * document uses it (see releaseStoredFile). Thumbnails are per-document and always removed.
      */
     async deleteDocumentFiles(
-        document: Pick<Document, 'id' | 'file_path' | 'file_hash' | 'mime_type' | 'thumbnail_paths' | 'original_file_path'>,
+        document: Pick<Document, 'id' | 'file_path' | 'file_hash' | 'mime_type' | 'thumbnail_paths' | 'original_file_path' | 'original_file_hash'>,
         userId: string,
     ): Promise<void> {
         const paths = new Set([document.file_path, ...(document.original_file_path ? [document.original_file_path] : [])]);
@@ -212,7 +225,7 @@ export class UploadService {
 
         // The HLS renditions are shared by content hash, so they go with the last document that has it.
         if (document.mime_type.startsWith('video/')) {
-            await deleteTranscodeSetIfUnused(db, this.storageService, document.file_hash, document.id);
+            await this.deleteTranscodeSets([document.file_hash, document.original_file_hash], document.id);
         }
     }
 
@@ -449,9 +462,9 @@ export class UploadService {
      * Photo metadata is preserved (OCR worker won't overwrite when edited file has no EXIF).
      */
     replaceDocumentFile(documentId: string, userId: string, file: UploadedFile): Promise<Document> {
-        // The key the photo edit service uses: an edit saved while this one stores its file must not have its original
-        // deleted, and a replace that waits for an edit sees the photo as edited and is refused.
-        return oneAtATime('photo-edit:' + documentId, () => this.replaceDocumentFileNow(documentId, userId, file));
+        // The turn every edit takes: an edit saved while this one stores its file must not have its original
+        // deleted, and a replace that waits for an edit sees the document as edited and is refused.
+        return withEditLock(documentId, () => this.replaceDocumentFileNow(documentId, userId, file));
     }
 
     private async replaceDocumentFileNow(documentId: string, userId: string, file: UploadedFile): Promise<Document> {
@@ -461,10 +474,8 @@ export class UploadService {
             throw new Error('Document not found');
         }
 
-        // An edited photo's shown file is the editor's rendition: overwriting it would leave the recipe describing other pixels.
-        if (document.original_file_path !== null) {
-            throw new AppError(409, PHOTO_EDITED_ERROR_CODE, 'This photo was edited; save changes through its edit, or revert it first');
-        }
+        // An edited document's shown file is a rendition: overwriting it would leave the recipe describing other content.
+        if (document.original_file_path !== null) throw toEditedError(document.mime_type);
 
         const userContext = await this.storageService.getUserStorageContext(userId);
         const mimeType = correctMimeType(file.filename, file.mimetype);
@@ -509,14 +520,19 @@ export class UploadService {
 
     /**
      * Start a document's processing over after its shown file changed: drop its queued jobs, then queue OCR and a
-     * thumbnail. Call it after the old thumbnails are deleted: they live at a fixed path, so a thumbnail made by a
+     * thumbnail. `keepJobId` is a job row that stays. Call it after the old thumbnails are deleted: they live at a fixed path, so a thumbnail made by a
      * job that already ran would be deleted along with the old ones.
      */
-    async restartProcessing(document: Document, canThumbnail: boolean): Promise<void> {
+    async restartProcessing(document: Document, canThumbnail: boolean, keepJobId?: string): Promise<void> {
         const { id: documentId, user_id: userId } = document;
 
-        // Delete existing processing jobs
-        await db.deleteFrom('processing_jobs').where('target_type', '=', 'document').where('target_id', '=', documentId).execute();
+        // Delete existing processing jobs, except the one that is calling (a trim restarts the processing of its own result).
+        await db
+            .deleteFrom('processing_jobs')
+            .where('target_type', '=', 'document')
+            .where('target_id', '=', documentId)
+            .$if(keepJobId !== undefined, (query) => query.where('id', '!=', keepJobId!))
+            .execute();
 
         const sessionId = randomUUID();
 
