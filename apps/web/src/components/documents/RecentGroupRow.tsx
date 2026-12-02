@@ -12,6 +12,7 @@ import { memo, useState, type MouseEvent } from 'react';
 
 import { MoveToFolderDialog } from './DocumentCard/MoveToFolderDialog';
 import { PileThumb } from './RowThumb';
+import { ROW_APPEAR_CLASS, type TableDensity } from './TableShell';
 
 type GroupRow = Extract<RecentRow, { type: 'group' }>;
 
@@ -25,13 +26,29 @@ interface RecentGroupRowProps {
     /** The folder's name for the Folder column, or undefined for no such column. */
     folderName: string | null | undefined;
     style: React.CSSProperties;
+    density?: TableDensity;
+    /** Fade in on first mount (the row's first showing in its list); a row drawn again later does not. */
+    appear?: boolean;
 }
 
 /**
  * A fold of media or a stack of same-name files, as one row. A click opens or closes it; Cmd/Ctrl-click and Shift-click
  * select its loaded members as a whole, and Move, Delete and drag act on them.
  */
-export const RecentGroupRow = memo(function RecentGroupRow({ row, expanded, onToggle, orderedIds, columns, folderName, style }: RecentGroupRowProps) {
+export const RecentGroupRow = memo(function RecentGroupRow({
+    row,
+    expanded,
+    onToggle,
+    orderedIds,
+    columns,
+    folderName,
+    style,
+    density = 'comfortable',
+    appear = false,
+}: RecentGroupRowProps) {
+    const isCompact = density === 'compact';
+    // Frozen at mount: the list marks the row as seen once it is drawn, and that must not cut the fade short.
+    const [fadesIn] = useState(appear);
     const selection = useSelectionOptional();
     const isMobile = useIsMobile();
     const deleteWithConfirm = useConfirmedDelete();
@@ -81,7 +98,7 @@ export const RecentGroupRow = memo(function RecentGroupRow({ row, expanded, onTo
                     <div
                         ref={setNodeRef}
                         data-document-card
-                        className={cn('absolute left-0 right-0', isDragging && 'opacity-50')}
+                        className={cn('absolute left-0 right-0', isDragging && 'opacity-50', fadesIn && ROW_APPEAR_CLASS)}
                         style={{ ...style, touchAction: isMobile ? 'pan-y' : 'none' }}
                         {...attributes}
                         role={undefined}
@@ -97,7 +114,8 @@ export const RecentGroupRow = memo(function RecentGroupRow({ row, expanded, onTo
                                 if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
                             }}
                             className={cn(
-                                'grid h-full w-full items-center gap-4 border-t border-border/60 px-4 text-left text-sm transition-colors hover:bg-muted/50',
+                                'grid h-full w-full items-center border-t border-border/60 px-4 text-left text-sm transition-colors hover:bg-muted/50',
+                                isCompact ? 'gap-3' : 'gap-4',
                                 'focus-visible:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary',
                                 isSelected && 'bg-primary/12 hover:bg-primary/15 dark:bg-primary/15',
                             )}
@@ -108,7 +126,7 @@ export const RecentGroupRow = memo(function RecentGroupRow({ row, expanded, onTo
                                     className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform', expanded && 'rotate-90')}
                                     aria-hidden
                                 />
-                                <PileThumb documents={row.docs} />
+                                <PileThumb documents={row.docs} compact={isCompact} />
                                 <span className="flex min-w-0 flex-col">
                                     <span className="truncate font-medium" title={title}>
                                         {title}

@@ -36,25 +36,36 @@ export function RowThumb({ document, className, label = true }: RowThumbProps) {
     );
 }
 
-/** Where each tile of a pile sits, by how many tiles there are: the oldest behind, up and to the right. */
-function pileOffset(index: number, count: number): { left: number; top: number } {
-    const step = (count - 1 - index) * 4;
+/** How a pile is drawn: `step` is how far each tile behind the front one peeks out, up and to the right. */
+const PILES = {
+    comfortable: { box: 'size-9', tile: 'size-8 rounded-lg', step: 4, label: undefined },
+    compact: { box: 'size-7', tile: 'size-[22px] rounded-md', step: 3, label: 'rounded-md text-[8px]' },
+} as const;
 
-    return { left: step, top: 4 - step };
+/** Where each tile of a pile sits, by how many tiles there are: the oldest behind, up and to the right. */
+function pileOffset(index: number, count: number, stepSize: number): { left: number; top: number } {
+    const step = (count - 1 - index) * stepSize;
+
+    return { left: step, top: stepSize - step };
 }
 
 const PILE_TILES = 3;
 
 /** The picture of a group row: up to three of its members' pictures stacked, the newest in front. */
-export function PileThumb({ documents }: { documents: ThumbDocument[] }) {
+export function PileThumb({ documents, compact = false }: { documents: ThumbDocument[]; compact?: boolean }) {
+    const pile = PILES[compact ? 'compact' : 'comfortable'];
     // Newest first in `documents`; the pile paints the oldest first so the newest ends up on top.
     const tiles = documents.slice(0, PILE_TILES).reverse();
 
     return (
-        <span className="relative block size-9 shrink-0" aria-hidden>
+        <span className={cn('relative block shrink-0', pile.box)} aria-hidden>
             {tiles.map((document, index) => (
-                <span key={index} className="absolute block size-8 overflow-hidden rounded-lg ring-2 ring-card" style={pileOffset(index, tiles.length)}>
-                    <RowThumb document={document} label={index === tiles.length - 1} />
+                <span
+                    key={index}
+                    className={cn('absolute block overflow-hidden ring-2 ring-card', pile.tile)}
+                    style={pileOffset(index, tiles.length, pile.step)}
+                >
+                    <RowThumb document={document} label={index === tiles.length - 1} className={pile.label} />
                 </span>
             ))}
         </span>

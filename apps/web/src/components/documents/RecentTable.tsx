@@ -4,10 +4,10 @@ import { useVirtualTable } from '@/lib/hooks/useVirtualTable';
 import { flattenTree } from '@/lib/folders/tree.js';
 import { useSections } from '@/lib/sections';
 import type { Document } from '@reverie/shared';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { DocumentRow } from './DocumentRow';
 import { RecentGroupRow } from './RecentGroupRow';
-import { ROW_HEIGHT, TableShell, tableColumns } from './TableShell';
+import { rowHeight, TableShell, tableColumns, type TableDensity } from './TableShell';
 
 interface RecentTableProps {
     /** The loaded documents, newest first. */
@@ -17,10 +17,11 @@ interface RecentTableProps {
     showFolder: boolean;
     fetchNextPage?: () => void;
     hasNextPage?: boolean;
+    density?: TableDensity;
 }
 
 /** Recently added: the newest documents with batches of media folded into one row and same-name files stacked. */
-export function RecentTable({ documents, scope, showFolder, fetchNextPage, hasNextPage }: RecentTableProps) {
+export function RecentTable({ documents, scope, showFolder, fetchNextPage, hasNextPage, density = 'comfortable' }: RecentTableProps) {
     const { data: sections } = useSections();
     const folderNames = useMemo(() => new Map(flattenTree(sections ?? []).map(({ folder }) => [folder.id, folder.name])), [sections]);
     const { open, toggle } = useExpandedGroups(scope);
@@ -28,15 +29,28 @@ export function RecentTable({ documents, scope, showFolder, fetchNextPage, hasNe
     const entries = useMemo(() => recentEntries(rows, open), [rows, open]);
     // Range selection runs over every loaded document in the order the list shows them, collapsed members included.
     const orderedIds = useMemo(() => rows.flatMap(rowDocumentIds), [rows]);
-    const columns = tableColumns(showFolder);
+    const columns = tableColumns(showFolder, density);
+    const isCompact = density === 'compact';
     const { bodyRef, virtualizer, virtualItems, scrollMargin } = useVirtualTable({
         cacheKey: `recent:${scope}`,
         rowCount: entries.length,
         rowKey: (index) => entries[index]?.key ?? index,
-        rowHeight: ROW_HEIGHT,
+        rowHeight: rowHeight(density),
         hasNextPage,
         fetchNextPage,
     });
+
+    // Only the compact (Library) list fades its rows in, and each row once: the keys drawn so far are kept for as long as the list lives.
+    const shownKeys = useRef(new Set<string>());
+    const isFirstShowing = (key: string) => isCompact && !shownKeys.current.has(key);
+
+    useEffect(() => {
+        virtualItems.forEach((item) => {
+            const key = entries[item.index]?.key;
+
+            if (key) shownKeys.current.add(key);
+        });
+    }, [virtualItems, entries]);
 
     const folderName = (folderId: string | null) => (showFolder ? (folderId ? (folderNames.get(folderId) ?? null) : null) : undefined);
 
@@ -52,6 +66,8 @@ export function RecentTable({ documents, scope, showFolder, fetchNextPage, hasNe
                     style={style}
                     leading="thumbnail"
                     member
+                    density={density}
+                    appear={isFirstShowing(entry.key)}
                 />
             );
         }
@@ -69,6 +85,8 @@ export function RecentTable({ documents, scope, showFolder, fetchNextPage, hasNe
                     columns={columns}
                     folderName={folderName(groupFolderId(row))}
                     style={style}
+                    density={density}
+                    appear={isFirstShowing(entry.key)}
                 />
             );
         }
@@ -82,12 +100,14 @@ export function RecentTable({ documents, scope, showFolder, fetchNextPage, hasNe
                 folderName={folderName(row.doc.folder_id)}
                 style={style}
                 leading="thumbnail"
+                density={density}
+                appear={isFirstShowing(entry.key)}
             />
         );
     };
 
     return (
-        <TableShell columns={columns} showFolder={showFolder} bodyRef={bodyRef} bodyHeight={virtualizer.getTotalSize()}>
+        <TableShell columns={columns} showFolder={showFolder} bodyRef={bodyRef} bodyHeight={virtualizer.getTotalSize()} density={density}>
             {virtualItems.map((virtualRow) => {
                 const entry = entries[virtualRow.index];
 
