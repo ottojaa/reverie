@@ -3,7 +3,7 @@ import { EDIT_CONFLICT_JOB_CODE, VIDEO_EDITED_ERROR_CODE, type Document, type Vi
 import type { Job } from 'bullmq';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -30,7 +30,7 @@ vi.mock('../queues/redis', async (importOriginal) => ({
 
 import { getJobService } from '../jobs/job.service';
 import { NonRetryableJobError } from '../jobs/job.types';
-import { toCaptureSourcePath } from '../media/media-read';
+import { readDocumentMedia, toCaptureSourcePath } from '../media/media-read';
 import { probeVideoFile } from '../media/video-probe';
 import type { TrimJobData } from '../queues/trim.queue';
 import { getStorageService } from '../services/storage.service';
@@ -58,7 +58,7 @@ const clipDir = mkdtempSync(join(tmpdir(), 'reverie-video-edit-'));
 let clipCount = 0;
 
 /** Five seconds of red, then five of blue, a keyframe every second; the tone differs per call so each clip hashes differently. */
-function makeClip(): Buffer {
+function makeClip(creationTime?: string): Buffer {
     const path = join(clipDir, `clip-${++clipCount}.mp4`);
     const half = (color: string) => ['-f', 'lavfi', '-i', `color=c=${color}:s=160x96:r=25:d=5`];
 
@@ -68,10 +68,37 @@ function makeClip(): Buffer {
         ...half('blue'),
         ...['-f', 'lavfi', '-i', `sine=frequency=${200 + clipCount * 20}:duration=${CLIP_SECONDS}`],
         ...['-filter_complex', '[0:v][1:v]concat=n=2:v=1:a=0[v]', '-map', '[v]', '-map', '2:a'],
-        ...['-c:v', 'libx264', '-g', '25', '-keyint_min', '25', '-sc_threshold', '0', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', path],
+        ...[
+            '-c:v',
+            'libx264',
+            '-g',
+            '25',
+            '-keyint_min',
+            '25',
+            '-sc_threshold',
+            '0',
+            '-pix_fmt',
+            'yuv420p',
+            '-c:a',
+            'aac',
+            '-shortest',
+            ...(creationTime ? ['-metadata', `creation_time=${creationTime}`] : []),
+            path,
+        ],
     ]);
 
     return readFileSync(path);
+}
+
+/** The same video with another creation time in its container, as a camera app or a re-encode would leave it. */
+function withCreationTime(bytes: Buffer, creationTime: string): Buffer {
+    const input = join(clipDir, `remux-in-${++clipCount}.mp4`);
+    const output = join(clipDir, `remux-out-${clipCount}.mp4`);
+
+    writeFileSync(input, bytes);
+    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', input, '-c', 'copy', '-metadata', `creation_time=${creationTime}`, output]);
+
+    return readFileSync(output);
 }
 
 function toMultipart(name: string, bytes: Buffer, contentType: string): Buffer {
@@ -521,6 +548,35 @@ describeDb('trimming a video keeps its original', () => {
         expect((await rowOf(original.id)).transcode_status).toBe('complete');
     });
 
+    it('reads the capture time of an edited video from the original, never from the rendition', async () => {
+        const original = await uploaded(CLIP_SECONDS, makeClip('2020-03-04T05:06:07Z'));
+        const edited = await trimmed(original.id, original.hash, trim(2000, 6000));
+        const creationTime = async () =>
+            (await ctx.world().db.selectFrom('video_metadata').select('creation_time').where('document_id', '=', original.id).executeTakeFirst())
+                ?.creation_time ?? null;
+
+        const probeVideo = async (path: string) => {
+            const local = await getStorageService().getLocalFilePath(path, '.mp4');
+
+            try {
+                return await probeVideoFile(local.path);
+            } finally {
+                await local.cleanup();
+            }
+        };
+
+        const readFacts = () => readDocumentMedia({ db: ctx.world().db, readFile: async () => Buffer.alloc(0), probeVideo }, original.id);
+
+        // The rendition now says it was filmed in 2031: a read that looked at it would store that.
+        writeFileSync(join(storageRoot, edited.file_path), withCreationTime(original.bytes, '2031-01-01T00:00:00Z'));
+        await readFacts();
+        expect(await creationTime()).toEqual(new Date('2020-03-04T05:06:07Z'));
+
+        await revert(original.id);
+        await readFacts();
+        expect(await creationTime()).toEqual(new Date('2020-03-04T05:06:07Z'));
+    });
+
     it('serves a filmstrip of the original, whatever is shown', async () => {
         const original = await uploaded();
         const edited = await trimmed(original.id, original.hash, trim(5000, 10000));
@@ -539,7 +595,21 @@ describeDb('trimming a video keeps its original', () => {
         expect(pixel(80)[0]).toBeGreaterThan(pixel(80)[2]!);
         expect(pixel(240)[2]).toBeGreaterThan(pixel(240)[0]!);
         expect((await strip(`count=2&v=${edited.file_hash.slice(0, 16)}`)).statusCode).toBe(404);
-        expect((await strip('count=2')).headers['cache-control']).toBe('no-cache');
+        expect((await strip('count=2&v=')).statusCode).toBe(400);
+
+        const plain = await strip('count=2');
+        const etag = plain.headers['etag'] as string;
+
+        expect(plain.headers['cache-control']).toBe('no-cache');
+        expect(etag).toBeTruthy();
+        expect(
+            (await app.inject({ method: 'GET', url: `/documents/${original.id}/filmstrip?count=2`, headers: { ...headers(), 'if-none-match': etag } }))
+                .statusCode,
+        ).toBe(304);
+        expect(
+            (await app.inject({ method: 'GET', url: `/documents/${original.id}/filmstrip?count=3`, headers: { ...headers(), 'if-none-match': etag } }))
+                .statusCode,
+        ).toBe(200);
         expect((await strip('count=99')).statusCode).toBe(400);
         expect((await app.inject({ method: 'GET', url: `/documents/${original.id}/filmstrip?count=2` })).statusCode).toBe(401);
     });

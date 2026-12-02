@@ -28,6 +28,13 @@ export default async function (fastify: FastifyInstance) {
             // The strip belongs to the original named by `v`; a client holding another version gets a 404, not other frames under a year-long cache key.
             if (v !== undefined && !sourceHash.startsWith(v)) return reply.notFound('Filmstrip is for another video');
 
+            // Without `v` the strip is revalidated each time; the source hash and the count name it, so an unchanged one answers 304.
+            const etag = `"${sourceHash.slice(0, 16)}-${count}"`;
+
+            if (v === undefined && request.headers['if-none-match'] === etag && !locks.isPrivate(document.folder_id)) {
+                return reply.header('ETag', etag).header('Cache-Control', 'no-cache').code(304).send();
+            }
+
             const strip = await fetchFilmstrip(document, count);
 
             reply.header('Content-Type', 'image/jpeg');
@@ -37,6 +44,8 @@ export default async function (fastify: FastifyInstance) {
                 : v === undefined
                   ? 'no-cache'
                   : 'private, max-age=31536000, immutable';
+
+            if (v === undefined) reply.header('ETag', etag);
 
             return reply.header('Cache-Control', cacheControl).send(strip);
         },

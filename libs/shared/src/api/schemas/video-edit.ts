@@ -90,6 +90,9 @@ export const FILMSTRIP_FRAME_HEIGHT = 96;
 export const FilmstripQuerySchema = z.object({
     count: z.coerce.number().int().min(1).max(FILMSTRIP_MAX_FRAMES).default(FILMSTRIP_DEFAULT_FRAMES),
     /** First 16 characters of the hash of the video the strip is cut from; a stale one answers 404 so clients can cache for a year. */
-    v: z.string().max(64).optional(),
+    v: z
+        .string()
+        .regex(/^[0-9a-f]{6,64}$/)
+        .optional(),
 });
 export type FilmstripQuery = z.infer<typeof FilmstripQuerySchema>;
