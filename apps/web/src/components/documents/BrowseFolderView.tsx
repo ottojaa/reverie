@@ -67,6 +67,11 @@ export function BrowseFolderView({ sectionId }: { sectionId: string }) {
                         fetchNextPage={fetchNextPage}
                         hasNextPage={hasNextPage && !isFetchingNextPage}
                     />
+                    {isFetchingNextPage && (
+                        <div className="mt-4 flex justify-center" data-testid="next-page-placeholder">
+                            <div className="aspect-4/3 h-8 w-24 animate-pulse rounded-xl bg-muted" />
+                        </div>
+                    )}
                 </div>
             )}
         </BrowseFrame>

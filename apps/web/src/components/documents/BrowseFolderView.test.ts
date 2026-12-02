@@ -7,7 +7,7 @@ import { BrowseFolderView } from './BrowseFolderView';
 
 // A subfolder of a closed lock: the tree does not list it, and its documents are refused.
 const refused = { isAxiosError: true, response: { status: 403, data: { error: 'FOLDER_LOCKED', details: { folder_id: 'lock' } } } };
-const state = vi.hoisted(() => ({ section: null as unknown, documents: [] as { id: string }[], error: null as unknown }));
+const state = vi.hoisted(() => ({ section: null as unknown, documents: [] as { id: string }[], error: null as unknown, isFetchingNextPage: false }));
 
 vi.mock('@/lib/sections', () => ({ useCurrentSection: () => state.section }));
 vi.mock('@/lib/vault', () => ({ useVault: () => ({ requestUnlock: () => Promise.resolve(false) }) }));
@@ -18,7 +18,7 @@ vi.mock('@/lib/api', () => ({
         error: state.error,
         isLoading: false,
         hasNextPage: false,
-        isFetchingNextPage: false,
+        isFetchingNextPage: state.isFetchingNextPage,
         fetchNextPage: () => {},
     }),
 }));
@@ -51,7 +51,7 @@ function show() {
     return text ?? '';
 }
 
-beforeEach(() => Object.assign(state, { section: null, documents: [], error: null }));
+beforeEach(() => Object.assign(state, { section: null, documents: [], error: null, isFetchingNextPage: false }));
 
 describe('BrowseFolderView', () => {
     it('says the folder is locked instead of passing for the whole library, under a closed lock', () => {
@@ -73,6 +73,23 @@ describe('BrowseFolderView', () => {
         expect(text).toContain('Trips');
         expect(text).toContain('Canvas Edit folder');
         expect(text.indexOf('2 subfolders')).toBeLessThan(text.indexOf('grid of 3 (named, no months)'));
+    });
+
+    it('shows a placeholder under the grid while the next page loads, and not otherwise', () => {
+        state.section = section('Big', [], { image: 300, video: 0, file: 0 });
+        state.documents = [{ id: '1' }];
+
+        const hasPlaceholder = () => {
+            const view = mount(createElement(BrowseFolderView, { sectionId: 'f' }));
+            const found = document.querySelector('[data-testid="next-page-placeholder"]') !== null;
+            view.unmount();
+
+            return found;
+        };
+
+        expect(hasPlaceholder()).toBe(false);
+        state.isFetchingNextPage = true;
+        expect(hasPlaceholder()).toBe(true);
     });
 
     it('shows the empty state for a folder with no files and no subfolders, but not one with only subfolders', () => {
