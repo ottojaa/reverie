@@ -1,0 +1,74 @@
+/** Width in px of one line of text. */
+export type MeasureText = (text: string) => number;
+
+const ELLIPSIS = '…';
+
+/** How many lines of `text` fit in `width`: words wrap at spaces and hyphens, a word wider than a line breaks anywhere. */
+export function countLines(text: string, width: number, measure: MeasureText): number {
+    let lines = 1;
+    let lineWidth = 0;
+
+    for (const word of text.match(/[^\s-]*-?\s*/g) ?? []) {
+        if (word === '') continue;
+
+        const wordWidth = measure(word.trimEnd());
+
+        if (lineWidth > 0 && lineWidth + wordWidth > width) {
+            lines += 1;
+            lineWidth = 0;
+        }
+
+        if (wordWidth > width) {
+            // Broken anywhere: the word fills whole lines, and the rest starts the next one.
+            const extra = Math.ceil(wordWidth / width) - 1;
+
+            lines += extra;
+            lineWidth = wordWidth - extra * width;
+            continue;
+        }
+
+        lineWidth += measure(word);
+    }
+
+    return lines;
+}
+
+/** The end that must stay readable: the extension and what precedes it (a number, say), or the last few characters. */
+function endOf(name: string): string {
+    const dot = name.lastIndexOf('.');
+    const hasExtension = dot > 0 && name.length - dot <= 6;
+
+    return hasExtension ? name.slice(Math.max(0, dot - 4)) : name.slice(-6);
+}
+
+/**
+ * The text a tile writes under its picture: the whole name when it fits in `lines` lines, otherwise its beginning and its
+ * end with an ellipsis between, so the extension and any trailing number still show ("Screenshot 2025-0…14.jpg").
+ */
+export function fitName(name: string, width: number, measure: MeasureText, lines = 2): string {
+    if (countLines(name, width, measure) <= lines) return name;
+
+    const end = endOf(name);
+    const room = name.length - end.length;
+
+    for (let keep = room - 1; keep > 0; keep -= 1) {
+        const candidate = name.slice(0, keep).trimEnd() + ELLIPSIS + end;
+
+        if (countLines(candidate, width, measure) <= lines) return candidate;
+    }
+
+    return ELLIPSIS + end;
+}
+
+let context: CanvasRenderingContext2D | null | undefined;
+
+/** Measures with a canvas in the tile's font; without one (a test) every character counts 6.5px. */
+export function measureCaption(text: string): number {
+    if (context === undefined) {
+        context = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+
+        if (context) context.font = '12px Geist, ui-sans-serif, system-ui, sans-serif';
+    }
+
+    return context ? context.measureText(text).width : text.length * 6.5;
+}

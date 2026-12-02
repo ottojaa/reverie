@@ -3,14 +3,18 @@ import { usePrefetchDocument } from '@/lib/hooks/usePrefetchDocument';
 import { cn } from '@/lib/utils';
 import type { Document } from '@reverie/shared';
 import { Link } from '@tanstack/react-router';
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
+import { fitName, measureCaption } from '@/lib/browse/fit-name';
 import { DocumentActionsMenu } from './DocumentCard/DocumentActionsMenu';
 import { DocumentThumbnail } from './DocumentCard/DocumentThumbnail';
 import { PulseOverlay } from './DocumentCard/PulseOverlay';
 
-/** Space the name takes under a picture: the gap above it and its one line. */
+/** Space the name takes under a picture: the gap above it and its two lines, reserved for every tile so a row keeps one height. */
 export const CAPTION_GAP = 6;
-export const CAPTION_HEIGHT = CAPTION_GAP + 20;
+const CAPTION_LINE_HEIGHT = 16;
+const CAPTION_LINES = 2;
+const CAPTION_PADDING_X = 6;
+export const CAPTION_HEIGHT = CAPTION_GAP + CAPTION_LINE_HEIGHT * CAPTION_LINES;
 
 interface DocumentTileProps {
     document: Document;
@@ -25,7 +29,7 @@ interface DocumentTileProps {
 
 /**
  * A picture for the Names, Grid and Justified layouts: with nothing under it (Grid, Justified), or with the file name under it
- * (Names, `showName`). It selects, drags, opens and has the context menu exactly like a card (same interaction hook and
+ * (Names, `showName`): two lines, and a name too long for them is cut in the middle so its end shows, with the full name as the link's title and accessible name. It selects, drags, opens and has the context menu exactly like a card (same interaction hook and
  * actions menu); a video keeps its duration badge.
  */
 export const DocumentTile = memo(function DocumentTile({
@@ -39,6 +43,10 @@ export const DocumentTile = memo(function DocumentTile({
 }: DocumentTileProps) {
     const prefetchDocument = usePrefetchDocument(document);
     const interaction = useDocumentInteraction({ document, orderedIds });
+    const caption = useMemo(
+        () => (showName ? fitName(document.original_filename, width - CAPTION_PADDING_X * 2 - 2, measureCaption, CAPTION_LINES) : ''),
+        [showName, document.original_filename, width],
+    );
     const { isSelected, isDragging, isMobile, handleClick, handleDoubleClick, dragRef, dragAttributes, gestureHandlers } = interaction;
 
     return (
@@ -82,10 +90,10 @@ export const DocumentTile = memo(function DocumentTile({
                     </div>
                     {showName && (
                         <span
-                            className="mx-auto mt-1.5 block max-w-full truncate rounded px-1.5 text-center text-xs leading-5 text-foreground/90"
+                            className="mx-auto mt-1.5 line-clamp-2 max-w-full overflow-hidden rounded px-1.5 text-center text-xs leading-4 text-foreground/90 [overflow-wrap:anywhere]"
                             style={{ height: CAPTION_HEIGHT - CAPTION_GAP }}
                         >
-                            {document.original_filename}
+                            {caption}
                         </span>
                     )}
                 </Link>
