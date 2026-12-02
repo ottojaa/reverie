@@ -14,8 +14,6 @@ interface TeachLabelDialogProps {
     documentIds: string[];
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    /** Called after the label was taught, e.g. to clear a selection. */
-    onTaught?: () => void;
 }
 
 function toErrorText(error: unknown): string {
@@ -23,7 +21,7 @@ function toErrorText(error: unknown): string {
 }
 
 /** Pick one of your labels or name a new one; the images you chose become its examples. */
-export function TeachLabelDialog({ documentIds, open, onOpenChange, onTaught }: TeachLabelDialogProps) {
+export function TeachLabelDialog({ documentIds, open, onOpenChange }: TeachLabelDialogProps) {
     const [name, setName] = useState('');
     const [isManagerOpen, setIsManagerOpen] = useState(false);
     const teach = useTeachLabel();
@@ -50,7 +48,6 @@ export function TeachLabelDialog({ documentIds, open, onOpenChange, onTaught }: 
                         description: skipped > 0 ? `${skipped} selected ${skipped === 1 ? 'item was' : 'items were'} not images and skipped.` : undefined,
                     });
                     onOpenChange(false);
-                    onTaught?.();
                 },
             },
         );

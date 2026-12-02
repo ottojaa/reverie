@@ -1,5 +1,6 @@
 import type { BrowseLayout } from '@/lib/browse/browse-layout';
-import { buildGridRows } from '@/lib/browse/document-months';
+import { buildGridRows } from '@/lib/browse/grid-rows';
+import type { SwitchOrigins } from '@/lib/browse/grid-switch';
 import { packJustifiedRows, TILE_GAP, tileColumns, tileSize } from '@/lib/browse/justified-rows';
 import { useFetchNearEnd } from '@/lib/hooks/useFetchNearEnd';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
@@ -12,9 +13,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DocumentGridRow } from './DocumentGridRow';
 
 const GAP = 16; // gap-4 = 1rem = 16px
+const CARD_BORDER = 1; // border on each side of a card
+const CARD_FOOTER_HEIGHT = 64; // p-3 around a 20px name line, mt-1 and a 16px size/date line
 const COL_DEBOUNCE_MS = 80;
 const HYSTERESIS = 20; // px buffer at breakpoints to prevent bounce
-const MONTH_HEADER_HEIGHT = 32;
 const CONTENT_PADDING_X = 24; // Browse wraps the grid in p-6 (24px each side); cold-start width fallback only
 
 // Module-scoped so they survive unmount: on a back-navigation remount they seed the exact
@@ -23,10 +25,15 @@ const CONTENT_PADDING_X = 24; // Browse wraps the grid in p-6 (24px each side); 
 let cachedGridWidth = 0;
 let cachedGridOffsetTop = 0;
 
-/** Match Tailwind responsive grid breakpoints: sm:2 / md:3 / lg:4 / xl:5 */
-function getColumnCount(width: number, prevCols?: number): number {
+/**
+ * Cards per row for a grid `width` wide (the window minus the 256px sidebar and the page padding): five in a 1440px
+ * window (a 1136px grid), six in a 1920px one (1616px).
+ */
+export function getColumnCount(width: number, prevCols?: number): number {
     const raw = (() => {
-        if (width >= 1280) return 5;
+        if (width >= 1500) return 6;
+
+        if (width >= 1100) return 5;
 
         if (width >= 1024) return 4;
 
@@ -41,7 +48,7 @@ function getColumnCount(width: number, prevCols?: number): number {
 
     // Hysteresis: resist switching down until we're clearly below breakpoint
     if (raw < prevCols) {
-        const thresholds: Record<number, number> = { 5: 1280, 4: 1024, 3: 768, 2: 640 };
+        const thresholds: Record<number, number> = { 6: 1500, 5: 1100, 4: 1024, 3: 768, 2: 640 };
         const threshold = thresholds[prevCols];
 
         if (threshold != null && width >= threshold - HYSTERESIS) return prevCols;
@@ -58,9 +65,11 @@ interface DocumentGridProps {
     restoreScroll?: boolean;
     /** Cards (with a footer), Grid (square tiles) or Justified (tiles that keep their aspect ratio). */
     layout?: BrowseLayout;
+    /** Set while the layout is being switched: where each picture was, so cards glide to their place in the new layout. */
+    switchOrigins?: SwitchOrigins | undefined;
 }
 
-export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScroll = true, layout = 'cards' }: DocumentGridProps) {
+export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScroll = true, layout = 'cards', switchOrigins }: DocumentGridProps) {
     const scrollContainerRef = useScrollContainer();
     const gridRef = useRef<HTMLDivElement>(null);
     const isMobile = useIsMobile();
@@ -159,13 +168,12 @@ export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScr
 
     // --- Virtualizer ---
 
-    const currentYear = new Date().getFullYear();
     const isCards = layout === 'cards';
     const columns = layout === 'grid' ? tileColumns(gridWidth) : columnCount;
     const tileSide = tileSize(gridWidth, columns);
     const rowGap = isCards ? GAP : TILE_GAP;
     const pack = useMemo(() => (layout === 'justified' ? (docs: Document[]) => packJustifiedRows(docs, { width: gridWidth }) : undefined), [layout, gridWidth]);
-    const rows = useMemo(() => buildGridRows(documents, { columns, currentYear, pack }), [documents, columns, currentYear, pack]);
+    const rows = useMemo(() => buildGridRows(documents, { columns, pack }), [documents, columns, pack]);
     const rowCount = rows.length;
 
     // Widest synchronous width source, most precise first: the mounted grid, the cached width
@@ -191,17 +199,15 @@ export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScr
 
         const colWidth = (containerWidth - (columnCount - 1) * GAP) / columnCount;
 
-        // aspect-4/3 thumbnail + ~48px footer
-        return colWidth * 0.75 + 80;
+        // The 4:3 picture is as wide as the card inside its border, then the footer: the row pitch is card height + GAP.
+        return (colWidth - 2 * CARD_BORDER) * 0.75 + CARD_FOOTER_HEIGHT + 2 * CARD_BORDER;
     }, [columnCount, resolveGridWidth]);
 
     const estimateRowHeight = useCallback(
         (index: number) => {
-            const row = rows[index];
-
-            if (row?.type === 'header') return MONTH_HEADER_HEIGHT;
-
             if (layout === 'grid') return tileSide;
+
+            const row = rows[index];
 
             if (layout === 'justified' && row?.height) return row.height;
 
@@ -253,14 +259,6 @@ export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScr
 
                     const style = { top: virtualRow.start - scrollMargin, height: virtualRow.size, gap: rowGap };
 
-                    if (row.type === 'header') {
-                        return (
-                            <h2 key={virtualRow.key} className="absolute left-0 right-0 flex items-end text-lg font-semibold tracking-tight" style={style}>
-                                {row.label}
-                            </h2>
-                        );
-                    }
-
                     return (
                         <DocumentGridRow
                             key={virtualRow.key}
@@ -271,6 +269,7 @@ export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScr
                             orderedIds={orderedIds}
                             pulsingIds={pulsingIds}
                             onPulseComplete={handlePulseComplete}
+                            switchOrigins={switchOrigins}
                             style={style}
                         />
                     );

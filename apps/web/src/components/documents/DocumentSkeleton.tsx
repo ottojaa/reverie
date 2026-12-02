@@ -6,8 +6,10 @@ export function DocumentSkeleton() {
         <div className="overflow-hidden rounded-md border border-border/50 bg-card shadow-md">
             <Skeleton className="aspect-4/3 w-full rounded-none" />
             <div className="p-3">
-                <Skeleton className="h-4 w-3/4" />
-                <div className="mt-2 flex gap-2">
+                <div className="flex h-5 items-center">
+                    <Skeleton className="h-4 w-3/4" />
+                </div>
+                <div className="mt-1 flex h-4 items-center gap-2">
                     <Skeleton className="h-3 w-12" />
                     <Skeleton className="h-3 w-3" />
                     <Skeleton className="h-3 w-16" />

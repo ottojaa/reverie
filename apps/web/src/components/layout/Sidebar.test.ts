@@ -36,15 +36,11 @@ describe('Sidebar highlight', () => {
         expect(highlightedAt('/browse')).toEqual(['All Documents']);
     });
 
-    it.each([
-        ['/trash', 'Trash'],
-        ['/duplicates', 'Duplicates'],
-        ['/canvas', 'Canvas'],
-    ])('marks only its own entry on %s', (pathname, label) => {
-        expect(highlightedAt(pathname)).toEqual([label]);
+    it('marks Trash on the trash page', () => {
+        expect(highlightedAt('/trash')).toEqual(['Trash']);
     });
 
-    it.each(['/settings', '/search'])('does not mark All Documents on %s', (pathname) => {
+    it.each(['/settings', '/search', '/duplicates', '/canvas'])('does not mark All Documents on %s', (pathname) => {
         expect(highlightedAt(pathname)).toEqual([]);
     });
 

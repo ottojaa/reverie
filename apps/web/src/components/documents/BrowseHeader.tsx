@@ -4,8 +4,7 @@ import { SectionIcon } from '@/components/ui/SectionIcon';
 import { useSectionEdit } from '@/lib/SectionEditContext';
 import { useProcessingDocuments } from '@/lib/api';
 import type { FolderWithChildren } from '@reverie/shared';
-import { Link } from '@tanstack/react-router';
-import { Map, Pencil } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 interface BrowseHeaderProps {
@@ -42,19 +41,13 @@ export function BrowseHeader({ section, title, isLocked, subtitle, back, childre
     );
 }
 
-/** A folder's own buttons: its processing spinner, the canvas, and editing it. */
+/** A folder's own buttons: its processing spinner and editing it. */
 export function FolderActions({ section, folderId, isLoading }: { section: FolderWithChildren | null; folderId: string; isLoading: boolean }) {
     const { openEdit } = useSectionEdit();
 
     return (
         <>
             <FolderProcessingBadge folderId={folderId} visible={!isLoading} />
-            <Button variant="outline" size="sm" className="shrink-0" asChild>
-                <Link to="/canvas" search={{ focus: folderId }} preload="intent">
-                    <Map className="mr-2 size-4" />
-                    Canvas
-                </Link>
-            </Button>
             {section && (
                 <Button variant="outline" size="sm" className="shrink-0" onClick={() => openEdit(section)}>
                     <Pencil className="mr-2 size-4" />

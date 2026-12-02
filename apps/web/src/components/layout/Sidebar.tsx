@@ -7,7 +7,7 @@ import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { useSections } from '@/lib/sections';
 import { cn } from '@/lib/utils';
 import { Link, useLocation, useParams } from '@tanstack/react-router';
-import { Copy, LayoutGrid, Map, Plus, Trash2, X } from 'lucide-react';
+import { LayoutGrid, Plus, Trash2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { RefObject } from 'react';
 import { useRef, useState } from 'react';
@@ -76,39 +76,6 @@ export function Sidebar({ isOpen = false, onClose, treeDragHandlersRef }: Sideba
                     >
                         <LayoutGrid className={cn('size-4 shrink-0', isAllDocuments ? 'text-sidebar-primary' : 'text-muted-foreground')} aria-hidden />
                         <span>All Documents</span>
-                    </Link>
-                    <Link
-                        to="/canvas"
-                        preload="intent"
-                        onClick={onClose}
-                        className={cn(
-                            'flex items-center gap-2.5 rounded-md px-2 py-2 text-sm font-medium transition-colors',
-                            location.pathname.startsWith('/canvas')
-                                ? 'bg-sidebar-accent text-sidebar-primary shadow-sm'
-                                : 'text-sidebar-foreground/90 hover:bg-sidebar-accent/80 hover:text-sidebar-foreground',
-                        )}
-                    >
-                        <Map
-                            className={cn('size-4 shrink-0', location.pathname.startsWith('/canvas') ? 'text-sidebar-primary' : 'text-muted-foreground')}
-                            aria-hidden
-                        />
-                        <span>Canvas</span>
-                    </Link>
-                    <Link
-                        to="/duplicates"
-                        onClick={onClose}
-                        className={cn(
-                            'flex items-center gap-2.5 rounded-md px-2 py-2 text-sm font-medium transition-colors',
-                            location.pathname.startsWith('/duplicates')
-                                ? 'bg-sidebar-accent text-sidebar-primary shadow-sm'
-                                : 'text-sidebar-foreground/90 hover:bg-sidebar-accent/80 hover:text-sidebar-foreground',
-                        )}
-                    >
-                        <Copy
-                            className={cn('size-4 shrink-0', location.pathname.startsWith('/duplicates') ? 'text-sidebar-primary' : 'text-muted-foreground')}
-                            aria-hidden
-                        />
-                        <span>Duplicates</span>
                     </Link>
                     <Link
                         to="/trash"
