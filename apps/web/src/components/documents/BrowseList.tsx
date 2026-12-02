@@ -2,7 +2,8 @@ import type { BrowseLayout } from '@/lib/browse/browse-layout';
 import { emptyKindMessage } from '@/lib/browse/browse-kinds';
 import type { SwitchOrigins } from '@/lib/browse/grid-switch';
 import type { Document, DocumentKind } from '@reverie/shared';
-import { DocumentGrid } from './DocumentGrid';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { DocumentGrid, getColumnCount } from './DocumentGrid';
 import { DocumentRowsSkeleton, DocumentSkeleton } from './DocumentSkeleton';
 import { DocumentTable } from './DocumentTable';
 
@@ -20,7 +21,6 @@ interface BrowseListProps {
     restoreScroll: boolean;
     /** How Photos and Videos draw their pictures. */
     layout: BrowseLayout;
-    /** The layout is being switched (see DocumentGrid). */
     /** Set while the layout is being switched: where each picture was before. */
     switchOrigins: SwitchOrigins | undefined;
 }
@@ -85,8 +85,32 @@ function LoadingList({ kind, showSkeleton }: { kind: DocumentKind; showSkeleton:
         );
     }
 
+    return <CardsSkeleton showSkeleton={showSkeleton} />;
+}
+
+/** Ten card placeholders in as many columns as the grid will have: it counts them by its own width, as DocumentGrid does. */
+function CardsSkeleton({ showSkeleton }: { showSkeleton: boolean }) {
+    const gridRef = useRef<HTMLDivElement>(null);
+    const [columns, setColumns] = useState(1);
+
+    useLayoutEffect(() => {
+        const grid = gridRef.current;
+
+        if (!grid) return;
+
+        const update = () => setColumns(getColumnCount(grid.clientWidth));
+
+        update();
+
+        const observer = new ResizeObserver(update);
+
+        observer.observe(grid);
+
+        return () => observer.disconnect();
+    }, []);
+
     return (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 2xl:grid-cols-6">
+        <div ref={gridRef} className="grid gap-4" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
             {Array.from({ length: 10 }).map((_, i) =>
                 showSkeleton ? (
                     <DocumentSkeleton key={i} />

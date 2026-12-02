@@ -13,6 +13,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DocumentGridRow } from './DocumentGridRow';
 
 const GAP = 16; // gap-4 = 1rem = 16px
+const CARD_BORDER = 1; // border on each side of a card
+const CARD_FOOTER_HEIGHT = 64; // p-3 around a 20px name line, mt-1 and a 16px size/date line
 const COL_DEBOUNCE_MS = 80;
 const HYSTERESIS = 20; // px buffer at breakpoints to prevent bounce
 const CONTENT_PADDING_X = 24; // Browse wraps the grid in p-6 (24px each side); cold-start width fallback only
@@ -27,7 +29,7 @@ let cachedGridOffsetTop = 0;
  * Cards per row for a grid `width` wide (the window minus the 256px sidebar and the page padding): five in a 1440px
  * window (a 1136px grid), six in a 1920px one (1616px).
  */
-function getColumnCount(width: number, prevCols?: number): number {
+export function getColumnCount(width: number, prevCols?: number): number {
     const raw = (() => {
         if (width >= 1500) return 6;
 
@@ -197,8 +199,8 @@ export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScr
 
         const colWidth = (containerWidth - (columnCount - 1) * GAP) / columnCount;
 
-        // aspect-4/3 thumbnail + ~48px footer
-        return colWidth * 0.75 + 80;
+        // The 4:3 picture is as wide as the card inside its border, then the footer: the row pitch is card height + GAP.
+        return (colWidth - 2 * CARD_BORDER) * 0.75 + CARD_FOOTER_HEIGHT + 2 * CARD_BORDER;
     }, [columnCount, resolveGridWidth]);
 
     const estimateRowHeight = useCallback(
