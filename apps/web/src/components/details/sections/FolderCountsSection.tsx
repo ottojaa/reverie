@@ -1,18 +1,48 @@
 import { MetaCell } from '@/components/document-viewer/insights/MetaCell';
+import type { DocumentKind } from '@reverie/shared';
+import { Link } from '@tanstack/react-router';
 import { DetailsSection } from '../DetailsSection';
 import type { FolderSectionProps } from '../registry';
 
-/** How many photos, videos and files the folder holds, counting what is inside its subfolders. */
-export function FolderCountsSection({ folder }: FolderSectionProps) {
-    const { image, video, file } = folder.kind_counts;
+const COUNTS: { kind: DocumentKind; label: string }[] = [
+    { kind: 'image', label: 'Photos' },
+    { kind: 'video', label: 'Videos' },
+    { kind: 'file', label: 'Files' },
+];
 
+/**
+ * How many photos, videos and files the folder holds, counting what is inside its subfolders. Each count opens that
+ * kind's view of the folder; a count of 0 has nothing to open, so it is plain text.
+ */
+export function FolderCountsSection({ folder }: FolderSectionProps) {
     if (folder.locked) return null;
 
     return (
-        <DetailsSection isRuled className="grid grid-cols-3 gap-x-6 gap-y-2.5 space-y-0">
-            <MetaCell label="Photos" value={image.toLocaleString()} />
-            <MetaCell label="Videos" value={video.toLocaleString()} />
-            <MetaCell label="Files" value={file.toLocaleString()} />
+        <DetailsSection isRuled className="grid grid-cols-3 gap-x-2 gap-y-2.5 space-y-0">
+            {COUNTS.map(({ kind, label }) => {
+                const count = folder.kind_counts[kind];
+                const cell = <MetaCell label={label} value={count.toLocaleString()} />;
+
+                if (count === 0)
+                    return (
+                        <div key={kind} className="-mx-2 px-2 py-1">
+                            {cell}
+                        </div>
+                    );
+
+                return (
+                    <Link
+                        key={kind}
+                        to="/browse/$sectionId"
+                        params={{ sectionId: folder.id }}
+                        search={{ kind }}
+                        aria-label={`${label}: ${count.toLocaleString()}, open`}
+                        className="-mx-2 min-w-0 rounded-md px-2 py-1 transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                        {cell}
+                    </Link>
+                );
+            })}
         </DetailsSection>
     );
 }

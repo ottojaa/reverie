@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DocumentKind } from '@reverie/shared';
-import { BROWSE_LAYOUT_STORAGE_KEY, DEFAULT_BROWSE_LAYOUT, hasLayoutChoice, parseBrowseLayout } from './browse-layout';
+import { BROWSE_LAYOUT_STORAGE_KEY, DEFAULT_BROWSE_LAYOUT, FILES_LAYOUT_STORAGE_KEY, layoutsFor, parseBrowseLayout, parseFilesLayout } from './browse-layout';
 
 describe('parseBrowseLayout', () => {
     it('reads each stored layout', () => {
@@ -30,8 +29,26 @@ describe('DEFAULT_BROWSE_LAYOUT', () => {
     });
 });
 
-describe('hasLayoutChoice', () => {
-    it('is offered on Photos and Videos only', () => {
-        expect(['image', 'video', 'file'].map((kind) => hasLayoutChoice(kind as DocumentKind))).toEqual([true, true, false]);
+describe('layoutsFor', () => {
+    it('offers Files the table on top of the layouts Photos and Videos have', () => {
+        const names = (kind: 'image' | 'video' | 'file') => layoutsFor(kind).map((entry) => entry.layout);
+
+        expect(names('image')).toEqual(['named', 'cards', 'grid', 'justified']);
+        expect(names('video')).toEqual(names('image'));
+        expect(names('file')).toEqual(['named', 'cards', 'grid', 'justified', 'table']);
+    });
+});
+
+describe('parseFilesLayout', () => {
+    it('reads the table and every other layout, and falls back to the small tiles for anything else', () => {
+        expect(parseFilesLayout('"table"')).toBe('table');
+        expect(parseFilesLayout('"grid"')).toBe('grid');
+        expect(parseFilesLayout('"list"')).toBe(DEFAULT_BROWSE_LAYOUT);
+        expect(parseFilesLayout('not json')).toBe(DEFAULT_BROWSE_LAYOUT);
+    });
+
+    it('is never read for Photos: the table is not a Photos layout, and Files are stored apart', () => {
+        expect(parseBrowseLayout('"table"')).toBe(DEFAULT_BROWSE_LAYOUT);
+        expect(FILES_LAYOUT_STORAGE_KEY).not.toBe(BROWSE_LAYOUT_STORAGE_KEY);
     });
 });

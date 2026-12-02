@@ -1,24 +1,27 @@
-import { BROWSE_LAYOUTS, type BrowseLayout } from '@/lib/browse/browse-layout';
+import type { KindLayout } from '@/lib/browse/browse-layout';
 import { cn } from '@/lib/utils';
-import { Grid3x3, LayoutDashboard, LayoutGrid, Rows3, type LucideIcon } from 'lucide-react';
+import { Grid3x3, LayoutDashboard, LayoutGrid, Rows3, Table2, type LucideIcon } from 'lucide-react';
 
-const ICONS: Record<BrowseLayout, LucideIcon> = {
+const ICONS: Record<KindLayout, LucideIcon> = {
     named: Grid3x3,
     cards: LayoutGrid,
     grid: LayoutDashboard,
     justified: Rows3,
+    table: Table2,
 };
 
 interface BrowseLayoutSwitchProps {
-    layout: BrowseLayout;
-    onChange: (layout: BrowseLayout) => void;
+    layout: KindLayout;
+    /** What this kind offers: Photos and Videos the four tile layouts, Files the table as well. */
+    options: ReadonlyArray<{ layout: KindLayout; label: string }>;
+    onChange: (layout: KindLayout) => void;
 }
 
-/** Names / Cards / Grid / Justified: how Photos and Videos draw their pictures. A small icon switch next to the tabs. */
-export function BrowseLayoutSwitch({ layout, onChange }: BrowseLayoutSwitchProps) {
+/** Names / Cards / Grid / Justified (and Table, for Files): how a kind view draws its documents. A small icon switch in the toolbar. */
+export function BrowseLayoutSwitch({ layout, options, onChange }: BrowseLayoutSwitchProps) {
     return (
         <div role="group" aria-label="Layout" className="inline-flex h-7 items-center gap-0.5 rounded-lg bg-muted p-0.5">
-            {BROWSE_LAYOUTS.map(({ layout: value, label }) => {
+            {options.map(({ layout: value, label }) => {
                 const Icon = ICONS[value];
                 const isActive = value === layout;
 

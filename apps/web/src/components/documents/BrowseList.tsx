@@ -1,4 +1,4 @@
-import type { BrowseLayout } from '@/lib/browse/browse-layout';
+import type { KindLayout } from '@/lib/browse/browse-layout';
 import { emptyKindMessage } from '@/lib/browse/browse-kinds';
 import type { Document, DocumentKind } from '@reverie/shared';
 import { DocumentGrid } from './DocumentGrid';
@@ -17,11 +17,11 @@ interface BrowseListProps {
     isFetchingNextPage: boolean;
     /** Open at the scroll position the router remembered; false once the layout was switched here. */
     restoreScroll: boolean;
-    /** How Photos and Videos draw their pictures. */
-    layout: BrowseLayout;
+    /** Tiles of one of the four kinds, or the table. */
+    layout: KindLayout;
 }
 
-/** What a kind view shows: the grid (Photos and Videos, with month headers) or the Files table. */
+/** What a kind view shows: the grid (with month headers) in one of its layouts, or the table. */
 export function BrowseList({
     kind,
     documents,
@@ -34,7 +34,7 @@ export function BrowseList({
     restoreScroll,
     layout,
 }: BrowseListProps) {
-    if (isLoading) return <LoadingList kind={kind} showSkeleton={showSkeleton} />;
+    if (isLoading) return <LoadingList isTable={layout === 'table'} showSkeleton={showSkeleton} />;
 
     if (documents.length === 0) {
         return <p className="py-16 text-center text-sm text-muted-foreground">{emptyKindMessage(kind, isFolderView)}</p>;
@@ -44,7 +44,7 @@ export function BrowseList({
 
     return (
         <>
-            {kind === 'file' ? (
+            {layout === 'table' ? (
                 <DocumentTable
                     documents={documents}
                     fetchNextPage={fetchNextPage}
@@ -64,8 +64,8 @@ export function BrowseList({
     );
 }
 
-function LoadingList({ kind, showSkeleton }: { kind: DocumentKind; showSkeleton: boolean }) {
-    if (kind === 'file') {
+function LoadingList({ isTable, showSkeleton }: { isTable: boolean; showSkeleton: boolean }) {
+    if (isTable) {
         return (
             <div className={showSkeleton ? undefined : 'pointer-events-none opacity-0'} aria-hidden={!showSkeleton}>
                 <DocumentRowsSkeleton />
