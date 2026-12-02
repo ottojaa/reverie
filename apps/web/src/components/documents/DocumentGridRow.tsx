@@ -20,6 +20,8 @@ interface DocumentGridRowProps {
 /** One virtualized row of pictures: equal cards, square tiles, or tiles of fixed widths (Justified). */
 export function DocumentGridRow({ row, layout, columns, tileSide, orderedIds, pulsingIds, onPulseComplete, style }: DocumentGridRowProps) {
     if (layout !== 'cards') {
+        const isNamed = layout === 'named';
+
         return (
             <div className="absolute left-0 right-0 flex" style={style}>
                 {row.documents.map((doc, i) => (
@@ -29,6 +31,7 @@ export function DocumentGridRow({ row, layout, columns, tileSide, orderedIds, pu
                         orderedIds={orderedIds}
                         width={row.widths?.[i] ?? tileSide}
                         height={row.height ?? tileSide}
+                        showName={isNamed}
                         shouldPulse={pulsingIds.has(doc.id)}
                         onPulseComplete={onPulseComplete}
                     />

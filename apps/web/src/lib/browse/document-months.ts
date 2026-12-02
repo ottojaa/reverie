@@ -26,6 +26,8 @@ interface GridRowOptions {
     timeZone?: string | undefined;
     /** Splits a run of documents into rows with fixed widths and height (Justified); `columns` equal cells when omitted. */
     pack?: ((documents: Document[]) => JustifiedRow[]) | undefined;
+    /** False: one run of rows with no month headers (a folder's files are not a timeline). */
+    isMonthly?: boolean;
 }
 
 const monthFormatters = new Map<string, Intl.DateTimeFormat>();
@@ -72,7 +74,9 @@ export function monthLabel({ year, month }: YearMonth, currentYear: number): str
  * taken) gets its own header instead of reordering the list. Headers carry the label only: a count would cover just
  * the rows loaded so far and grow as the list does.
  */
-export function buildGridRows(documents: Document[], { columns, currentYear, timeZone, pack }: GridRowOptions): GridRow[] {
+export function buildGridRows(documents: Document[], { columns, currentYear, timeZone, pack, isMonthly = true }: GridRowOptions): GridRow[] {
+    if (!isMonthly) return chunkRows(documents, columns, 'all', pack);
+
     const rows: GridRow[] = [];
     let run: Document[] = [];
     let runMonth: YearMonth | null = null;

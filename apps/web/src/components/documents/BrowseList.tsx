@@ -2,7 +2,7 @@ import type { BrowseLayout } from '@/lib/browse/browse-layout';
 import { emptyKindMessage } from '@/lib/browse/browse-kinds';
 import type { Document, DocumentKind } from '@reverie/shared';
 import { DocumentGrid } from './DocumentGrid';
-import { DocumentRowsSkeleton, DocumentSkeleton } from './DocumentSkeleton';
+import { DocumentRowsSkeleton, GridSkeleton } from './DocumentSkeleton';
 import { DocumentTable } from './DocumentTable';
 
 interface BrowseListProps {
@@ -73,17 +73,13 @@ function LoadingList({ kind, showSkeleton }: { kind: DocumentKind; showSkeleton:
         );
     }
 
-    return (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-            {Array.from({ length: 10 }).map((_, i) =>
-                showSkeleton ? (
-                    <DocumentSkeleton key={i} />
-                ) : (
-                    <div key={i} className="opacity-0 pointer-events-none" aria-hidden>
-                        <DocumentSkeleton />
-                    </div>
-                ),
-            )}
-        </div>
-    );
+    if (!showSkeleton) {
+        return (
+            <div className="pointer-events-none opacity-0" aria-hidden>
+                <GridSkeleton />
+            </div>
+        );
+    }
+
+    return <GridSkeleton />;
 }

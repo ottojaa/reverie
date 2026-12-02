@@ -1,20 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import type { DocumentKind } from '@reverie/shared';
-import { hasLayoutChoice, parseBrowseLayout } from './browse-layout';
+import { DEFAULT_BROWSE_LAYOUT, hasLayoutChoice, parseBrowseLayout } from './browse-layout';
 
 describe('parseBrowseLayout', () => {
     it('reads each stored layout', () => {
+        expect(parseBrowseLayout('"named"')).toBe('named');
         expect(parseBrowseLayout('"cards"')).toBe('cards');
         expect(parseBrowseLayout('"grid"')).toBe('grid');
         expect(parseBrowseLayout('"justified"')).toBe('justified');
     });
 
-    it('falls back to Cards for anything else', () => {
-        expect(parseBrowseLayout('"mosaic"')).toBe('cards');
-        expect(parseBrowseLayout('42')).toBe('cards');
-        expect(parseBrowseLayout('null')).toBe('cards');
-        expect(parseBrowseLayout('not json')).toBe('cards');
-        expect(parseBrowseLayout('')).toBe('cards');
+    it('falls back to the default, the small tiles with names, for anything else', () => {
+        expect(parseBrowseLayout('"mosaic"')).toBe(DEFAULT_BROWSE_LAYOUT);
+        expect(parseBrowseLayout('42')).toBe(DEFAULT_BROWSE_LAYOUT);
+        expect(parseBrowseLayout('null')).toBe(DEFAULT_BROWSE_LAYOUT);
+        expect(parseBrowseLayout('not json')).toBe(DEFAULT_BROWSE_LAYOUT);
+        expect(parseBrowseLayout('')).toBe(DEFAULT_BROWSE_LAYOUT);
+    });
+});
+
+describe('DEFAULT_BROWSE_LAYOUT', () => {
+    it('is the small tiles with names, and a layout stored before it still wins', () => {
+        expect(DEFAULT_BROWSE_LAYOUT).toBe('named');
+        expect(parseBrowseLayout('"cards"')).toBe('cards');
     });
 });
 

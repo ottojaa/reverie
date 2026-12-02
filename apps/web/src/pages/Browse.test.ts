@@ -14,6 +14,7 @@ vi.mock('@/lib/api/folders', () => ({ foldersApi: { ...api, getTree: () => Promi
 vi.mock('@/lib/vault', () => ({ useVault: () => ({ requestUnlock: () => Promise.resolve(true) }) }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
 vi.mock('@/components/documents/BrowseDashboard', () => ({ BrowseDashboard: () => null }));
+vi.mock('@/components/documents/BrowseFolderView', () => ({ BrowseFolderView: () => null }));
 vi.mock('@/components/documents/BrowseKindView', () => ({ BrowseKindView: () => null }));
 
 const toApiError = (status: number) => Object.assign(new Error('Request failed'), { isAxiosError: true, response: { status, data: {} } });

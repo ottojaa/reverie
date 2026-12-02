@@ -1,10 +1,11 @@
 import { BROWSE_LAYOUTS, type BrowseLayout } from '@/lib/browse/browse-layout';
 import { cn } from '@/lib/utils';
-import { Grid3x3, LayoutGrid, Rows3, type LucideIcon } from 'lucide-react';
+import { Grid3x3, LayoutDashboard, LayoutGrid, Rows3, type LucideIcon } from 'lucide-react';
 
 const ICONS: Record<BrowseLayout, LucideIcon> = {
+    named: Grid3x3,
     cards: LayoutGrid,
-    grid: Grid3x3,
+    grid: LayoutDashboard,
     justified: Rows3,
 };
 
@@ -13,7 +14,7 @@ interface BrowseLayoutSwitchProps {
     onChange: (layout: BrowseLayout) => void;
 }
 
-/** Cards / Grid / Justified: how Photos and Videos draw their pictures. A small icon switch next to the tabs. */
+/** Names / Cards / Grid / Justified: how Photos and Videos draw their pictures. A small icon switch next to the tabs. */
 export function BrowseLayoutSwitch({ layout, onChange }: BrowseLayoutSwitchProps) {
     return (
         <div role="group" aria-label="Layout" className="inline-flex h-7 items-center gap-0.5 rounded-lg bg-muted p-0.5">

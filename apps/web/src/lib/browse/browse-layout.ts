@@ -1,9 +1,10 @@
 import type { DocumentKind } from '@reverie/shared';
 
-/** How Photos and Videos draw their documents: cards with a footer, square image-only tiles, or image-only rows. */
-export type BrowseLayout = 'cards' | 'grid' | 'justified';
+/** How a grid draws its documents: small square tiles with the name under them, cards with a footer, image-only tiles, or image-only rows. */
+export type BrowseLayout = 'named' | 'cards' | 'grid' | 'justified';
 
 export const BROWSE_LAYOUTS: ReadonlyArray<{ layout: BrowseLayout; label: string }> = [
+    { layout: 'named', label: 'Names' },
     { layout: 'cards', label: 'Cards' },
     { layout: 'grid', label: 'Grid' },
     { layout: 'justified', label: 'Justified' },
@@ -11,7 +12,8 @@ export const BROWSE_LAYOUTS: ReadonlyArray<{ layout: BrowseLayout; label: string
 
 export const BROWSE_LAYOUT_STORAGE_KEY = 'reverie:browse-layout:v1';
 
-export const DEFAULT_BROWSE_LAYOUT: BrowseLayout = 'cards';
+/** Small tiles with the name under them: about 6 across at 1440px with the details pane open. A layout picked before this default stays. */
+export const DEFAULT_BROWSE_LAYOUT: BrowseLayout = 'named';
 
 export function isBrowseLayout(value: unknown): value is BrowseLayout {
     return BROWSE_LAYOUTS.some((entry) => entry.layout === value);
@@ -19,7 +21,7 @@ export function isBrowseLayout(value: unknown): value is BrowseLayout {
 
 /**
  * Reads the stored layout (useLocalStorage keeps it as JSON): anything that isn't one of the layouts, such as a value
- * from a later version or a hand-edited one, falls back to Cards.
+ * from a later version or a hand-edited one, falls back to the default.
  */
 export function parseBrowseLayout(stored: string): BrowseLayout {
     try {
