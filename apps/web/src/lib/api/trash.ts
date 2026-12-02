@@ -66,6 +66,7 @@ function invalidateAfterChange(queryClient: QueryClient, { alsoLibrary }: { also
     queryClient.invalidateQueries({ queryKey: ['documents'] });
     queryClient.invalidateQueries({ queryKey: ['sections'] });
     queryClient.invalidateQueries({ queryKey: ['search'] });
+    queryClient.invalidateQueries({ queryKey: ['favourites'] });
 }
 
 export function useRestoreFromTrash() {

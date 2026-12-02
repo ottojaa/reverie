@@ -421,6 +421,7 @@ export function useUpdateDocument() {
         onSuccess: (_, { documentId }) => {
             queryClient.invalidateQueries({ queryKey: ['document', documentId] });
             queryClient.invalidateQueries({ queryKey: ['documents'] });
+            queryClient.invalidateQueries({ queryKey: ['favourites'] });
         },
         onError: () => {
             toast.error('Failed to rename document');
@@ -479,6 +480,7 @@ export function useDeleteDocuments() {
             queryClient.invalidateQueries({ queryKey: ['sections'] });
             queryClient.invalidateQueries({ queryKey: ['user'] });
             queryClient.invalidateQueries({ queryKey: ['trash'] });
+            queryClient.invalidateQueries({ queryKey: ['favourites'] });
             queryClient.invalidateQueries({ queryKey: SEARCH_HARDER_MARK_KEY });
             ids.forEach((id) => queryClient.removeQueries({ queryKey: ['document', id] }));
         },

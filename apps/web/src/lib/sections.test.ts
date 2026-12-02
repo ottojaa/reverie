@@ -39,20 +39,20 @@ describe('useUpdateFolder', () => {
         ['making it private', { is_private: true }],
         ['making it public', { is_private: false }],
     ])('refreshes document and search lists after %s', async (_label, data) => {
-        expect(await afterUpdate(data)).toEqual(['documents', 'search', 'sections']);
+        expect(await afterUpdate(data)).toEqual(['documents', 'favourites', 'search', 'sections']);
     });
 
     it('refreshes search hits after a rename', async () => {
-        expect(await afterUpdate({ name: 'New name' })).toEqual(['search', 'sections']);
+        expect(await afterUpdate({ name: 'New name' })).toEqual(['favourites', 'search', 'sections']);
     });
 
     it('leaves the lists alone when only the icon changes', async () => {
-        expect(await afterUpdate({ emoji: 'star' })).toEqual(['sections']);
+        expect(await afterUpdate({ emoji: 'star' })).toEqual(['favourites', 'sections']);
     });
 });
 
 describe('useDeleteFolder', () => {
     it('refreshes search too, so no hit leads back into the trashed folder', async () => {
-        expect(await toInvalidated(useDeleteFolder, (hook) => hook.mutateAsync('a'))).toEqual(['documents', 'search', 'sections', 'trash']);
+        expect(await toInvalidated(useDeleteFolder, (hook) => hook.mutateAsync('a'))).toEqual(['documents', 'favourites', 'search', 'sections', 'trash']);
     });
 });

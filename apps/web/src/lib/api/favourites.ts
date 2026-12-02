@@ -41,25 +41,27 @@ function selectKeys(data: FavouriteListResponse): ReadonlySet<string> {
 const EMPTY_KEYS: ReadonlySet<string> = new Set();
 
 /**
- * Always stale and refetched on every focus, so a star set on the phone shows after a refocus however soon
- * the last fetch was. It is one small GET.
+ * Never stale on its own, so the many cards, rows and menus that read it do not each refetch when they mount. It is
+ * refetched on every focus (however soon the last fetch was), so a star set on the phone shows after a refocus, and
+ * whenever something that changes what it lists settles: the star mutation, and delete, rename, move and restore.
  */
-function useFavouritesQuery<T>(select: (data: FavouriteListResponse) => T) {
+function useFavouritesQuery<T>(select: (data: FavouriteListResponse) => T, refetchOnMount: boolean | 'always' = true) {
     const { isAuthenticated } = useAuth();
 
     return useQuery({
         queryKey: FAVOURITES_QUERY_KEY,
         queryFn: () => favouritesApi.list(),
         enabled: isAuthenticated,
-        staleTime: 0,
+        staleTime: Infinity,
         refetchOnWindowFocus: 'always',
+        refetchOnMount,
         select,
     });
 }
 
-/** The favourites list for the Favourites view: newest-starred first. */
+/** The favourites list for the Favourites view: newest-starred first. Opening the view always fetches it afresh. */
 export function useFavourites() {
-    return useFavouritesQuery(selectItems);
+    return useFavouritesQuery(selectItems, 'always');
 }
 
 function selectItems(data: FavouriteListResponse): Favourite[] {
