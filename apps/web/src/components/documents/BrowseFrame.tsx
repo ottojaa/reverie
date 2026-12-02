@@ -1,8 +1,7 @@
-import { UploadFAB } from '@/components/upload';
 import { useSelectionOptional } from '@/lib/selection';
+import { useReportViewCount } from '@/lib/viewCount';
 import type { Document } from '@reverie/shared';
 import { useEffect, type ReactNode } from 'react';
-import { SelectionBanner } from './SelectionBanner';
 
 /** How long a load lasts before it is worth drawing placeholders: a fast load shows none. */
 export const SKELETON_DELAY_MS = 200;
@@ -13,22 +12,32 @@ export function LoadFailedBanner() {
 }
 
 interface BrowseFrameProps {
-    /** The documents the selection banner can act on (download needs their URLs). */
+    /** The documents the page has loaded: the status bar counts the selection out of them. */
     documents: Document[];
+    /** How many documents the page lists in all, when it pages and knows; the status bar counts out of this instead. */
+    total?: number | undefined;
     children: ReactNode;
 }
 
-/** What the dashboard and the kind views share: the page padding, the upload button, the selection banner, and a click outside a document clearing the selection. */
-export function BrowseFrame({ documents, children }: BrowseFrameProps) {
+/**
+ * What the dashboard and the kind views share: the page padding, and a click on empty space clearing the selection.
+ * "Empty space" is a click inside the content area that lands on no document. A click anywhere else (the toolbar, the
+ * details pane, the status bar, the sidebar, a dialog or menu opened from them) leaves the selection alone.
+ */
+export function BrowseFrame({ documents, total, children }: BrowseFrameProps) {
     const selection = useSelectionOptional();
+
+    useReportViewCount(Math.max(total ?? 0, documents.length));
 
     useEffect(() => {
         if (!selection) return;
 
         const handler = (e: MouseEvent) => {
-            const target = e.target instanceof Node ? e.target : null;
+            const target = e.target instanceof Element ? e.target : null;
 
-            if (target && (target as Element).closest?.('[data-document-card]')) return;
+            if (!target?.closest('#main-scroll-area')) return;
+
+            if (target.closest('[data-document-card]')) return;
 
             selection.clear();
         };
@@ -38,15 +47,9 @@ export function BrowseFrame({ documents, children }: BrowseFrameProps) {
         return () => document.removeEventListener('click', handler);
     }, [selection]);
 
-    const hasSelection = (selection?.selectedIds.size ?? 0) > 0;
-
     return (
         <div className="relative flex min-h-full flex-col">
-            <div className={`flex-1 p-6 transition-[padding-bottom] duration-200 ${hasSelection ? 'pb-24' : ''}`}>
-                {children}
-                <UploadFAB />
-            </div>
-            <SelectionBanner documents={documents} />
+            <div className="flex-1 p-4">{children}</div>
         </div>
     );
 }

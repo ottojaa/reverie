@@ -1,4 +1,4 @@
-import type { TreeDragHandlers } from '@/components/layout/Layout';
+import type { TreeDragHandlers } from '@/components/layout/treeDrag';
 import { planMove, type FolderDrop } from '@/lib/folders/move.js';
 import { findFolder } from '@/lib/folders/tree.js';
 import { useReorderFolders, useUpdateFolder } from '@/lib/sections';

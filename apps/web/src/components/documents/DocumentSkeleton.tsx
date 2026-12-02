@@ -31,3 +31,17 @@ export function DocumentRowsSkeleton() {
         </div>
     );
 }
+
+/** Placeholder for the small named tiles while a grid's first page loads. */
+export function GridSkeleton() {
+    return (
+        <div className="grid gap-x-3 gap-y-[18px]" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(126px, 1fr))' }}>
+            {Array.from({ length: 18 }).map((_, i) => (
+                <div key={i} className="space-y-1.5">
+                    <Skeleton className="aspect-square w-full rounded-md" />
+                    <Skeleton className="mx-auto h-4 w-2/3" />
+                </div>
+            ))}
+        </div>
+    );
+}

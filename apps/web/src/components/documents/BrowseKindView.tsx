@@ -1,13 +1,14 @@
 import { LockedFolderNotice } from '@/components/folders/LockedFolderNotice';
 import { Button } from '@/components/ui/button';
 import { firstPageTotal, useInfiniteDocuments } from '@/lib/api';
-import { hasLayoutChoice, type BrowseLayout } from '@/lib/browse/browse-layout';
+import { layoutsFor, type KindLayout } from '@/lib/browse/browse-layout';
 import { kindSubtitle, kindTitle } from '@/lib/browse/browse-kinds';
 import { useBrowseLayout } from '@/lib/browse/useBrowseLayout';
 import { useDelayedFlag } from '@/lib/hooks/useDelayedFlag';
 import { useLockedFolderPrompt } from '@/lib/hooks/useLockedFolderPrompt';
 import { useScrollContainer } from '@/lib/ScrollContainerContext';
 import { useCurrentSection } from '@/lib/sections';
+import { InToolbar } from '@/components/layout/ToolbarSlot';
 import { useSelectionOptional } from '@/lib/selection';
 import type { DocumentKind } from '@reverie/shared';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
@@ -28,7 +29,7 @@ export function BrowseKindView({ kind, sectionId }: BrowseKindViewProps) {
     const section = useCurrentSection(sectionId);
     const selection = useSelectionOptional();
     const scrollContainerRef = useScrollContainer();
-    const [layout, setLayout] = useBrowseLayout();
+    const [layout, setLayout] = useBrowseLayout(kind);
     // The router remembers one scroll position per page: it belongs to the layout that was open, so a layout switched to here starts at the top.
     const [hasSwitchedLayout, setHasSwitchedLayout] = useState(false);
     const { data, isLoading, error, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteDocuments({ folderId: sectionId ?? null, kind });
@@ -38,7 +39,7 @@ export function BrowseKindView({ kind, sectionId }: BrowseKindViewProps) {
     const total = firstPageTotal(data);
     const showSkeleton = useDelayedFlag(isLoading, SKELETON_DELAY_MS);
 
-    const handleLayoutChange = (next: BrowseLayout) => {
+    const handleLayoutChange = (next: KindLayout) => {
         if (next === layout) return;
 
         selection?.clear();
@@ -48,16 +49,17 @@ export function BrowseKindView({ kind, sectionId }: BrowseKindViewProps) {
     };
 
     return (
-        <BrowseFrame documents={documents}>
+        <BrowseFrame documents={documents} total={total}>
             <BrowseHeader
                 section={section}
                 title={kindTitle(kind)}
                 subtitle={total ? kindSubtitle(kind, total, section ? section.name : 'My Files') : null}
                 back={<BackToDashboard />}
-            >
-                {hasLayoutChoice(kind) && <BrowseLayoutSwitch layout={layout} onChange={handleLayoutChange} />}
-            </BrowseHeader>
-            <div className="mt-6">
+            ></BrowseHeader>
+            <InToolbar>
+                <BrowseLayoutSwitch layout={layout} options={layoutsFor(kind)} onChange={handleLayoutChange} />
+            </InToolbar>
+            <div className="mt-4">
                 {isLocked && <LockedFolderNotice onUnlock={unlock} />}
 
                 {error && !isLocked && <LoadFailedBanner />}

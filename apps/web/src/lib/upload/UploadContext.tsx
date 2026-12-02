@@ -65,7 +65,7 @@ function applyJobEventToFile(file: UploadFile, event: JobEvent): UploadFile {
         return { ...job, status: event.status };
     });
 
-    // Only thumbnail jobs gate upload modal completion — OCR/LLM run in background
+    // Only thumbnail jobs gate upload completion — OCR/LLM run in background
     const thumbnailJobs = updatedJobs.filter((j) => j.job_type === 'thumbnail');
     const allThumbnailsDone = thumbnailJobs.length === 0 || thumbnailJobs.every((j) => j.status === 'complete' || j.status === 'failed');
 
@@ -277,13 +277,10 @@ interface UploadContextType {
     isUploading: boolean;
     /** Current session info */
     session: UploadSession | null;
-    /** Whether the upload modal is open */
-    isModalOpen: boolean;
-    /** Open the upload modal */
-    openModal: () => void;
-    /** Close the upload modal */
-    closeModal: () => void;
-    /** Add files to the upload queue */
+    /** Whether the status bar's upload popover is open */
+    isPopoverOpen: boolean;
+    setIsPopoverOpen: (isOpen: boolean) => void;
+    /** Add files to the upload queue. Nothing opens: the status bar shows what is waiting. */
     addFiles: (files: File[]) => void;
     /** Remove a file from the queue */
     removeFile: (fileId: string) => void;
@@ -314,7 +311,7 @@ interface UploadContextType {
     uploadBytesTotal: number;
     /** Document IDs that just completed upload – shown with pulse in grid until dismissed */
     recentlyCompletedDocumentIds: string[];
-    /** Record document IDs when upload completes (called from modal) */
+    /** Record document IDs when upload completes (called from the upload controller) */
     recordCompletedDocumentIds: (ids: string[]) => void;
     /** Mark pulse as seen for a document (removes from set) */
     markPulseComplete: (id: string) => void;
@@ -326,15 +323,12 @@ const noop = () => {};
 
 export function UploadProvider({ children }: { children: ReactNode }) {
     const [state, dispatch] = useReducer(uploadReducer, initialState);
-    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [isPopoverOpen, setIsPopoverOpen] = useState(false);
     const jobEventsCleanupRef = useRef<() => void>(noop);
     const sessionIdRef = useRef<string | null>(null);
     const subscribedDocumentIdsRef = useRef<Set<string>>(new Set());
 
     const [recentlyCompletedDocumentIds, setRecentlyCompletedDocumentIds] = useState<string[]>([]);
-
-    const openModal = useCallback(() => setIsModalOpen(true), []);
-    const closeModal = useCallback(() => setIsModalOpen(false), []);
 
     const recordCompletedDocumentIds = useCallback((ids: string[]) => {
         setRecentlyCompletedDocumentIds(ids);
@@ -348,7 +342,6 @@ export function UploadProvider({ children }: { children: ReactNode }) {
         if (files.length === 0) return;
 
         dispatch({ type: 'ADD_FILES', files });
-        setIsModalOpen(true);
     }, []);
 
     const removeFile = useCallback((fileId: string) => {
@@ -504,9 +497,8 @@ export function UploadProvider({ children }: { children: ReactNode }) {
         files,
         isUploading: state.isUploading,
         session: state.session,
-        isModalOpen,
-        openModal,
-        closeModal,
+        isPopoverOpen,
+        setIsPopoverOpen,
         addFiles,
         removeFile,
         clearCompleted,

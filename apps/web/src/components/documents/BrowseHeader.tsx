@@ -25,19 +25,19 @@ interface BrowseHeaderProps {
 /** Title and subtitle on the left, whatever the view offers on the right. */
 export function BrowseHeader({ section, title, isLocked, subtitle, back, children }: BrowseHeaderProps) {
     return (
-        <div className="mb-1 flex flex-wrap items-end justify-between gap-4">
+        <div className="mb-1 flex flex-wrap items-end justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
                 {back}
                 <div className="min-w-0">
-                    <h1 className="flex items-center gap-2 text-[28px] font-semibold leading-[34px] tracking-tight">
-                        {!title && section?.emoji && <SectionIcon value={section.emoji} className="size-7" />}
+                    <h1 className="flex items-center gap-2 text-xl font-semibold leading-7 tracking-tight">
+                        {!title && section?.emoji && <SectionIcon value={section.emoji} className="size-5" />}
                         {title ?? section?.name ?? (isLocked ? 'Locked folder' : 'My Files')}
                     </h1>
-                    {!title && section?.description && <p className="mt-1 text-sm text-muted-foreground">{section.description}</p>}
-                    <p className="mt-0.5 min-h-5 text-sm text-primary">{subtitle}</p>
+                    {!title && section?.description && <p className="mt-0.5 text-sm text-muted-foreground">{section.description}</p>}
+                    <p className="min-h-5 text-xs text-primary">{subtitle}</p>
                 </div>
             </div>
-            {children && <div className="flex flex-wrap items-center gap-3">{children}</div>}
+            {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
         </div>
     );
 }
@@ -49,15 +49,15 @@ export function FolderActions({ section, folderId, isLoading }: { section: Folde
     return (
         <>
             <FolderProcessingBadge folderId={folderId} visible={!isLoading} />
-            <Button variant="outline" size="sm" className="shrink-0" asChild>
+            <Button variant="outline" size="xs" className="shrink-0" asChild>
                 <Link to="/canvas" search={{ focus: folderId }} preload="intent">
-                    <Map className="mr-2 size-4" />
+                    <Map className="size-3.5" />
                     Canvas
                 </Link>
             </Button>
             {section && (
-                <Button variant="outline" size="sm" className="shrink-0" onClick={() => openEdit(section)}>
-                    <Pencil className="mr-2 size-4" />
+                <Button variant="outline" size="xs" className="shrink-0" onClick={() => openEdit(section)}>
+                    <Pencil className="size-3.5" />
                     Edit folder
                 </Button>
             )}

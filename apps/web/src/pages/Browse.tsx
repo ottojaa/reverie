@@ -1,4 +1,5 @@
 import { BrowseDashboard } from '@/components/documents/BrowseDashboard';
+import { BrowseFolderView } from '@/components/documents/BrowseFolderView';
 import { BrowseKindView } from '@/components/documents/BrowseKindView';
 import { useIsFolderGone } from '@/lib/folders/gone';
 import type { DocumentKind } from '@reverie/shared';
@@ -7,7 +8,7 @@ import { useEffect } from 'react';
 
 export interface BrowsePageProps {
     sectionId?: string;
-    /** Set: that kind's own view. Not set: the dashboard. */
+    /** Set: that kind's own view. Not set: a folder's files, or the dashboard for the library. */
     kind?: DocumentKind | undefined;
 }
 
@@ -26,5 +27,7 @@ export function BrowsePage({ sectionId, kind }: BrowsePageProps) {
 
     if (kind) return <BrowseKindView kind={kind} sectionId={sectionId} />;
 
-    return <BrowseDashboard sectionId={sectionId} />;
+    if (sectionId) return <BrowseFolderView sectionId={sectionId} />;
+
+    return <BrowseDashboard />;
 }

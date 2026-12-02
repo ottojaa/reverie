@@ -1,6 +1,6 @@
 import type { BrowseLayout } from '@/lib/browse/browse-layout';
 import { buildGridRows } from '@/lib/browse/document-months';
-import { packJustifiedRows, TILE_GAP, tileColumns, tileSize } from '@/lib/browse/justified-rows';
+import { NAMED_COLUMN_GAP, NAMED_MIN_TILE, NAMED_ROW_GAP, packJustifiedRows, TILE_GAP, tileColumns, tileSize } from '@/lib/browse/justified-rows';
 import { useFetchNearEnd } from '@/lib/hooks/useFetchNearEnd';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { useRestoredScroll } from '@/lib/hooks/useRestoredScroll';
@@ -9,6 +9,7 @@ import { useUpload } from '@/lib/upload';
 import type { Document } from '@reverie/shared';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CAPTION_HEIGHT } from './DocumentTile';
 import { DocumentGridRow } from './DocumentGridRow';
 
 const GAP = 16; // gap-4 = 1rem = 16px
@@ -56,11 +57,13 @@ interface DocumentGridProps {
     hasNextPage?: boolean;
     /** Open at the scroll position the router remembered; false when the list is a different one than that was kept for. */
     restoreScroll?: boolean;
-    /** Cards (with a footer), Grid (square tiles) or Justified (tiles that keep their aspect ratio). */
+    /** Named (small tiles with the name under them), Cards (with a footer), Grid (square tiles) or Justified (tiles that keep their aspect ratio). */
     layout?: BrowseLayout;
+    /** False: no month headers between the rows (a folder's files are not a timeline). */
+    isMonthly?: boolean;
 }
 
-export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScroll = true, layout = 'cards' }: DocumentGridProps) {
+export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScroll = true, layout = 'named', isMonthly = true }: DocumentGridProps) {
     const scrollContainerRef = useScrollContainer();
     const gridRef = useRef<HTMLDivElement>(null);
     const isMobile = useIsMobile();
@@ -161,11 +164,13 @@ export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScr
 
     const currentYear = new Date().getFullYear();
     const isCards = layout === 'cards';
-    const columns = layout === 'grid' ? tileColumns(gridWidth) : columnCount;
-    const tileSide = tileSize(gridWidth, columns);
-    const rowGap = isCards ? GAP : TILE_GAP;
+    const isNamed = layout === 'named';
+    const columnGap = isNamed ? NAMED_COLUMN_GAP : isCards ? GAP : TILE_GAP;
+    const rowGap = isNamed ? NAMED_ROW_GAP : columnGap;
+    const columns = isNamed ? tileColumns(gridWidth, columnGap, NAMED_MIN_TILE) : layout === 'grid' ? tileColumns(gridWidth) : columnCount;
+    const tileSide = tileSize(gridWidth, columns, columnGap);
     const pack = useMemo(() => (layout === 'justified' ? (docs: Document[]) => packJustifiedRows(docs, { width: gridWidth }) : undefined), [layout, gridWidth]);
-    const rows = useMemo(() => buildGridRows(documents, { columns, currentYear, pack }), [documents, columns, currentYear, pack]);
+    const rows = useMemo(() => buildGridRows(documents, { columns, currentYear, pack, isMonthly }), [documents, columns, currentYear, pack, isMonthly]);
     const rowCount = rows.length;
 
     // Widest synchronous width source, most precise first: the mounted grid, the cached width
@@ -201,13 +206,15 @@ export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScr
 
             if (row?.type === 'header') return MONTH_HEADER_HEIGHT;
 
+            if (isNamed) return tileSide + CAPTION_HEIGHT;
+
             if (layout === 'grid') return tileSide;
 
             if (layout === 'justified' && row?.height) return row.height;
 
             return estimateCardRowHeight();
         },
-        [rows, layout, tileSide, estimateCardRowHeight],
+        [rows, layout, isNamed, tileSide, estimateCardRowHeight],
     );
 
     // <main>'s remembered scroll position, so the virtualizer renders the correct rows immediately (before the router
@@ -251,7 +258,7 @@ export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScr
 
                     if (!row) return null;
 
-                    const style = { top: virtualRow.start - scrollMargin, height: virtualRow.size, gap: rowGap };
+                    const style = { top: virtualRow.start - scrollMargin, height: virtualRow.size, gap: columnGap };
 
                     if (row.type === 'header') {
                         return (

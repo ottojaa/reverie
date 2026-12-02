@@ -103,11 +103,11 @@ describe('SidebarFooter', () => {
         expect(linkLabels()).toEqual(['Settings']);
     });
 
-    it('shows Settings, Agent, Users and Server settings to an admin', () => {
+    it('shows Settings, Users and Server settings to an admin', () => {
         render({ user: admin });
         act(() => toggle().click());
 
-        expect(linkLabels()).toEqual(['Settings', 'Agent', 'Users', 'Server settings']);
+        expect(linkLabels()).toEqual(['Settings', 'Users', 'Server settings']);
     });
 
     it('remembers the choice across a remount', () => {
