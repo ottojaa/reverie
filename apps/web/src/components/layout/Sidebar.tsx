@@ -137,7 +137,8 @@ export function Sidebar({ onClose, treeDragHandlersRef }: SidebarProps) {
             <nav className="relative flex min-h-0 flex-1 touch-pan-y flex-col gap-4 overflow-y-auto px-2 pb-3 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                 <LibraryLinks onClose={onClose} />
 
-                <div className="flex flex-col gap-0.5">
+                {/* In a tall window only the folder tree scrolls, so Tools stay in reach however long it is; in a short one the whole list scrolls. */}
+                <div className="flex min-h-40 flex-1 flex-col gap-0.5 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                     <SectionLabel>Folders</SectionLabel>
                     {isLoading ? (
                         <FolderSkeleton onNewFolder={() => setNewFolderParent(null)} />

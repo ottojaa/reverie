@@ -39,16 +39,17 @@ function createCacheVersionStore(queryClient: QueryClient): CacheVersionStore {
             // Changes between the render and this subscription would otherwise be missed: bump once so React re-reads.
             version += 1;
 
-            const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
-                if (event.type !== 'added' && event.type !== 'updated' && event.type !== 'removed') return;
+            return queryClient.getQueryCache().subscribe((event) => {
+                // 'added' fires while a page renders its own useQuery; telling React to re-render the pane at that moment
+                // is a "setState while rendering another component". A new query has no data yet, and its first write
+                // arrives as 'updated', so skipping 'added' loses nothing.
+                if (event.type !== 'updated' && event.type !== 'removed') return;
 
                 if (!isDocumentKey(event.query.queryKey)) return;
 
                 version += 1;
                 listener();
             });
-
-            return unsubscribe;
         },
         getSnapshot: () => version,
     };

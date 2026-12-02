@@ -8,13 +8,19 @@ import { X } from 'lucide-react';
 
 /** "3 of 120 selected · 4.2 MB": the count out of what the page lists, when the page says; the size of what has loaded. Nothing when nothing is selected. */
 function SelectionSummary() {
-    const { ids, documents } = useSelectedDocuments();
+    const { ids, documents, source } = useSelectedDocuments();
     const { clear } = useSelection();
     const viewCount = useViewCount();
 
     if (ids.length === 0) return <span />;
 
     const totalBytes = documents.reduce((sum, document) => sum + document.size_bytes, 0);
+
+    // On the viewer route the open document is what the pane shows; there is no selection to count or clear.
+    if (source === 'viewer') {
+        return <span className="truncate text-foreground">Viewing{documents.length > 0 && ` · ${formatFileSize(totalBytes)}`}</span>;
+    }
+
     const count = ids.length.toLocaleString();
 
     return (

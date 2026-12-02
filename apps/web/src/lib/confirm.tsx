@@ -47,6 +47,11 @@ export function getConfirm(): (options: ConfirmOptions) => Promise<boolean> {
 export function ConfirmProvider({ children }: { children: ReactNode }) {
     const [pending, setPending] = useState<PendingConfirm | null>(null);
     const confirmedRef = useRef(false);
+    // The dialog stays mounted for its exit animation after `pending` is gone. If it dropped `data-keep-selection` in that
+    // time, the click that closed it would count as a click outside and clear the selection the question was about.
+    const keepSelectionRef = useRef(false);
+
+    if (pending) keepSelectionRef.current = pending.keepSelection === true;
 
     const confirmFn = useCallback((options: ConfirmOptions) => {
         return new Promise<boolean>((resolve) => {
@@ -82,7 +87,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         <ConfirmContext.Provider value={confirmFn}>
             {children}
             <AlertDialog open={!!pending} onOpenChange={handleOpenChange}>
-                <AlertDialogContent keepSelection={pending?.keepSelection}>
+                <AlertDialogContent keepSelection={keepSelectionRef.current}>
                     <AlertDialogHeader>
                         <AlertDialogTitle>{pending?.title}</AlertDialogTitle>
                         {pending?.description && <AlertDialogDescription>{pending.description}</AlertDialogDescription>}

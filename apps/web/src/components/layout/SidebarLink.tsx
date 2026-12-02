@@ -25,7 +25,7 @@ function ItemBody({ icon: Icon, label, isActive, kbd }: SidebarItemProps) {
     return (
         <>
             <Icon className={cn('size-4 shrink-0', isActive ? 'text-sidebar-primary' : 'text-muted-foreground')} aria-hidden />
-            <span className="min-w-0 flex-1 truncate">{label}</span>
+            <span className="min-w-0 flex-1 truncate text-left">{label}</span>
             {kbd && <kbd className="hidden shrink-0 rounded bg-sidebar-border px-1.5 py-0.5 text-[10px] font-normal opacity-60 md:inline-block">{kbd}</kbd>}
         </>
     );

@@ -4,13 +4,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '../../testing/render';
 import { StatusBar } from './StatusBar';
 
-const state = vi.hoisted(() => ({ ids: [] as string[], sizes: [] as number[], viewCount: null as number | null }));
+const state = vi.hoisted(() => ({ ids: [] as string[], sizes: [] as number[], viewCount: null as number | null, source: 'selection' }));
 
 vi.mock('@/lib/useSelectedDocuments', () => ({
     useSelectedDocuments: () => ({
         ids: state.ids,
         documents: state.sizes.map((size_bytes) => ({ size_bytes })),
-        source: 'selection',
+        source: state.source,
         isLoading: false,
         missingIds: [],
     }),
@@ -28,7 +28,10 @@ function show(ids: string[], sizes: number[], viewCount: number | null) {
     return document.body.textContent;
 }
 
-afterEach(() => view.unmount());
+afterEach(() => {
+    view.unmount();
+    state.source = 'selection';
+});
 
 describe('StatusBar', () => {
     it('says nothing when nothing is selected', () => {
@@ -45,5 +48,11 @@ describe('StatusBar', () => {
 
     it('leaves the size out while the selected documents load', () => {
         expect(show(['a', 'b'], [], 10)).toBe('2 of 10 selected');
+    });
+
+    it('says "Viewing" on the viewer route, with no count to clear', () => {
+        state.source = 'viewer';
+
+        expect(show(['a'], [2_700], 61)).toBe('Viewing · 2.7 KB');
     });
 });
