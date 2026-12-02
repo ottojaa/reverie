@@ -15,6 +15,8 @@ import com.reverie.app.data.repository.DocumentRepository
 import com.reverie.app.data.repository.SignedUrls
 import com.reverie.app.data.repository.VaultRepository
 import com.reverie.app.data.settings.SettingsRepository
+import com.reverie.app.data.trim.TrimJobFollower
+import com.reverie.app.data.trim.TrimJobState
 import com.reverie.app.data.settings.VideoBackground
 import com.reverie.app.domain.model.AuthState
 import com.reverie.app.ui.components.FolderUnlocker
@@ -55,6 +57,7 @@ class DocumentViewModel @Inject constructor(
     authRepository: com.reverie.app.data.repository.AuthRepository,
     private val settingsRepository: SettingsRepository,
     favouriteDeps: FavouriteDeps,
+    private val trimJobs: TrimJobFollower,
 ) : ViewModel() {
 
     /** The star in the toolbar, and the unlock prompt it may need. */
@@ -97,6 +100,15 @@ class DocumentViewModel @Inject constructor(
     fun setPrefersOriginalVideo(preferred: Boolean) {
         viewModelScope.launch { settingsRepository.setPrefersOriginalVideo(preferred) }
     }
+
+    /** Video trims being followed, per document id: the viewer draws "Trimming…" over a pending one. */
+    val trimStates: StateFlow<Map<String, TrimJobState>> = trimJobs.states
+
+    /** The viewer has shown how a trim ended. */
+    fun dismissTrimState(id: String) = trimJobs.dismiss(id)
+
+    /** Drops trim outcomes nobody showed in time. */
+    fun dismissStaleTrimStates() = trimJobs.dismissStale()
 
     // Documents the server refused with FOLDER_LOCKED (document id -> the lock that guards it), so
     // the page can offer an unlock instead of an endless spinner.
@@ -205,12 +217,24 @@ class DocumentViewModel @Inject constructor(
         if (id == currentId) unlocker.request(folderId)
     }
 
-    /** Re-pull the record into Room so observers (toolbar/insights) refresh; this also refreshes the
-     * repository's cached signed URL (a rotated signature lands on fetch). */
+    /**
+     * Re-pull the record into Room so observers (toolbar/insights) refresh; this also refreshes the
+     * repository's cached signed URL (a rotated signature lands on fetch). A trim still running on the
+     * server (`edit_job`, which Room does not keep) is followed from here, so a trim started before the
+     * app was closed shows "Trimming…" again.
+     */
     private fun refresh(id: String) {
         viewModelScope.launch {
-            runCatching { documentRepository.fetchDocument(id) }.onFailure { onFetchFailed(id, it) }
+            runCatching { documentRepository.fetchDocument(id) }
+                .onSuccess { dto -> followTrimOf(id, dto) }
+                .onFailure { onFetchFailed(id, it) }
         }
+    }
+
+    /** A running trim is followed; no trim running settles one the follower still thinks is pending. */
+    private fun followTrimOf(id: String, dto: DocumentDto) {
+        val job = dto.edit_job ?: return trimJobs.recheck(id)
+        trimJobs.follow(id, job.job_id)
     }
 
     private fun absoluteUrls(urls: SignedUrls): SignedUrls =

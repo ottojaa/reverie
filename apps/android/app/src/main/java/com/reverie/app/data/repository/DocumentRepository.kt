@@ -17,6 +17,7 @@ import com.reverie.app.data.local.PrivateDataPurger
 import com.reverie.app.data.local.PrivateDocumentStore
 import com.reverie.app.data.local.toCacheableEntities
 import com.reverie.app.di.IoDispatcher
+import com.reverie.app.editor.recipe.VideoTrimRecipe
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -163,6 +164,15 @@ class DocumentRepository @Inject constructor(
      * purge any disk copy cached before the document became private).
      */
     private suspend fun absorb(items: List<DocumentDto>) {
+        // Harvest the per-row signed URLs (see fileUrls above) before Room strips them, and before Room emits:
+        // a screen that re-reads the URLs when the row changes (a trimmed video's new file hash) must find the
+        // new ones already here.
+        items.forEach { dto ->
+            val fileUrl = dto.file_url ?: return@forEach
+            fileUrls[dto.id] = fileUrl
+            val hlsUrl = dto.hls_url
+            if (hlsUrl != null) hlsUrls[dto.id] = hlsUrl else hlsUrls.remove(dto.id)
+        }
         val now = System.currentTimeMillis()
         documentDao.upsertAll(withKnownPhotoFacts(items.toCacheableEntities(now)))
         val (private, public) = items.partition { it.is_private }
@@ -170,13 +180,6 @@ class DocumentRepository @Inject constructor(
         // A document that left its private folder (now public) must stop being served from memory.
         privateStore.remove(public.map { it.id })
         purger.purgeCachedCopies(private.map { it.id })
-        // Harvest the per-row signed URLs (see fileUrls above) before Room strips them.
-        items.forEach { dto ->
-            val fileUrl = dto.file_url ?: return@forEach
-            fileUrls[dto.id] = fileUrl
-            val hlsUrl = dto.hls_url
-            if (hlsUrl != null) hlsUrls[dto.id] = hlsUrl else hlsUrls.remove(dto.id)
-        }
     }
 
     /**
@@ -323,7 +326,25 @@ class DocumentRepository @Inject constructor(
         announceContentChanged()
     }
 
-    /** Brings back the original of an edited photo. Throws what [DocumentsApi.revertEdit] throws. */
+    /** Reads [id] again after a server-side edit (a video trim) ended, and shows the result everywhere. */
+    suspend fun fetchEditedDocument(id: String) = withContext(io) {
+        absorbEdited(documentsApi.get(id))
+    }
+
+    /**
+     * Asks the server to cut [recipe] out of the video; returns the job's id. Throws [VideoChangedException] when the
+     * video is no longer the file [baseFileHash] names, or a trim is already running.
+     */
+    suspend fun saveVideoTrim(id: String, recipe: VideoTrimRecipe, baseFileHash: String, asCopy: Boolean): String = withContext(io) {
+        documentsApi.saveVideoTrim(id, recipe, baseFileHash, asCopy)
+    }
+
+    /** The server's strip of [count] frames of the video as one JPEG; [version] pins it to the original it was cut from. */
+    suspend fun fetchFilmstrip(id: String, count: Int, version: String): ByteArray = withContext(io) {
+        documentsApi.filmstrip(id, count, version)
+    }
+
+    /** Brings back the original of an edited photo or video. Throws what [DocumentsApi.revertEdit] throws. */
     suspend fun revertEdit(id: String): DocumentDto = withContext(io) {
         documentsApi.revertEdit(id).also { absorbEdited(it) }
     }

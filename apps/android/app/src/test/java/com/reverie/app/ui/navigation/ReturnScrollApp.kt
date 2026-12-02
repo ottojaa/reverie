@@ -33,6 +33,7 @@ import com.reverie.app.data.backup.BackupStatusSource
 import com.reverie.app.data.local.FileCacheManager
 import com.reverie.app.data.local.ReverieDatabase
 import com.reverie.app.data.realtime.RealtimeManager
+import com.reverie.app.data.trim.idleTrimJobs
 import com.reverie.app.data.repository.AuthRepository
 import com.reverie.app.data.repository.SearchRepository
 import com.reverie.app.data.upload.MediaStorePhotoSource
@@ -223,7 +224,7 @@ internal class ReturnScrollApp(private val context: Context, private val world: 
         val model = viewModel {
             DocumentViewModel(
                 createSavedStateHandle(), world.documents, world.vault, files, realtime, deps.serverUrl,
-                world.sequences, auth, deps.settings, world.deps,
+                world.sequences, auth, deps.settings, world.deps, idleTrimJobs(realtime, scope),
             )
         }
         viewer = model

@@ -6,6 +6,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonClassDiscriminator
 import com.reverie.app.editor.recipe.PhotoEditRecipe
+import com.reverie.app.editor.recipe.VideoTrimRecipe
+import com.reverie.app.editor.recipe.VideoTrimRecipeJson
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 @Serializable
@@ -118,6 +121,11 @@ data class DocumentDto(
     val video_metadata: DocumentVideoMetadata? = null,
     // Detail-only: the recipe and the untouched original of an edited photo; null when it was not edited.
     val edit: PhotoEditDto? = null,
+    // Detail-only: the trim and the untouched original of a trimmed video; null when it was not trimmed. A video's
+    // `edit` above is always null.
+    val video_edit: VideoEditDto? = null,
+    // Detail-only: the trim of this video that is queued or running; null when there is none.
+    val edit_job: EditJobDto? = null,
     // Detail-only: every tag with where it came from. Taught labels have source "taught".
     val tags: List<DocumentTagDto> = emptyList(),
 )
@@ -138,6 +146,31 @@ data class PhotoEditDto(
     val original_file_hash: String,
     val edited_at: String,
 )
+
+/**
+ * What the trimmer needs to reopen a trimmed video. The document's own file_url, file_hash and duration describe the
+ * cut; these describe the original it was cut from, which is the timeline the recipe's times are on.
+ */
+@Immutable
+@Serializable
+data class VideoEditDto(
+    // Kept raw so it is read by the strict codec ([VideoTrimRecipeJson]), never as a photo recipe.
+    val recipe: JsonElement,
+    // Signed, short-lived: never persist.
+    val original_url: String,
+    // Null while the original has no complete set of renditions (it is then played from original_url).
+    val original_hls_url: String? = null,
+    val original_duration_seconds: Double? = null,
+    val original_file_hash: String,
+    val edited_at: String,
+) {
+    /** The trim as the server stored it. Throws [com.reverie.app.editor.recipe.InvalidRecipeException]. */
+    fun trimRecipe(): VideoTrimRecipe = VideoTrimRecipeJson.decode(recipe.toString())
+}
+
+/** A trim that is queued or running: [job_id] is the job to follow. */
+@Serializable
+data class EditJobDto(val job_id: String)
 
 @Serializable
 data class DocumentTagDto(

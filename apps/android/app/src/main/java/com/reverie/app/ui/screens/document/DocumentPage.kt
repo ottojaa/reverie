@@ -46,6 +46,7 @@ import com.reverie.app.data.api.model.hasRenderedThumbnail
 import com.reverie.app.data.api.model.mediaAspectOrNull
 import com.reverie.app.data.repository.SignedUrls
 import com.reverie.app.data.settings.VideoBackground
+import com.reverie.app.data.trim.TrimJobState
 import com.reverie.app.ui.navigation.LocalSharedTransitionScope
 import com.reverie.app.ui.navigation.documentSharedBounds
 import com.reverie.app.ui.navigation.videoBackdropInOverlay
@@ -136,7 +137,10 @@ fun DocumentPage(
     val isLocked = document == null && id in lockedDocuments
     // Signed URLs are stripped from the cache; fetch (once, cached) when this page enters composition.
     // The pager only composes the current page ± beyondViewportPageCount, so only nearby pages fetch.
-    val signedUrls by produceState<SignedUrls?>(initialValue = null, id) { value = viewModel.signedUrls(id) }
+    // Keyed on the file's hash too: a trim or a revert replaces the file, and the old signed URL would keep playing it.
+    val fileHash = document?.file_hash
+    val signedUrls by produceState<SignedUrls?>(initialValue = null, id, fileHash) { value = viewModel.signedUrls(id) }
+    val trimStates by viewModel.trimStates.collectAsStateWithLifecycle()
     val fileUrl = signedUrls?.fileUrl
 
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -311,6 +315,7 @@ fun DocumentPage(
         }
         // Images self-gate on the transition (see ImageViewer's placeholder swap).
         if (viewerType == ViewerType.IMAGE) viewer(Modifier.fillMaxSize())
+        if (trimStates[id] is TrimJobState.Pending) TrimmingOverlay(Modifier.fillMaxSize())
         if (isLocked) LockedDocumentPlaceholder(Modifier.fillMaxSize(), onUnlock = { viewModel.requestUnlock(id) })
     }
 }

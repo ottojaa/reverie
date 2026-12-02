@@ -19,6 +19,7 @@ import com.reverie.app.ui.screens.browse.FeedScreen
 import com.reverie.app.ui.screens.browse.FolderScreen
 import com.reverie.app.ui.screens.document.DocumentScreen
 import com.reverie.app.ui.screens.editor.EditorScreen
+import com.reverie.app.ui.screens.trimmer.TrimmerScreen
 import com.reverie.app.ui.screens.favourites.FavouritesScreen
 import com.reverie.app.ui.screens.library.LibraryLinks
 import com.reverie.app.ui.screens.library.LibraryScreen
@@ -168,7 +169,13 @@ private fun NavGraphBuilder.viewer(navController: NavHostController) {
             aspect = aspect,
             onBackClick = { navController.popBackStack() },
             onEdit = { id -> navController.navigate(Routes.editor(id)) },
+            onTrim = { id -> navController.navigate(Routes.trimmer(id)) },
+            // A saved copy opens beside the video it was cut from: back returns to that one.
+            onOpenCopy = { id -> navController.navigate(Routes.document(id, entry.arguments?.getString("from") ?: "")) },
         )
+    }
+    composable(Routes.TRIMMER, Routes.trimmerArguments) {
+        TrimmerScreen(onClose = { navController.popBackStack() })
     }
     composable(Routes.EDITOR, Routes.editorArguments) {
         EditorScreen(onClose = { navController.popBackStack() })

@@ -20,6 +20,7 @@ import com.reverie.app.data.auth.TokenStore
 import com.reverie.app.data.local.FileCacheManager
 import com.reverie.app.data.local.ReverieDatabase
 import com.reverie.app.data.realtime.RealtimeManager
+import com.reverie.app.data.trim.idleTrimJobs
 import com.reverie.app.data.repository.AuthRepository
 import com.reverie.app.ui.screens.browse.browseDeps
 import com.reverie.app.ui.screens.favourites.FavouriteFixtures
@@ -71,13 +72,14 @@ class LockedDocumentTest {
         val files = FileCacheManager(
             context, client, deps.serverUrl, DocumentsApi(client), database.cachedFileDao(), database.documentDao(), deps.settings, Dispatchers.Unconfined,
         )
+        val realtime = RealtimeManager(deps.serverUrl, session, scope)
         viewModel = DocumentViewModel(
             SavedStateHandle(mapOf("id" to "d-secret", "from" to "test")), world.documents, world.vault, files,
-            RealtimeManager(deps.serverUrl, session, scope), deps.serverUrl, world.sequences,
-            AuthRepository(AuthApi(client), session), deps.settings, world.deps,
+            realtime, deps.serverUrl, world.sequences,
+            AuthRepository(AuthApi(client), session), deps.settings, world.deps, idleTrimJobs(realtime, scope),
         )
         compose.setContent {
-            ReverieTheme { DocumentScreen("d-secret", onBackClick = {}, onEdit = {}, viewModel = viewModel) }
+            ReverieTheme { DocumentScreen("d-secret", onBackClick = {}, onEdit = {}, onTrim = {}, onOpenCopy = {}, viewModel = viewModel) }
         }
     }
 

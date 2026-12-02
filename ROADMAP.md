@@ -102,7 +102,7 @@ document-date-vs-photo-date distinction.
 | Video transcoding + adaptive streaming   | ✅ HW-accel | ✅ HLS ladder + "Original", served signed, played on web + Android     | ✅ done (#94, #95, #158, #159) |
 | Rich EXIF capture (camera/lens/exposure) | ✅          | ✅ captured + shown                                                    | ✅ done                        |
 | Image editing (crop, adjust, filters)    | ⚠️ basic    | ✅ Android: crop, straighten, adjust, filters; web: crop, rotate, flip | ✅ done on Android             |
-| Video editing (trim)                     | ⚠️ basic    | ⚠️ web only: trim                                                      | 🔜 Android                     |
+| Video editing (trim)                     | ⚠️ basic    | ✅ Android and web: trim (the original is kept on Android)             | ✅ done on Android             |
 | RAW / Live Photos / 360°                 | ✅          | ❌                                                                     | 🧊                             |
 | EXIF editing                             | ✅          | ❌                                                                     | 🧊                             |
 
@@ -133,19 +133,18 @@ document-date-vs-photo-date distinction.
 
 ### 🔜 Next
 
-1. **Video editing on Android** — trim and the like, on the phone.
-2. **Desktop redesign** — the web/Electron app looks and feels like a phone UI; redesign it to feel like
+1. **Desktop redesign** — the web/Electron app looks and feels like a phone UI; redesign it to feel like
    a desktop app.
-3. **Favourites on desktop** — in the web UI; Android already has them (#112, #119).
+2. **Favourites on desktop** — in the web UI; Android already has them (#112, #119).
 
 ### 🛠️ Planned
 
-4. **Public share links** (share token + optional password/expiry; leans on the existing signed-URL
+3. **Public share links** (share token + optional password/expiry; leans on the existing signed-URL
    file-serving scheme), the first sharing feature.
-5. **Shared folders** (editor/viewer roles, needs a grant/ACL table threaded through the
+4. **Shared folders** (editor/viewer roles, needs a grant/ACL table threaded through the
    `user_id`-scoped queries).
-6. **Timeline view** (needs reliable capture timestamps — already have `taken_at`/`extracted_date`).
-7. **On-device cleanup** after verified backup.
+5. **Timeline view** (needs reliable capture timestamps — already have `taken_at`/`extracted_date`).
+6. **On-device cleanup** after verified backup.
 
 ### ✅ Shipped
 
@@ -198,6 +197,11 @@ document-date-vs-photo-date distinction.
   one-tap enhance, with hold-to-compare and undo. Save keeps the original and stores the edit as a recipe the
   server can reopen; Save copy and Revert to original are in the menu. The preview and the full-size save run
   the same renderer.
+- ✅ **Video trim on Android** — a Trim action on a video in the viewer opens a trimmer: the original plays in a
+  preview limited to the kept part, a filmstrip from the server carries two draggable handles with `m:ss.s` times
+  and the kept length. Save sends the range and the server cuts it, so the phone uploads nothing; the original is
+  kept, reopening shows the handles where they were, and the menu has Save copy and Revert to original. The viewer
+  shows "Trimming…" until the server is done, then plays the new cut.
 - ✅ **Office files** — Word, Excel, PowerPoint, OpenDocument and RTF files are converted with LibreOffice
   for their text (up to 50 pages), then summarised, tagged and searched like a PDF (#163). _To check:_ the
   tests that ran used a stand-in converter, not real LibreOffice; files uploaded earlier need

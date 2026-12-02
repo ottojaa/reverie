@@ -13,11 +13,15 @@ import com.reverie.app.data.api.model.DocumentScope
 import com.reverie.app.data.api.model.DocumentSort
 import com.reverie.app.data.api.model.DocumentSummaryDto
 import com.reverie.app.data.api.model.DocumentStatusResponse
+import com.reverie.app.data.api.model.JobDto
 import com.reverie.app.data.api.model.JobIdResponse
+import com.reverie.app.data.api.model.TrimJobResponse
 import com.reverie.app.data.api.model.Paginated
 import com.reverie.app.data.api.model.UpdateDocumentRequest
 import com.reverie.app.editor.recipe.PhotoEditRecipe
 import com.reverie.app.editor.recipe.PhotoEditRecipeJson
+import com.reverie.app.editor.recipe.VideoTrimRecipe
+import com.reverie.app.editor.recipe.VideoTrimRecipeJson
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.onUpload
@@ -32,6 +36,9 @@ import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.readRawBytes
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.ContentType
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
@@ -39,6 +46,7 @@ import io.ktor.util.cio.readChannel
 import io.ktor.client.request.forms.ChannelProvider
 import java.io.File
 import io.ktor.http.contentType
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -164,6 +172,51 @@ class DocumentsApi @Inject constructor(
         }
     }
 
+    /**
+     * Queues the cut of a video: the server trims the original to [recipe] and answers the id of the job to follow.
+     * [baseFileHash] is the `file_hash` of the video as the trimmer opened it; [asCopy] makes a new video beside it
+     * instead of changing this one. Throws [VideoChangedException] on a 409: the video is no longer that file, or a
+     * trim of it is already running (the caller reads the document to tell which).
+     */
+    suspend fun saveVideoTrim(id: String, recipe: VideoTrimRecipe, baseFileHash: String, asCopy: Boolean): String {
+        val response = client.put("documents/$id/edit") {
+            contentType(ContentType.Application.Json)
+            setBody(
+                buildJsonObject {
+                    put("recipe", Json.parseToJsonElement(VideoTrimRecipeJson.encode(recipe)))
+                    put("base_file_hash", baseFileHash)
+                    if (asCopy) put("as_copy", true)
+                },
+            )
+        }
+        return try {
+            response.decode<TrimJobResponse>().job_id
+        } catch (e: ReverieApiException.Http) {
+            if (e.statusCode == STALE_BASE_STATUS) throw VideoChangedException(e)
+            throw e
+        }
+    }
+
+    /** The job as the server has it now; null when it is gone (a revert or a newer request cancelled it). */
+    suspend fun job(id: String): JobDto? {
+        val response = client.get("jobs/$id")
+        if (response.status == HttpStatusCode.NotFound) return null
+        return response.decode()
+    }
+
+    /**
+     * The filmstrip of a video's ORIGINAL as one JPEG of [count] frames side by side. [version] is the start of the
+     * original's hash: a strip that belongs to another video answers 404 instead of showing its frames.
+     */
+    suspend fun filmstrip(id: String, count: Int, version: String): ByteArray {
+        val response: HttpResponse = client.get("documents/$id/filmstrip") {
+            parameter("count", count)
+            parameter("v", version)
+        }
+        response.throwIfError()
+        return response.readRawBytes()
+    }
+
     /** Brings back the original of an edited photo; the answer is the document as it is now. */
     suspend fun revertEdit(id: String): DocumentDto = client.delete("documents/$id/edit").decode()
 
@@ -188,3 +241,6 @@ private const val STALE_BASE_STATUS = 409
 
 /** The photo was changed elsewhere after the editor opened it, so the edit was refused rather than overwriting. */
 class PhotoChangedException(cause: ReverieApiException.Http) : Exception("Photo changed after the editor opened it", cause)
+
+/** The video was changed elsewhere after the trimmer opened it, or a trim of it is already running: nothing was queued. */
+class VideoChangedException(cause: ReverieApiException.Http) : Exception("Video changed after the trimmer opened it", cause)
