@@ -64,7 +64,7 @@ export function FolderCountsSection({ folder }: FolderSectionProps) {
                             to="/browse/$sectionId"
                             params={{ sectionId: folder.id }}
                             search={{ kind }}
-                            aria-label={`${label}: ${own.toLocaleString()}, open`}
+                            aria-label={`${label}: ${own.toLocaleString()}${below > 0 ? `, ${below.toLocaleString()} in subfolders` : ''}, open`}
                             className="min-w-0 rounded-md px-2 py-1 transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
                         >
                             <CountCell label={label} own={own} below={below} isLink />
