@@ -27,7 +27,15 @@ interface DocumentTileProps {
  * A picture with nothing under it, for the Grid and Justified layouts. It selects, drags, opens and has the context
  * menu exactly like a card (same interaction hook and actions menu); a video keeps its duration badge.
  */
-export const DocumentTile = memo(function DocumentTile({ document, orderedIds, width, height, showName = false, shouldPulse, onPulseComplete }: DocumentTileProps) {
+export const DocumentTile = memo(function DocumentTile({
+    document,
+    orderedIds,
+    width,
+    height,
+    showName = false,
+    shouldPulse,
+    onPulseComplete,
+}: DocumentTileProps) {
     const prefetchDocument = usePrefetchDocument(document);
     const interaction = useDocumentInteraction({ document, orderedIds });
     const { isSelected, isDragging, isMobile, handleClick, handleDoubleClick, dragRef, dragAttributes, gestureHandlers } = interaction;

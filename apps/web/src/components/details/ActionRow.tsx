@@ -20,7 +20,10 @@ export function ActionRow({ icon: Icon, label, onClick, disabled, shortcut, isDe
             type="button"
             variant={isDestructive ? 'ghost' : 'secondary'}
             size="sm"
-            className={cn('w-full justify-start gap-2.5 px-2.5 font-normal', isDestructive && 'text-destructive hover:text-destructive dark:hover:bg-destructive/10')}
+            className={cn(
+                'w-full justify-start gap-2.5 px-2.5 font-normal',
+                isDestructive && 'text-destructive hover:text-destructive dark:hover:bg-destructive/10',
+            )}
             disabled={disabled}
             onClick={onClick}
         >
