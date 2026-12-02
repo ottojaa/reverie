@@ -22,7 +22,8 @@ const toApiError = (status: number) => Object.assign(new Error('Request failed')
 async function openFolder(sectionId: string) {
     const view = mount(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(BrowsePage, { sectionId })));
 
-    await settle(10);
+    // Two queries run one after the other: 10 ms was too tight when the whole suite runs at once.
+    await settle(150);
     view.unmount();
 }
 
