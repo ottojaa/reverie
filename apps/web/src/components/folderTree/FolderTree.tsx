@@ -1,4 +1,4 @@
-import type { TreeDragHandlers } from '@/components/layout/Layout';
+import type { TreeDragHandlers } from '@/components/layout/treeDrag';
 import { Button } from '@/components/ui/button';
 import { findFolder, flattenTree, searchTree } from '@/lib/folders/tree.js';
 import { cn } from '@/lib/utils';

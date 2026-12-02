@@ -16,7 +16,7 @@ vi.mock('@tanstack/react-router', () => ({
     Outlet: () => null,
 }));
 vi.mock('../components/canvas/dive/returnShield', () => ({ useCanvasReturnShield: () => {} }));
-vi.mock('../components/layout/Layout', () => ({ Layout: () => null }));
+vi.mock('../components/layout/AppShell', () => ({ AppShell: () => null }));
 vi.mock('../lib/hooks/useNavigationDirection', () => ({ usePathnameTracker: () => {} }));
 vi.mock('../lib/upload', () => ({ UploadProvider: () => null }));
 

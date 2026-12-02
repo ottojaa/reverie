@@ -1,4 +1,3 @@
-import { HeaderActions } from '@/components/layout/Header';
 import { FilterBar } from '@/components/search/filter-bar/FilterBar';
 import { useFolderFilterName } from '@/components/search/filter-bar/useFolderFilterName';
 import { SearchHarderAction } from '@/components/search/harder/SearchHarderAction';
@@ -160,10 +159,6 @@ export function SearchPage() {
                                     <X className="size-3.5" />
                                 </Button>
                             )}
-                        </div>
-
-                        <div className="hidden md:block">
-                            <HeaderActions />
                         </div>
                     </div>
 
