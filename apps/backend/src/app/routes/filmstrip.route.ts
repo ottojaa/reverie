@@ -32,7 +32,11 @@ export default async function (fastify: FastifyInstance) {
 
             reply.header('Content-Type', 'image/jpeg');
             // A private strip must not outlive its lock in a browser or app disk cache.
-            const cacheControl = locks.isPrivate(document.folder_id) ? 'private, no-store' : v === undefined ? 'no-cache' : 'private, max-age=31536000, immutable';
+            const cacheControl = locks.isPrivate(document.folder_id)
+                ? 'private, no-store'
+                : v === undefined
+                  ? 'no-cache'
+                  : 'private, max-age=31536000, immutable';
 
             return reply.header('Cache-Control', cacheControl).send(strip);
         },

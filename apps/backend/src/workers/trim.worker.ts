@@ -35,7 +35,20 @@ function isVideoDocument(mimeType: string, filename: string): boolean {
  * `+faststart` moves the index to the front so the cut plays before it has been fully downloaded.
  */
 async function trimVideoWithFfmpeg(inputPath: string, outputPath: string, startSeconds: number, endSeconds: number): Promise<void> {
-    const args = ['-ss', String(startSeconds), '-i', inputPath, '-to', String(endSeconds - startSeconds), '-c', 'copy', '-movflags', '+faststart', '-y', outputPath];
+    const args = [
+        '-ss',
+        String(startSeconds),
+        '-i',
+        inputPath,
+        '-to',
+        String(endSeconds - startSeconds),
+        '-c',
+        'copy',
+        '-movflags',
+        '+faststart',
+        '-y',
+        outputPath,
+    ];
 
     const ffmpeg = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'pipe'] });
 
@@ -99,7 +112,10 @@ function finishEdit(job: Job<TrimJobData>, trimmed: UploadedFile): Promise<TrimJ
 
 async function loadTrimTarget(job: Job<TrimJobData>): Promise<Document> {
     const { documentId, userId, start, end } = job.data;
-    const document = await excludeTrashed(db.selectFrom('documents').selectAll().where('id', '=', documentId).where('user_id', '=', userId), '').executeTakeFirst();
+    const document = await excludeTrashed(
+        db.selectFrom('documents').selectAll().where('id', '=', documentId).where('user_id', '=', userId),
+        '',
+    ).executeTakeFirst();
 
     if (!document) throw new NonRetryableJobError(`Document ${documentId} not found`);
 
@@ -110,7 +126,8 @@ async function loadTrimTarget(job: Job<TrimJobData>): Promise<Document> {
     return document;
 }
 
-async function processTrimJob(job: Job<TrimJobData>): Promise<TrimJobResult> {
+/** Cuts the video a trim job asks for and finishes it as its mode says. Exported so tests can run a job without Redis. */
+export async function processTrimJob(job: Job<TrimJobData>): Promise<TrimJobResult> {
     const { documentId, start, end, saveAsCopy } = job.data;
     const mode = job.data.mode ?? 'legacy';
     const storageService = getStorageService();

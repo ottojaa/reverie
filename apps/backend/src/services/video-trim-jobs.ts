@@ -40,5 +40,7 @@ export async function cancelTrimJobs(documentId: string): Promise<void> {
         .returning('id')
         .execute();
 
-    await Promise.all(rows.map((row) => removeTrimJob(row.id).catch((err: unknown) => console.error('Failed to remove a cancelled trim from the queue:', err))));
+    await Promise.all(
+        rows.map((row) => removeTrimJob(row.id).catch((err: unknown) => console.error('Failed to remove a cancelled trim from the queue:', err))),
+    );
 }

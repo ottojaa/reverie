@@ -1,4 +1,13 @@
-import { isVideoTrimRecipe, toPositionAgeSeconds, type Document, type DocumentPhotoMetadata, type DocumentVideoMetadata, type EditJob, type PhotoEdit, type VideoEdit } from '@reverie/shared';
+import {
+    isVideoTrimRecipe,
+    toPositionAgeSeconds,
+    type Document,
+    type DocumentPhotoMetadata,
+    type DocumentVideoMetadata,
+    type EditJob,
+    type PhotoEdit,
+    type VideoEdit,
+} from '@reverie/shared';
 import type { Document as DbDocument, LlmResult, PhotoMetadata, VideoMetadata } from '../db/schema.js';
 import { formatDateOnly } from '../utils/date.js';
 import { resolveThumbnailUrls } from '../utils/thumbnail-urls.js';
