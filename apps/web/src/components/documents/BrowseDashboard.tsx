@@ -73,7 +73,7 @@ export function BrowseDashboard({ sectionId }: BrowseDashboardProps) {
                     {!summary.isError && (
                         <KindCards summary={summary.data} photos={photos.data?.items ?? []} photoPreviewCount={PHOTO_PREVIEWS} video={videos.data?.items[0]} />
                     )}
-                    <h2 className="mb-2.5 mt-7 text-lg font-semibold">Recently added</h2>
+                    <h2 className="mb-2 mt-5 text-sm font-semibold">Recently added</h2>
                     {recent.isLoading ? (
                         <div className={showSkeleton ? undefined : 'pointer-events-none opacity-0'} aria-hidden={!showSkeleton}>
                             <DocumentRowsSkeleton />

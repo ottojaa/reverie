@@ -8,6 +8,7 @@ import { useDelayedFlag } from '@/lib/hooks/useDelayedFlag';
 import { useLockedFolderPrompt } from '@/lib/hooks/useLockedFolderPrompt';
 import { useScrollContainer } from '@/lib/ScrollContainerContext';
 import { useCurrentSection } from '@/lib/sections';
+import { InToolbar } from '@/components/layout/ToolbarSlot';
 import { useSelectionOptional } from '@/lib/selection';
 import type { DocumentKind } from '@reverie/shared';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
@@ -54,10 +55,13 @@ export function BrowseKindView({ kind, sectionId }: BrowseKindViewProps) {
                 title={kindTitle(kind)}
                 subtitle={total ? kindSubtitle(kind, total, section ? section.name : 'My Files') : null}
                 back={<BackToDashboard />}
-            >
-                {hasLayoutChoice(kind) && <BrowseLayoutSwitch layout={layout} onChange={handleLayoutChange} />}
-            </BrowseHeader>
-            <div className="mt-6">
+            ></BrowseHeader>
+            {hasLayoutChoice(kind) && (
+                <InToolbar>
+                    <BrowseLayoutSwitch layout={layout} onChange={handleLayoutChange} />
+                </InToolbar>
+            )}
+            <div className="mt-4">
                 {isLocked && <LockedFolderNotice onUnlock={unlock} />}
 
                 {error && !isLocked && <LoadFailedBanner />}

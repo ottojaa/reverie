@@ -1,12 +1,13 @@
 import { formatDate, formatFileSize, getThumbnailUrl } from '@/lib/commonhelpers';
 import { cn } from '@/lib/utils';
-import { formatFilterChip, type SearchResult } from '@reverie/shared';
-import { FileText, Folder, Image, Receipt } from 'lucide-react';
+import type { SearchResult } from '@reverie/shared';
+import { Folder } from 'lucide-react';
 import { memo, useRef } from 'react';
 import { Button } from '../ui/button';
 import { CheckboxMark } from '../ui/checkbox';
 import { Chip } from '../ui/chip';
 import { ImageLoader } from '../ui/image-loader';
+import { getCategoryIcon, getImmediateFolder, getKindLabel, isFilenameEcho } from './searchResultFormat';
 
 interface SearchResultItemProps {
     result: SearchResult;
@@ -22,44 +23,6 @@ interface SearchResultItemProps {
 
 const LARGE_FILE_BYTES = 10 * 1000 * 1000;
 const MAX_ROW_TAGS = 2;
-
-const categoryIcons: Record<string, typeof FileText> = {
-    photo: Image,
-    screenshot: Image,
-    graphic: Image,
-    receipt: Receipt,
-    invoice: Receipt,
-};
-
-function getCategoryIcon(category: string | null, mimeType: string) {
-    if (category && categoryIcons[category]) return categoryIcons[category];
-
-    if (mimeType.startsWith('image/')) return Image;
-
-    return FileText;
-}
-
-function getKindLabel(category: string | null, format: string): string {
-    if (category) return formatFilterChip('category', category);
-
-    return format.toUpperCase();
-}
-
-function getImmediateFolder(folderPath: string | null): string | null {
-    if (!folderPath) return null;
-
-    return folderPath.split('/').filter(Boolean).at(-1) ?? null;
-}
-
-/** Backend falls back to the filename as snippet — that's metadata, not content. */
-function isFilenameEcho(snippet: string, filename: string): boolean {
-    return (
-        snippet
-            .replace(/<\/?mark>/g, '')
-            .trim()
-            .toLowerCase() === filename.trim().toLowerCase()
-    );
-}
 
 export const SearchResultItem = memo(function SearchResultItem({
     result,

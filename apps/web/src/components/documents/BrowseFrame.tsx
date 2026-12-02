@@ -45,7 +45,7 @@ export function BrowseFrame({ documents, children }: BrowseFrameProps) {
 
     return (
         <div className="relative flex min-h-full flex-col">
-            <div className="flex-1 p-6">{children}</div>
+            <div className="flex-1 p-4">{children}</div>
         </div>
     );
 }
