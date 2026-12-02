@@ -56,8 +56,11 @@ export async function settleAfterChange(before: Document, after: Document, previ
         if (previousRendition) await uploads.releaseStoredFile(previousRendition, after.user_id);
 
         // A video's HLS renditions are kept by content hash: a rendition that stopped being shown takes its set along
-        // unless another document has it. The file shown before a first save is now the original, and keeps its set.
-        if (isVideoMime(before.mime_type) && before.file_hash !== after.original_file_hash) await uploads.deleteTranscodeSets([before.file_hash], after.id);
+        // unless another document has it. A hash the document still shows or keeps as its original (a first save, or
+        // the same cut saved again) keeps its set.
+        const keepsSet = before.file_hash === after.file_hash || before.file_hash === after.original_file_hash;
+
+        if (isVideoMime(before.mime_type) && !keepsSet) await uploads.deleteTranscodeSets([before.file_hash], after.id);
 
         await uploads.deleteThumbnailFiles(before.thumbnail_paths, after.user_id);
     } catch (err) {

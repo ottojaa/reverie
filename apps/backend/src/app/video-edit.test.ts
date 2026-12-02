@@ -293,6 +293,19 @@ describeDb('trimming a video keeps its original', () => {
         expect(await findTranscodeSet(ctx.world().db, original.hash)).not.toBeNull();
     });
 
+    it('keeps the HLS set of the shown cut when the same trim is saved again', async () => {
+        const original = await uploaded();
+        const first = await trimmed(original.id, original.hash, trim(2000, 6000));
+        const firstSet = await seedHlsSet(first.file_hash);
+        const again = await trimmed(original.id, first.file_hash, trim(2000, 6000));
+
+        // The cut is the same bytes, so it is the same stored file, and the set it plays from still belongs to it.
+        expect(again.file_hash).toBe(first.file_hash);
+        expect(await stored(first.file_path)).not.toBeNull();
+        expect(await stored(firstSet)).not.toBeNull();
+        expect(await findTranscodeSet(ctx.world().db, first.file_hash)).not.toBeNull();
+    });
+
     it('restores the original on revert, frees the rendition, and keeps the capture facts', async () => {
         const original = await uploaded();
         const taken = { taken_at: new Date('2024-05-01T10:00:00Z'), latitude: 60.17, longitude: 24.94, camera_make: 'Pixel' };
@@ -404,6 +417,39 @@ describeDb('trimming a video keeps its original', () => {
         expect(error).toMatchObject({ code: EDIT_CONFLICT_JOB_CODE });
         expect(await rowOf(original.id)).toEqual(before);
         expect(await jobsOf(original.id)).toMatchObject([{ status: 'failed', attempts: 1, result: { code: EDIT_CONFLICT_JOB_CODE } }]);
+    });
+
+    it('releases the cut and fails as edit_conflict when the video changes after the swap was checked', async () => {
+        const original = await uploaded();
+        const { job_id } = JSON.parse((await request(original.id, original.hash, trim(2000, 6000))).body) as { job_id: string };
+        const storage = getStorageService();
+        const store = storage.processAndStoreFile.bind(storage);
+        let cutPath = '';
+
+        // Another change lands while the cut is being stored: after the swap's own check, before its guarded update.
+        vi.spyOn(storage, 'processAndStoreFile').mockImplementationOnce(async (...args) => {
+            await ctx
+                .world()
+                .db.updateTable('documents')
+                .set({ file_hash: 'e'.repeat(64) })
+                .where('id', '=', original.id)
+                .execute();
+
+            const processed = await store(...args);
+
+            cutPath = processed.storagePath;
+
+            return processed;
+        });
+
+        const before = await rowOf(original.id);
+        const error = await runTrim(job_id).catch((err: unknown) => err);
+
+        expect(error).toMatchObject({ code: EDIT_CONFLICT_JOB_CODE });
+        expect(cutPath).not.toBe('');
+        expect(await stored(cutPath)).toBeNull();
+        expect((await rowOf(original.id)).file_hash).toBe('e'.repeat(64));
+        expect(await rowOf(original.id)).toMatchObject({ file_path: before.file_path, original_file_path: null, edit_recipe: null });
     });
 
     it('checks the range against the original: past its end is 400, its very end is fine', async () => {
@@ -545,6 +591,9 @@ describeDb('trimming a video keeps its original', () => {
         await setTranscodeStatus(db, original.id, 'complete', original.hash);
         expect((await rowOf(original.id)).transcode_status).toBe('pending');
         await setTranscodeStatus(db, original.id, 'complete', edited.file_hash);
+        expect((await rowOf(original.id)).transcode_status).toBe('complete');
+        // A transcode that gave up, for a file no longer shown, does not undo that.
+        await setTranscodeStatus(db, original.id, 'failed');
         expect((await rowOf(original.id)).transcode_status).toBe('complete');
     });
 

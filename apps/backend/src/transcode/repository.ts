@@ -83,5 +83,7 @@ export async function setTranscodeStatus(db: Kysely<Database>, documentId: strin
         .set({ transcode_status: status, updated_at: new Date() })
         .where('id', '=', documentId)
         .$if(forFileHash !== undefined, (query) => query.where('file_hash', '=', forFileHash!))
+        // A transcode that ran out of retries must not take finished renditions away: its file may no longer be the one shown.
+        .$if(status === 'failed', (query) => query.where('transcode_status', '!=', 'complete'))
         .execute();
 }
