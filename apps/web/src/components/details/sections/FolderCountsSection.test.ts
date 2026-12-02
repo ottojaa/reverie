@@ -24,37 +24,55 @@ function show(counts: { image: number; video: number; file: number }, overrides 
     const view = mount(createElement(FolderCountsSection, { folder: toTestFolder('trip', { kind_counts: counts, ...overrides }) }));
     const links = Array.from(document.querySelectorAll('a')).map((a) => a.getAttribute('href'));
     const text = document.body.textContent ?? '';
+    const chevrons = document.querySelectorAll('svg').length;
+    const linkClasses = Array.from(document.querySelectorAll('a p.text-xs')).map((p) => p.className);
 
     view.unmount();
 
-    return { links, text };
+    return { links, text, chevrons, linkClasses };
 }
 
 describe('FolderCountsSection', () => {
-    it('opens the folder kind view from each count', () => {
-        const { links, text } = show({ image: 12, video: 3, file: 1234 });
+    it('opens the folder kind view from each count, teal with a chevron', () => {
+        const { links, text, chevrons, linkClasses } = show({ image: 12, video: 3, file: 1234 });
 
         expect(links).toEqual(['/browse/trip?kind=image', '/browse/trip?kind=video', '/browse/trip?kind=file']);
         expect(text).toContain('1,234');
+        expect(chevrons).toBe(3);
+        expect(linkClasses.every((c) => c.includes('text-primary'))).toBe(true);
     });
 
-    it('leaves a count of 0 as plain text, not a link', () => {
-        const { links, text } = show({ image: 12, video: 0, file: 0 });
+    it('leaves a count of 0 as plain text, without colour or chevron', () => {
+        const { links, text, chevrons } = show({ image: 12, video: 0, file: 0 });
 
         expect(links).toEqual(['/browse/trip?kind=image']);
+        expect(chevrons).toBe(1);
         expect(text).toContain('Videos');
-        expect(text).toContain('Files');
+        expect(text).not.toContain('in subfolders');
     });
 
-    it("leaves a count plain when all its files sit in subfolders, since the view lists only the folder's own", () => {
+    it("says the folder's own count on the link, with the rest on a muted line", () => {
+        const child = toTestFolder('day-1', { kind_counts: { image: 4, video: 0, file: 0 } });
+        const { links, text } = show({ image: 12, video: 0, file: 0 }, { children: [child] });
+
+        expect(links).toEqual(['/browse/trip?kind=image']);
+        expect(text).toContain('8');
+        expect(text).not.toContain('12');
+        expect(text).toContain('4 in subfolders');
+    });
+
+    it('shows a plain 0 and the muted line, with no link, when all the files sit in subfolders', () => {
         const child = toTestFolder('day-1', { kind_counts: { image: 12, video: 1, file: 0 } });
-        const { links, text } = show({ image: 12, video: 3, file: 0 }, { children: [child] });
+        const { links, text, chevrons } = show({ image: 12, video: 3, file: 0 }, { children: [child] });
 
         expect(links).toEqual(['/browse/trip?kind=video']);
-        expect(text).toContain('12');
+        expect(chevrons).toBe(1);
+        expect(text).toContain('12 in subfolders');
+        expect(text).toContain('1 in subfolders');
+        expect(text).toMatch(/Photos0/);
     });
 
     it('draws nothing for a locked folder', () => {
-        expect(show({ image: 1, video: 1, file: 1 }, { locked: true })).toEqual({ links: [], text: '' });
+        expect(show({ image: 1, video: 1, file: 1 }, { locked: true })).toMatchObject({ links: [], text: '' });
     });
 });
