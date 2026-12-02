@@ -1,3 +1,4 @@
+import { FavouriteStar } from '@/components/favourites/StarBadge';
 import { getFileTypeConfig } from '@/components/ui/FileTypeIcon';
 import { fileTypeLabel } from '@/lib/browse/file-type-label';
 import { formatAddedDate } from '@/lib/browse/format-added';
@@ -119,6 +120,7 @@ export const DocumentRow = memo(function DocumentRow({
                         <span className="truncate font-medium" title={document.original_filename}>
                             {document.original_filename}
                         </span>
+                        <FavouriteStar type="document" id={document.id} size="sm" />
                     </span>
                     {showFolder && <span className="truncate text-muted-foreground">{folderName ?? '—'}</span>}
                     <span className="text-right font-mono text-[13px] text-muted-foreground">{formatFileSize(document.size_bytes)}</span>

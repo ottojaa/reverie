@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount, press } from '../../testing/render';
 import { SearchResultItem } from './SearchResultItem';
 
+vi.mock('@/lib/api/favourites', async () => (await import('../../testing/favourites')).noFavourites);
+
 const result = {
     document_id: 'doc-1',
     display_name: 'Meeting notes',

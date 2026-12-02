@@ -5,7 +5,14 @@ import { toTestFolder } from '../../testing/folders';
 import { mount, settle } from '../../testing/render';
 import { FolderContextMenu } from './FolderRowMenu';
 
-const actions = { onNewFolder: vi.fn(), onEdit: vi.fn(), onTogglePrivate: vi.fn(), onDelete: vi.fn() };
+const actions = {
+    onNewFolder: vi.fn(),
+    onEdit: vi.fn(),
+    onTogglePrivate: vi.fn(),
+    onDelete: vi.fn(),
+    isFavourite: vi.fn(() => false),
+    onToggleFavourite: vi.fn(),
+};
 
 /** The row menu's entries for a folder, as a right click shows them. */
 async function openMenu(folder: ReturnType<typeof toTestFolder>) {
@@ -34,5 +41,41 @@ describe('the row menu of a private folder', () => {
         const entries = await openMenu(toTestFolder('taxes', { is_private: true, lock_id: 'taxes' }));
 
         expect(entries).toContainEqual({ label: 'Remove from private', isDisabled: false });
+    });
+});
+
+describe('the favourites entry of the row menu', () => {
+    it('sits between the private entry and Delete, and offers to add a folder that is not starred', async () => {
+        const entries = (await openMenu(toTestFolder('taxes'))).map((entry) => entry.label);
+
+        expect(entries.slice(-3)).toEqual(['Make private', 'Add to favourites', 'Delete']);
+    });
+
+    it('offers to remove a folder that is starred', async () => {
+        actions.isFavourite.mockReturnValueOnce(true);
+
+        const entries = (await openMenu(toTestFolder('taxes'))).map((entry) => entry.label);
+
+        expect(entries).toContain('Remove from favourites');
+        expect(entries).not.toContain('Add to favourites');
+    });
+
+    it('leaves out New folder inside where there is no way to make one', async () => {
+        const { onNewFolder: _onNewFolder, ...withoutNewFolder } = actions;
+        const view = mount(
+            createElement(FolderContextMenu, {
+                folder: toTestFolder('taxes'),
+                actions: withoutNewFolder,
+                children: createElement('div', { id: 'row' }, 'row'),
+            }),
+        );
+
+        document.getElementById('row')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
+        await settle(10);
+        const labels = [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent);
+        view.unmount();
+
+        expect(labels).not.toContain('New folder inside');
+        expect(labels).toContain('Edit');
     });
 });

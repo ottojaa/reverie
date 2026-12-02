@@ -13,6 +13,7 @@ import { Route as TrashRouteImport } from './routes/trash'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as FavouritesRouteImport } from './routes/favourites'
 import { Route as DuplicatesRouteImport } from './routes/duplicates'
 import { Route as CanvasRouteImport } from './routes/canvas'
 import { Route as BrowseRouteImport } from './routes/browse'
@@ -43,6 +44,11 @@ const SearchRoute = SearchRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FavouritesRoute = FavouritesRouteImport.update({
+  id: '/favourites',
+  path: '/favourites',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DuplicatesRoute = DuplicatesRouteImport.update({
@@ -107,6 +113,7 @@ export interface FileRoutesByFullPath {
   '/browse': typeof BrowseRouteWithChildren
   '/canvas': typeof CanvasRoute
   '/duplicates': typeof DuplicatesRoute
+  '/favourites': typeof FavouritesRoute
   '/login': typeof LoginRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
@@ -123,6 +130,7 @@ export interface FileRoutesByTo {
   '/agent': typeof AgentRoute
   '/canvas': typeof CanvasRoute
   '/duplicates': typeof DuplicatesRoute
+  '/favourites': typeof FavouritesRoute
   '/login': typeof LoginRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
@@ -141,6 +149,7 @@ export interface FileRoutesById {
   '/browse': typeof BrowseRouteWithChildren
   '/canvas': typeof CanvasRoute
   '/duplicates': typeof DuplicatesRoute
+  '/favourites': typeof FavouritesRoute
   '/login': typeof LoginRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
@@ -160,6 +169,7 @@ export interface FileRouteTypes {
     | '/browse'
     | '/canvas'
     | '/duplicates'
+    | '/favourites'
     | '/login'
     | '/search'
     | '/settings'
@@ -176,6 +186,7 @@ export interface FileRouteTypes {
     | '/agent'
     | '/canvas'
     | '/duplicates'
+    | '/favourites'
     | '/login'
     | '/search'
     | '/settings'
@@ -193,6 +204,7 @@ export interface FileRouteTypes {
     | '/browse'
     | '/canvas'
     | '/duplicates'
+    | '/favourites'
     | '/login'
     | '/search'
     | '/settings'
@@ -211,6 +223,7 @@ export interface RootRouteChildren {
   BrowseRoute: typeof BrowseRouteWithChildren
   CanvasRoute: typeof CanvasRoute
   DuplicatesRoute: typeof DuplicatesRoute
+  FavouritesRoute: typeof FavouritesRoute
   LoginRoute: typeof LoginRoute
   SearchRoute: typeof SearchRoute
   SettingsRoute: typeof SettingsRoute
@@ -249,6 +262,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/favourites': {
+      id: '/favourites'
+      path: '/favourites'
+      fullPath: '/favourites'
+      preLoaderRoute: typeof FavouritesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/duplicates': {
@@ -350,6 +370,7 @@ const rootRouteChildren: RootRouteChildren = {
   BrowseRoute: BrowseRouteWithChildren,
   CanvasRoute: CanvasRoute,
   DuplicatesRoute: DuplicatesRoute,
+  FavouritesRoute: FavouritesRoute,
   LoginRoute: LoginRoute,
   SearchRoute: SearchRoute,
   SettingsRoute: SettingsRoute,

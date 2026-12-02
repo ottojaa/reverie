@@ -1,3 +1,4 @@
+import { FavouriteStar } from '@/components/favourites/StarBadge';
 import { FolderPadlock } from '@/components/folders/FolderPadlock';
 import { SectionIcon } from '@/components/ui/SectionIcon';
 import { toTotalCount } from '@/lib/folders/tree.js';
@@ -41,6 +42,7 @@ function SubfolderRow({ folder }: { folder: FolderWithChildren }) {
                 </span>
             )}
             <FolderPadlock folder={folder} />
+            <FavouriteStar type="folder" id={folder.id} size="sm" />
         </Link>
     );
 }

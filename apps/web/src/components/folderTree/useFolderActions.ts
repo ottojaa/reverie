@@ -1,4 +1,6 @@
+import { useFavouriteKeys, useSetFavourites } from '@/lib/api/favourites';
 import { useConfirm } from '@/lib/confirm';
+import { toFavouriteKey } from '@/lib/favourites/cache.js';
 import { toDeleteFolderMessage, toMakePrivateMessage } from '@/lib/folders/confirm-text.js';
 import { fetchIsFolderGone } from '@/lib/folders/gone';
 import { useSectionEdit } from '@/lib/SectionEditContext';
@@ -26,7 +28,7 @@ function useLeaveTrashed(currentId: string | undefined) {
 }
 
 /** What the tree's row menu does. `currentId` is the folder the page shows. */
-export function useFolderActions(currentId: string | undefined, onNewFolder: (parentId: string) => void): FolderRowActions {
+export function useFolderActions(currentId: string | undefined, onNewFolder?: (parentId: string) => void): FolderRowActions {
     const confirm = useConfirm();
     const navigate = useNavigate();
     const { hasPassword, requestUnlock } = useVault();
@@ -34,6 +36,9 @@ export function useFolderActions(currentId: string | undefined, onNewFolder: (pa
     const deleteFolder = useDeleteFolder();
     const updateFolder = useUpdateFolder();
     const leaveTrashed = useLeaveTrashed(currentId);
+    const { keys } = useFavouriteKeys();
+    const setFavourites = useSetFavourites();
+    const isFavourite = (folder: FolderWithChildren) => keys.has(toFavouriteKey('folder', folder.id));
 
     async function onDelete(folder: FolderWithChildren) {
         const ok = await confirm({
@@ -78,9 +83,11 @@ export function useFolderActions(currentId: string | undefined, onNewFolder: (pa
     }
 
     return {
-        onNewFolder,
+        ...(onNewFolder && { onNewFolder }),
         onEdit: openEdit,
         onDelete: (folder) => void onDelete(folder),
         onTogglePrivate: (folder) => void onTogglePrivate(folder),
+        isFavourite,
+        onToggleFavourite: (folder) => setFavourites([{ type: 'folder', id: folder.id }], !isFavourite(folder)),
     };
 }

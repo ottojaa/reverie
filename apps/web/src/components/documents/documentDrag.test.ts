@@ -16,6 +16,7 @@ vi.mock('@tanstack/react-router', () => ({
     useNavigate: () => () => {},
     Link: ({ children, onClick }: { children?: ReactNode; onClick?: MouseEventHandler }) => createElement('a', { href: '#', onClick }, children),
 }));
+vi.mock('@/lib/api/favourites', async () => (await import('../../testing/favourites')).noFavourites);
 vi.mock('@/lib/hooks/useIsMobile', () => ({ useIsMobile: () => state.isMobile }));
 vi.mock('@/lib/hooks/useConfirmedDelete', () => ({ useConfirmedDelete: () => () => {} }));
 vi.mock('@/lib/hooks/usePrefetchDocument', () => ({ usePrefetchDocument: () => () => {} }));

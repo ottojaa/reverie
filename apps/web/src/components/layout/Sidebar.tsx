@@ -7,7 +7,7 @@ import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { useSections } from '@/lib/sections';
 import { cn } from '@/lib/utils';
 import { Link, useLocation, useParams } from '@tanstack/react-router';
-import { LayoutGrid, Plus, Trash2, X } from 'lucide-react';
+import { LayoutGrid, Plus, Star, Trash2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { RefObject } from 'react';
 import { useRef, useState } from 'react';
@@ -76,6 +76,22 @@ export function Sidebar({ isOpen = false, onClose, treeDragHandlersRef }: Sideba
                     >
                         <LayoutGrid className={cn('size-4 shrink-0', isAllDocuments ? 'text-sidebar-primary' : 'text-muted-foreground')} aria-hidden />
                         <span>All Documents</span>
+                    </Link>
+                    <Link
+                        to="/favourites"
+                        onClick={onClose}
+                        className={cn(
+                            'flex items-center gap-2.5 rounded-md px-2 py-2 text-sm font-medium transition-colors',
+                            location.pathname.startsWith('/favourites')
+                                ? 'bg-sidebar-accent text-sidebar-primary shadow-sm'
+                                : 'text-sidebar-foreground/90 hover:bg-sidebar-accent/80 hover:text-sidebar-foreground',
+                        )}
+                    >
+                        <Star
+                            className={cn('size-4 shrink-0', location.pathname.startsWith('/favourites') ? 'text-sidebar-primary' : 'text-muted-foreground')}
+                            aria-hidden
+                        />
+                        <span>Favourites</span>
                     </Link>
                     <Link
                         to="/trash"

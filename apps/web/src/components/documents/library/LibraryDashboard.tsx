@@ -20,12 +20,12 @@ const RECENT_PAGE_SIZE = 50;
 
 /**
  * The page's width from which the right column sits beside the list: the list keeps 640px (what its table needs) beside
- * the column's 336px and the 20px between them. Narrower, the column goes under the list.
+ * the column's 336px and the 20px between them. Narrower, the column is hidden.
  */
 const BESIDE_LIST = '@min-[996px]:grid-cols-[minmax(0,1fr)_336px]';
 
-/** Under the list the two panels sit side by side while there is room, so the photo grid doesn't stretch to the page's width. */
-const RIGHT_COLUMN = 'grid grid-cols-1 content-start items-start gap-5 @min-[640px]:grid-cols-2 @min-[996px]:grid-cols-1';
+/** Narrower than that the panels are hidden: under the endlessly paged list they would never be reached. */
+const RIGHT_COLUMN = 'hidden content-start items-start gap-5 @min-[996px]:grid @min-[996px]:grid-cols-1';
 
 function SectionHeading({ children }: { children: ReactNode }) {
     return <h2 className="mb-2 flex items-baseline gap-2.5 text-[15px] font-semibold">{children}</h2>;
