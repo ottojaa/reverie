@@ -1,11 +1,9 @@
-import { useOrganize } from '@/components/layout/Layout';
 import { SearchCommandPalette } from '@/components/search/SearchCommandPalette';
 import { Button } from '@/components/ui/button';
 import { useMediaQuery } from '@/lib/hooks/useMediaQuery';
-import { cn } from '@/lib/utils';
 import { useTheme } from '@/lib/theme';
 import { useLocation } from '@tanstack/react-router';
-import { Bell, Menu, Moon, Search, Sparkles, Sun } from 'lucide-react';
+import { Bell, Menu, Moon, Search, Sun } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
 interface HeaderProps {
@@ -15,18 +13,12 @@ interface HeaderProps {
 // Ghost's default hover is full-strength accent (indigo) — far too loud for header chrome
 const quietHover = 'hover:bg-secondary hover:text-foreground dark:hover:bg-secondary';
 
-/** The app-level action cluster (Organize, notifications, theme) — also embedded in the /search shell. */
+/** The app-level action cluster (notifications, theme) — also embedded in the /search shell. */
 export function HeaderActions() {
     const { isDark, setIsDark } = useTheme();
-    const { openOrganize } = useOrganize();
 
     return (
         <div className="flex shrink-0 items-center gap-1 md:gap-2">
-            <Button variant="ghost" className={cn('gap-2 px-2 md:px-3', quietHover)} onClick={openOrganize} aria-label="Organize">
-                <Sparkles className="size-4 shrink-0 text-primary" />
-                <span className="hidden sm:inline">Organize</span>
-                <kbd className="ml-auto hidden shrink-0 rounded bg-sidebar-border px-1.5 py-0.5 text-[10px] opacity-60 md:inline-block">⌘⇧O</kbd>
-            </Button>
             <Button variant="ghost" size="icon" className={quietHover} aria-label="Notifications">
                 <Bell className="size-4" />
             </Button>

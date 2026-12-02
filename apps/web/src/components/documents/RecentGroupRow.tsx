@@ -92,7 +92,7 @@ export const RecentGroupRow = memo(function RecentGroupRow({ row, expanded, onTo
                             type="button"
                             aria-expanded={expanded}
                             onClick={handleClick}
-                            // The wrapper's drag listeners include the keyboard sensor, which would take Enter/Space for a drag start and cancel the click. Other keys (the Cmd+K and Cmd+Shift+O shortcuts) must still reach the document.
+                            // The wrapper's drag listeners include the keyboard sensor, which would take Enter/Space for a drag start and cancel the click. Other keys (the Cmd+K shortcut) must still reach the document.
                             onKeyDown={(e) => {
                                 if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
                             }}

@@ -1,4 +1,3 @@
-import { TeachLabelDialog } from '@/components/taught-labels/TeachLabelDialog';
 import { Button } from '@/components/ui/button';
 import { useDeleteDocuments } from '@/lib/api/documents';
 import { buildDownloadUrl, buildFileUrl } from '@/lib/commonhelpers';
@@ -6,9 +5,10 @@ import { useConfirm } from '@/lib/confirm';
 import { useSelection } from '@/lib/selection';
 import { toDownloadName, type Document } from '@reverie/shared';
 import { useLocation } from '@tanstack/react-router';
-import { Download, Tag, Trash2, X } from 'lucide-react';
+import { Download, FolderInput, Trash2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
+import { MoveToFolderDialog } from './DocumentCard/MoveToFolderDialog';
 
 export function SelectionBanner({ documents }: { documents: Document[] }) {
     const { pathname } = useLocation();
@@ -16,15 +16,11 @@ export function SelectionBanner({ documents }: { documents: Document[] }) {
     const confirm = useConfirm();
     const deleteDocuments = useDeleteDocuments();
     const count = selectedIds.size;
-    const [isTeachOpen, setIsTeachOpen] = useState(false);
-    // Snapshot of the selection when the dialog opens: the Browse page clears the selection on any click that isn't
-    // on a card (this button included), so reading selectedIds while the dialog is open would give nothing.
-    const [teachIds, setTeachIds] = useState<string[]>([]);
-
-    const openTeachDialog = () => {
-        setTeachIds(Array.from(selectedIds));
-        setIsTeachOpen(true);
-    };
+    // The selection as it was when Move to… was clicked: the Browse page clears the selection on any click that isn't
+    // on a card (this button included), so reading selectedIds while the dialog is open would give nothing. The dialog
+    // stays mounted so it can play its closing animation; `session` remounts it on each opening, so it starts with no
+    // folder picked.
+    const [move, setMove] = useState({ ids: [] as string[], open: false, session: 0 });
 
     const handleDownload = () => {
         const byId = new Map(documents.map((doc) => [doc.id, doc]));
@@ -89,9 +85,14 @@ export function SelectionBanner({ documents }: { documents: Document[] }) {
                                     <Download className="size-4" />
                                     Download
                                 </Button>
-                                <Button variant="outline" size="sm" onClick={openTeachDialog} disabled={deleteDocuments.isPending}>
-                                    <Tag className="size-4" />
-                                    Teach label…
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => setMove((prev) => ({ ids: Array.from(selectedIds), open: true, session: prev.session + 1 }))}
+                                    disabled={deleteDocuments.isPending}
+                                >
+                                    <FolderInput className="size-4" />
+                                    Move to…
                                 </Button>
                                 <Button variant="destructive" size="sm" onClick={handleDelete} disabled={deleteDocuments.isPending}>
                                     <Trash2 className="size-4" />
@@ -106,7 +107,7 @@ export function SelectionBanner({ documents }: { documents: Document[] }) {
                     </motion.div>
                 )}
             </AnimatePresence>
-            <TeachLabelDialog documentIds={teachIds} open={isTeachOpen} onOpenChange={setIsTeachOpen} onTaught={clear} />
+            <MoveToFolderDialog key={move.session} documentIds={move.ids} open={move.open} onOpenChange={(open) => setMove((prev) => ({ ...prev, open }))} />
         </>
     );
 }

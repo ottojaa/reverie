@@ -11,7 +11,7 @@ interface MoveToFolderDialogProps {
     onOpenChange: (open: boolean) => void;
 }
 
-/** Move one or more documents into an existing folder. New-folder creation lives in Organize. */
+/** Move one or more documents into an existing folder. New folders are made from the sidebar. */
 export function MoveToFolderDialog({ documentIds, open, onOpenChange }: MoveToFolderDialogProps) {
     const { data: sections } = useSections();
     const moveDocuments = useMoveDocuments();

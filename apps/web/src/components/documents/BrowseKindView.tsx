@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { firstPageTotal, useInfiniteDocuments } from '@/lib/api';
 import { hasLayoutChoice, type BrowseLayout } from '@/lib/browse/browse-layout';
 import { kindSubtitle, kindTitle } from '@/lib/browse/browse-kinds';
+import { collectSwitchOrigins, SWITCH_DURATION_MS, type SwitchOrigins } from '@/lib/browse/grid-switch';
 import { useBrowseLayout } from '@/lib/browse/useBrowseLayout';
 import { useDelayedFlag } from '@/lib/hooks/useDelayedFlag';
 import { useLockedFolderPrompt } from '@/lib/hooks/useLockedFolderPrompt';
@@ -12,7 +13,8 @@ import { useSelectionOptional } from '@/lib/selection';
 import type { DocumentKind } from '@reverie/shared';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useReducedMotion } from 'motion/react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BrowseFrame, LoadFailedBanner, SKELETON_DELAY_MS } from './BrowseFrame';
 import { BrowseHeader } from './BrowseHeader';
 import { BrowseLayoutSwitch } from './BrowseLayoutSwitch';
@@ -38,11 +40,27 @@ export function BrowseKindView({ kind, sectionId }: BrowseKindViewProps) {
     const total = firstPageTotal(data);
     const showSkeleton = useDelayedFlag(isLoading, SKELETON_DELAY_MS);
 
+    const prefersReducedMotion = useReducedMotion();
+    const [switchOrigins, setSwitchOrigins] = useState<SwitchOrigins>();
+    const switchTimer = useRef<number | undefined>(undefined);
+
+    useEffect(() => () => window.clearTimeout(switchTimer.current), []);
+
+    // Reads where the pictures on screen are, then changes the layout: each picture mounting in the new layout glides
+    // in from its old place. The origins are dropped once the glide is over, so scrolling never animates.
     const handleLayoutChange = (next: BrowseLayout) => {
         if (next === layout) return;
 
+        const container = scrollContainerRef.current;
+
+        if (container && !prefersReducedMotion) {
+            setSwitchOrigins(collectSwitchOrigins(container));
+            window.clearTimeout(switchTimer.current);
+            switchTimer.current = window.setTimeout(() => setSwitchOrigins(undefined), SWITCH_DURATION_MS);
+        }
+
         selection?.clear();
-        scrollContainerRef.current?.scrollTo({ top: 0 });
+        container?.scrollTo({ top: 0 });
         setHasSwitchedLayout(true);
         setLayout(next);
     };
@@ -75,6 +93,7 @@ export function BrowseKindView({ kind, sectionId }: BrowseKindViewProps) {
                         hasNextPage={hasNextPage}
                         isFetchingNextPage={isFetchingNextPage}
                         restoreScroll={!hasSwitchedLayout}
+                        switchOrigins={switchOrigins}
                     />
                 )}
             </div>

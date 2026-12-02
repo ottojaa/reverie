@@ -79,7 +79,7 @@ This memories file is tracked in git (the shared project layer, so background ru
 
 ## Skills (area conventions, loaded on demand)
 
-`.claude/skills/`: `backend-conventions`, `database-conventions`, `web-conventions`, `workers-conventions`, `android-conventions`, `shared-conventions`, `brand-guidelines`, `frontend-design`, `reverie-jobs` (operate/debug the background job pipeline — inspect & reprocess, vs. `workers-conventions` for writing worker code).
+`.claude/skills/`: `backend-conventions`, `database-conventions`, `web-conventions`, `workers-conventions`, `android-conventions`, `shared-conventions`, `brand-guidelines`, `frontend-design`, `desktop-design` (rules every `apps/web` UI change follows: what a redesign may touch, motion, density, the three reference components), `reverie-jobs` (operate/debug the background job pipeline — inspect & reprocess, vs. `workers-conventions` for writing worker code).
 
 ## Subagents (specialized tasks)
 

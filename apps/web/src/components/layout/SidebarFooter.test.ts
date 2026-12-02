@@ -96,18 +96,18 @@ describe('SidebarFooter', () => {
         expect(toggle().getAttribute('aria-label')).toBe('Hide settings and admin links');
     });
 
-    it('shows only Settings to a member', () => {
+    it('shows Settings and Duplicates to a member', () => {
         render();
         act(() => toggle().click());
 
-        expect(linkLabels()).toEqual(['Settings']);
+        expect(linkLabels()).toEqual(['Settings', 'Duplicates']);
     });
 
-    it('shows Settings, Agent, Users and Server settings to an admin', () => {
+    it('shows Settings, Duplicates, Agent, Users and Server settings to an admin', () => {
         render({ user: admin });
         act(() => toggle().click());
 
-        expect(linkLabels()).toEqual(['Settings', 'Agent', 'Users', 'Server settings']);
+        expect(linkLabels()).toEqual(['Settings', 'Duplicates', 'Agent', 'Users', 'Server settings']);
     });
 
     it('remembers the choice across a remount', () => {
