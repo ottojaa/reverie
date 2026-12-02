@@ -1,6 +1,6 @@
 import { DetailsPane } from '@/components/details/DetailsPane';
 import { OrganizeModal } from '@/components/organize';
-import { GlobalDropzone, UploadModal } from '@/components/upload';
+import { GlobalDropzone } from '@/components/upload';
 import { ScrollContainerProvider } from '@/lib/ScrollContainerContext';
 import { SectionEditProvider } from '@/lib/SectionEditContext';
 import { dndMeasuring, useDefaultSensors } from '@/lib/dnd';
@@ -14,10 +14,12 @@ import { DetailsOverlay } from './DetailsOverlay';
 import { OrganizeContext } from './OrganizeContext';
 import { PanelFrame } from './ShellFrame';
 import { Sidebar } from './Sidebar';
+import { StatusBar } from './StatusBar';
 import { SidebarDrawer } from './SidebarDrawer';
 import { Toolbar } from './Toolbar';
 import { ToolbarSlotContext } from './ToolbarSlot';
 import type { TreeDragHandlers } from './treeDrag';
+import { useClearSelectionOnNavigate } from './useClearSelectionOnNavigate';
 import { useDetailsPane } from './useDetailsPane';
 import { useShellMode } from './useShellMode';
 import { useShellShortcuts } from './useShellShortcuts';
@@ -51,6 +53,7 @@ function ShellBody({ treeDragHandlersRef, children }: ShellBodyProps) {
     }, [addFiles]);
 
     useShellShortcuts({ toggleDetails: detailsPane.toggle, upload });
+    useClearSelectionOnNavigate();
 
     const isNarrow = mode === 'narrow';
     const sidebar = <Sidebar treeDragHandlersRef={treeDragHandlersRef} onClose={isNarrow ? closeDrawer : undefined} />;
@@ -96,6 +99,7 @@ function ShellBody({ treeDragHandlersRef, children }: ShellBodyProps) {
                         </DetailsOverlay>
                     )}
                 </GlobalDropzone>
+                <StatusBar />
             </div>
         </ToolbarSlotContext.Provider>
     );
@@ -137,8 +141,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                         onDragCancel={(e) => treeDragHandlersRef.current?.handleDragCancel(e)}
                     >
                         <ShellBody treeDragHandlersRef={treeDragHandlersRef}>{children}</ShellBody>
-                        {/* TODO oj: the status-bar popover replaces this modal (step 3 of the shell run) */}
-                        <UploadModal />
                         <OrganizeModal open={isOrganizeOpen} onOpenChange={setIsOrganizeOpen} />
                     </DndContext>
                 </SelectionProvider>
