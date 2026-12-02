@@ -31,3 +31,7 @@ data class JobIdResponse(
     val job_id: String,
     val status: JobStatus,
 )
+
+/** The answer to queueing a video trim: the job to follow. */
+@Serializable
+data class TrimJobResponse(val job_id: String)

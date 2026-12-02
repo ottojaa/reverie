@@ -66,6 +66,10 @@ object Routes {
     val editorArguments = listOf(navArgument("id") { type = NavType.StringType })
     fun editor(id: String) = "editor/$id"
 
+    const val TRIMMER = "trimmer/{id}"
+    val trimmerArguments = listOf(navArgument("id") { type = NavType.StringType })
+    fun trimmer(id: String) = "trimmer/$id"
+
     const val SETTINGS = "settings"
     const val SETTINGS_PASSWORD = "settings/password"
     const val SETTINGS_BACKUP = "settings/backup"

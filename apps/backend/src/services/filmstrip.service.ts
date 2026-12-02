@@ -29,9 +29,14 @@ export function toFrameSeconds(index: number, count: number, durationSeconds: nu
     return ((index + 0.5) / count) * durationSeconds;
 }
 
-/** One ffmpeg run: every frame is its own fast-seeked input, scaled to the strip's height, and the frames are laid side by side. */
-function toFfmpegArgs(path: string, count: number, durationSeconds: number): string[] {
-    const inputs = Array.from({ length: count }, (_, i) => ['-ss', toFrameSeconds(i, count, durationSeconds).toFixed(3), '-i', path]).flat();
+/**
+ * One ffmpeg run: every frame is its own fast-seeked input, scaled to the strip's height, and the frames are laid side by side.
+ * Each input decodes on one thread: every input is open at once, and with ffmpeg's default of a thread per core each of
+ * them keeps a pool of frame buffers, which made a 10-frame strip of a 30-minute 4K HEVC video peak at 3.5 GB (1.7 GB
+ * with one thread, and faster, since only one frame is wanted from each).
+ */
+export function toFfmpegArgs(path: string, count: number, durationSeconds: number): string[] {
+    const inputs = Array.from({ length: count }, (_, i) => ['-threads', '1', '-ss', toFrameSeconds(i, count, durationSeconds).toFixed(3), '-i', path]).flat();
     const scaled = Array.from({ length: count }, (_, i) => `[${i}:v:0]scale=-2:${FILMSTRIP_FRAME_HEIGHT}[f${i}]`).join(';');
     const joined = count === 1 ? '[f0]null[strip]' : `${Array.from({ length: count }, (_, i) => `[f${i}]`).join('')}hstack=inputs=${count}[strip]`;
 

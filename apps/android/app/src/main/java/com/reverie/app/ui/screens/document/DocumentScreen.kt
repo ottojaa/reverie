@@ -97,6 +97,8 @@ fun DocumentScreen(
     documentId: String,
     onBackClick: () -> Unit,
     onEdit: (documentId: String) -> Unit,
+    onTrim: (documentId: String) -> Unit,
+    onOpenCopy: (documentId: String) -> Unit,
     modifier: Modifier = Modifier,
     aspect: Float? = null,
     viewModel: DocumentViewModel = hiltViewModel(),
@@ -115,7 +117,8 @@ fun DocumentScreen(
     val currentId = ids.getOrNull(pagerState.currentPage) ?: documentId
     val document by viewModel.observeDocument(currentId).collectAsStateWithLifecycle(initialValue = null)
     UnlockSheetHost(viewModel.unlocker)
-    val currentFileUrl by produceState<String?>(initialValue = null, currentId) { value = viewModel.fileUrl(currentId) }
+    val currentFileUrl by produceState<String?>(initialValue = null, currentId, document?.file_hash) { value = viewModel.fileUrl(currentId) }
+    TrimOutcomes(viewModel, currentId, snackbarHostState, onOpenCopy)
     val isAdmin by viewModel.isAdmin.collectAsStateWithLifecycle()
     val videoBackground by viewModel.videoBackground.collectAsStateWithLifecycle()
     val currentViewerType = document?.let(::viewerTypeFor)
@@ -309,6 +312,10 @@ fun DocumentScreen(
                     onEdit = {
                         menuOpen = false
                         onEdit(currentId)
+                    },
+                    onTrim = {
+                        menuOpen = false
+                        onTrim(currentId)
                     },
                     onMenuToggle = { menuOpen = it },
                     onRename = { menuOpen = false; showRename = true },

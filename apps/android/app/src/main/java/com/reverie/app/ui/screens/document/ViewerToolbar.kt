@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Brush
+import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
@@ -52,6 +53,7 @@ fun ViewerToolbar(
     onBack: () -> Unit,
     onTitleClick: () -> Unit,
     onEdit: () -> Unit,
+    onTrim: () -> Unit,
     onMenuToggle: (Boolean) -> Unit,
     onRename: () -> Unit,
     favourites: FavouritesState,
@@ -62,6 +64,8 @@ fun ViewerToolbar(
     // Photos only: the photo editor reads the picture itself, so a vector drawing has nothing to edit.
     val canEdit = document != null &&
         document.mime_type.startsWith("image/") && document.mime_type != "image/svg+xml"
+    // Videos: the server cuts them, so any video the server holds can be trimmed.
+    val canTrim = document != null && document.mime_type.startsWith("video/")
 
     Box(
         modifier = modifier
@@ -116,6 +120,13 @@ fun ViewerToolbar(
                             text = { Text("Edit") },
                             leadingIcon = { Icon(Icons.Outlined.Brush, contentDescription = null) },
                             onClick = onEdit,
+                        )
+                    }
+                    if (canTrim) {
+                        DropdownMenuItem(
+                            text = { Text("Trim") },
+                            leadingIcon = { Icon(Icons.Outlined.ContentCut, contentDescription = null) },
+                            onClick = onTrim,
                         )
                     }
                     DropdownMenuItem(

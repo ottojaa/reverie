@@ -70,7 +70,7 @@ class FavouritesScreenshotTest {
         Label(label)
         ViewerToolbar(
             document = document, phase = InsightPhase.Idle, detailsOpen = false, menuOpen = false, onBack = {}, onTitleClick = {},
-            onEdit = {}, onMenuToggle = {}, onRename = {}, favourites = favourites, documentId = document.id, onToggleStar = {},
+            onEdit = {}, onTrim = {}, onMenuToggle = {}, onRename = {}, favourites = favourites, documentId = document.id, onToggleStar = {},
         )
     }
 
