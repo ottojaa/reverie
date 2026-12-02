@@ -5,8 +5,8 @@ import { Loader2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CollectionResultItem } from '../CollectionResultItem';
+import { SearchResultItem } from '../SearchResultItem';
 import { PhotoResultGrid } from './PhotoResultGrid';
-import { SearchTableHeader, SearchTableRow } from './SearchResultsTable';
 import { toBuckets } from './resultBuckets';
 
 const SKELETON_DELAY_MS = 200;
@@ -127,11 +127,10 @@ export function SearchResultsList({
                     transition={{ duration: 0.15, ease: EASE }}
                     className="space-y-4"
                 >
-                    {view === 'list' && <SearchTableHeader />}
                     {buckets.map((bucket) => (
                         <div key={bucket.label ?? 'all'}>
                             {bucket.label && (
-                                <div className="px-3 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground/70">{bucket.label}</div>
+                                <div className="px-3 pb-1.5 pt-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground/70">{bucket.label}</div>
                             )}
 
                             {view === 'grid' ? (
@@ -152,7 +151,7 @@ export function SearchResultsList({
                                             {hit.result_type === 'collection' ? (
                                                 <CollectionResultItem result={hit} onClick={() => onOpenCollection(hit.id)} />
                                             ) : (
-                                                <SearchTableRow result={hit} onClick={() => onOpenDocument(hit.document_id)} onFolderClick={onFolderClick} />
+                                                <SearchResultItem result={hit} onClick={() => onOpenDocument(hit.document_id)} onFolderClick={onFolderClick} />
                                             )}
                                         </motion.div>
                                     ))}

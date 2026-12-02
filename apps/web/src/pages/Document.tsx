@@ -1,3 +1,4 @@
+import { InsightPanel } from '@/components/document-viewer/insights/InsightPanel';
 import type { ViewerProps } from '@/components/document-viewer/viewer-registry';
 import { getViewerLoader } from '@/components/document-viewer/viewer-registry';
 import { ViewerToolbar } from '@/components/document-viewer/ViewerToolbar';
@@ -45,13 +46,19 @@ function useDynamicViewer(mimeType: string | undefined, filename?: string) {
 export function DocumentPage() {
     const { id } = useParams({ from: '/document/$id' });
     const { data: document, isLoading, error } = useDocument(id);
+    const [isInsightsOpen, setIsInsightsOpen] = useState(false);
     const [isEditMode, setIsEditMode] = useState(false);
     const { isLocked, unlock } = useLockedFolderPrompt(error);
 
     // Subscribe to real-time job status updates via websocket
     useDocumentStatus(document?.id);
 
-    const toggleEdit = useCallback(() => setIsEditMode((v) => !v), []);
+    const toggleInsights = useCallback(() => setIsInsightsOpen((v) => !v), []);
+    const toggleEdit = useCallback(() => {
+        setIsEditMode((v) => !v);
+        // The editor takes over the viewer — get the insight panel out of the way
+        setIsInsightsOpen(false);
+    }, []);
 
     const videoExtensions = ['mp4', 'mov', 'avi', 'webm', 'mkv', 'm4v'];
     const ext = document?.original_filename?.split('.').pop()?.toLowerCase() ?? '';
@@ -104,7 +111,15 @@ export function DocumentPage() {
     return (
         <div className="relative flex h-full w-full flex-col overflow-hidden bg-background">
             {/* Toolbar overlay */}
-            <ViewerToolbar document={document} fileUrl={fileUrl} canEdit={canEdit} isEditMode={isEditMode} onToggleEdit={toggleEdit} />
+            <ViewerToolbar
+                document={document}
+                fileUrl={fileUrl}
+                isInsightsOpen={isInsightsOpen}
+                onToggleInsights={toggleInsights}
+                canEdit={canEdit}
+                isEditMode={isEditMode}
+                onToggleEdit={toggleEdit}
+            />
 
             {/* Viewer area */}
             <motion.div
@@ -126,6 +141,9 @@ export function DocumentPage() {
                     </div>
                 )}
             </motion.div>
+
+            {/* Insight panel overlay */}
+            <InsightPanel document={document} isOpen={isInsightsOpen} onClose={() => setIsInsightsOpen(false)} />
         </div>
     );
 }

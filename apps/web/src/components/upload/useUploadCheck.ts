@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import type { ConflictStrategy } from './DuplicateOptionsDialog';
 
-export interface Review {
+interface Review {
     /** The files that were checked: confirming sends these, minus the skipped ones. */
     batch: UploadFile[];
     items: ReviewItem[];

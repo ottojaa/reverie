@@ -50,10 +50,10 @@ function DuplicatesPage() {
     };
 
     return (
-        <div className="p-4">
+        <div className="container max-w-5xl p-4 sm:p-6">
             <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h1 className="text-xl font-semibold tracking-tight">Duplicates</h1>
+                    <h1 className="text-2xl font-bold tracking-tight">Duplicates</h1>
                     <p className="mt-1 max-w-xl text-sm text-muted-foreground">
                         Pictures that are the same or nearly so: burst shots, resized or re-compressed copies, edits and their originals. Pick the copy to keep;
                         the rest go to the Trash, where you can restore them. Nothing is deleted for you.

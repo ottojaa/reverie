@@ -1,6 +1,6 @@
 import type { Document } from '@reverie/shared';
 import { describe, expect, it } from 'vitest';
-import { aspectOf, NAMED_COLUMN_GAP, NAMED_MIN_TILE, packJustifiedRows, tileColumns, tileSize } from './justified-rows';
+import { aspectOf, packJustifiedRows, tileColumns, tileSize } from './justified-rows';
 
 function pic(id: string, aspect: number | null): Document {
     return { id, width: aspect === null ? null : aspect * 1000, height: aspect === null ? null : 1000 } as Document;
@@ -116,15 +116,6 @@ describe('tileColumns and tileSize', () => {
         expect(tileColumns(600)).toBe(3);
         expect(tileColumns(320)).toBe(2);
         expect(tileColumns(100)).toBe(2);
-    });
-
-    it('fits 6 named tiles of 130 to 150px in the 846px a 1440px window leaves with the details pane open', () => {
-        const columns = tileColumns(846, NAMED_COLUMN_GAP, NAMED_MIN_TILE);
-        const side = tileSize(846, columns, NAMED_COLUMN_GAP);
-
-        expect(columns).toBe(6);
-        expect(side).toBeGreaterThanOrEqual(130);
-        expect(side).toBeLessThanOrEqual(150);
     });
 
     it('shares the width between the tiles and their gaps', () => {

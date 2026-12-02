@@ -3,7 +3,7 @@ import { formatFileSize } from '@/lib/commonhelpers';
 import { cn } from '@/lib/utils';
 import type { User } from '@reverie/shared';
 import { Link } from '@tanstack/react-router';
-import { ChevronUp, Settings, SlidersHorizontal, Users, type LucideIcon } from 'lucide-react';
+import { Bot, ChevronUp, Settings, SlidersHorizontal, Users, type LucideIcon } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useId, useState } from 'react';
 
@@ -11,7 +11,7 @@ export const FOOTER_OPEN_KEY = 'reverie-sidebar-footer-open';
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-type FooterLinkTarget = '/settings' | '/admin/users' | '/admin/settings';
+type FooterLinkTarget = '/settings' | '/agent' | '/admin/users' | '/admin/settings';
 
 interface FooterLink {
     to: FooterLinkTarget;
@@ -22,6 +22,7 @@ interface FooterLink {
 const MEMBER_LINKS: FooterLink[] = [{ to: '/settings', label: 'Settings', Icon: Settings }];
 
 const ADMIN_LINKS: FooterLink[] = [
+    { to: '/agent', label: 'Agent', Icon: Bot },
     { to: '/admin/users', label: 'Users', Icon: Users },
     { to: '/admin/settings', label: 'Server settings', Icon: SlidersHorizontal },
 ];

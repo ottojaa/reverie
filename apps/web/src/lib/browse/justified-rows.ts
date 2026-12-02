@@ -96,16 +96,9 @@ export function packJustifiedRows(
     return rows;
 }
 
-/** Smallest tile of the grid that carries names, in px: 6 of them fit the 846px a 1440px window leaves with the details pane open. */
-export const NAMED_MIN_TILE = 126;
-
-/** Space between the tiles of the named grid, across and down (the name sits in the row, so the rows need more). */
-export const NAMED_COLUMN_GAP = 12;
-export const NAMED_ROW_GAP = 18;
-
 /** How many square tiles fit a row of `width`: 6 at the 976px a 1280px window leaves, never fewer than two. */
-export function tileColumns(width: number, gap: number = TILE_GAP, minTile: number = MIN_TILE): number {
-    return Math.max(MIN_TILE_COLUMNS, Math.floor((width + gap) / (minTile + gap)));
+export function tileColumns(width: number, gap: number = TILE_GAP): number {
+    return Math.max(MIN_TILE_COLUMNS, Math.floor((width + gap) / (MIN_TILE + gap)));
 }
 
 /** Side of a square tile when `columns` of them share `width`. */

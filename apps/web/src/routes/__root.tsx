@@ -1,7 +1,7 @@
 import { createRootRoute, Outlet, useLocation, useMatches, useNavigate } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { useCanvasReturnShield } from '../components/canvas/dive/returnShield';
-import { AppShell } from '../components/layout/AppShell';
+import { Layout } from '../components/layout/Layout';
 import { TooltipProvider } from '../components/ui/tooltip';
 import { useAuth } from '../lib/auth';
 import { usePathnameTracker } from '../lib/hooks/useNavigationDirection';
@@ -10,7 +10,7 @@ import { UploadProvider } from '../lib/upload';
 // Routes that don't require authentication
 const publicRoutes = ['/', '/login', '/login/callback'];
 
-// Route ids that render without the shell's chrome (sidebar/toolbar)
+// Route ids that render without the Layout chrome (sidebar/header)
 const fullBleedRouteIds = ['/canvas'];
 
 function RootComponent() {
@@ -20,7 +20,7 @@ function RootComponent() {
     const matches = useMatches();
 
     // Global pathname tracker for useIsReturningFromDocument — must run on
-    // every route, including full-bleed ones that skip the shell.
+    // every route, including full-bleed ones that skip Layout.
     usePathnameTracker();
     // Covers /document → /canvas swaps with a background-colored shield
     // before the document route unmounts (white-flash guard).
@@ -29,7 +29,7 @@ function RootComponent() {
     const isPublicRoute = publicRoutes.some((route) => location.pathname === route || location.pathname.startsWith('/login'));
     // Keyed on the RENDERED matches, not location.pathname: during a route
     // transition the pathname flips before the old match unmounts, and
-    // dropping the shell's providers while e.g. Browse still renders crashes it
+    // dropping Layout's providers while e.g. Browse still renders crashes it
     // (useSectionEdit outside SectionEditProvider).
     const isFullBleedRoute = matches.some((match) => fullBleedRouteIds.includes(match.routeId));
 
@@ -60,7 +60,7 @@ function RootComponent() {
         return <Outlet />;
     }
 
-    // Full-bleed routes (canvas) own the whole viewport — no sidebar/toolbar
+    // Full-bleed routes (canvas) own the whole viewport — no sidebar/header
     if (isFullBleedRoute) {
         return (
             <TooltipProvider>
@@ -73,9 +73,9 @@ function RootComponent() {
     return (
         <TooltipProvider>
             <UploadProvider>
-                <AppShell>
+                <Layout>
                     <Outlet />
-                </AppShell>
+                </Layout>
             </UploadProvider>
         </TooltipProvider>
     );

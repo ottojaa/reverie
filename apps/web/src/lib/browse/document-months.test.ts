@@ -59,15 +59,6 @@ describe('buildGridRows', () => {
         expect(rows.filter((row) => row.type === 'header').every((row) => !/\d$/.test(row.label) || /\d{4}$/.test(row.label))).toBe(true);
     });
 
-    it('leaves the month headers out when the rows are not a timeline', () => {
-        const rows = buildGridRows([doc('1', '2026-11-20T10:00:00.000Z'), doc('2', '2026-11-02T10:00:00.000Z'), doc('3', '2025-12-31T23:59:00.000Z')], {
-            ...options,
-            isMonthly: false,
-        });
-
-        expect(shape(rows)).toEqual(['1,2', '3']);
-    });
-
     it('groups an upload-date fallback with its own month', () => {
         const rows = buildGridRows([doc('1', null, '2026-11-23T10:00:00.000Z'), doc('2', '2026-10-05T08:00:00.000Z')], options);
 

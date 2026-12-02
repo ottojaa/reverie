@@ -177,9 +177,9 @@ function AdminUsersPage() {
     }
 
     return (
-        <div className="p-4">
+        <div className="container p-6">
             <div className="mb-6 flex items-center justify-between">
-                <h1 className="text-xl font-semibold tracking-tight">User Management</h1>
+                <h1 className="text-2xl font-bold tracking-tight">User Management</h1>
                 <Button onClick={() => setCreateDialogOpen(true)}>
                     <Users className="mr-2 size-4" />
                     Create User

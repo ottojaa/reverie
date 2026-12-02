@@ -141,7 +141,7 @@ export function AgentPage({ chatId, onChatChange }: AgentPageProps) {
                     {showEmpty ? (
                         <EmptyState onPick={setText} />
                     ) : (
-                        <div className="flex flex-col gap-5 px-3 py-5 sm:px-4">
+                        <div className="mx-auto flex max-w-3xl flex-col gap-5 px-3 py-5 sm:px-4">
                             {chatId && detail.isLoading && <Skeleton className="h-16 w-full" />}
                             <Thread detail={detail.data} />
                             {showPending && <MessageView message={toUserMessage(pendingPrompt)} />}

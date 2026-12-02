@@ -40,7 +40,7 @@ export function Composer({ value, onChange, onSubmit, onStop, running, disabledR
 
     return (
         <div className="border-t border-border bg-background px-3 pb-3 pt-3 sm:px-4">
-            <div className="flex items-end gap-2">
+            <div className="mx-auto flex max-w-3xl items-end gap-2">
                 <Textarea
                     ref={ref}
                     value={value}

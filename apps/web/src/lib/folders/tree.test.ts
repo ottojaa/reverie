@@ -1,20 +1,8 @@
 import { FolderTreeResponseSchema, type FolderWithChildren } from '@reverie/shared';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { toTestFolder } from '../../testing/folders';
 import { toDeleteFolderMessage, toMakePrivateMessage } from './confirm-text.js';
-import {
-    findFolder,
-    findFolderByPath,
-    findFolderChain,
-    flattenTree,
-    searchTree,
-    toIndent,
-    toOwnCount,
-    toOwnKindCount,
-    toTotalCount,
-    type FolderRow,
-} from './tree.js';
+import { findFolder, findFolderByPath, findFolderChain, flattenTree, searchTree, toIndent, toOwnCount, toTotalCount, type FolderRow } from './tree.js';
 
 // Photos { Surprise party (private, locked), Trips { Norway } }, Receipts, Taxes (private, open) { Statements }
 const tree = FolderTreeResponseSchema.parse(
@@ -88,18 +76,6 @@ describe('counts', () => {
         expect(toOwnCount(byName('Trips'))).toBe(0);
         expect(toOwnCount(byName('Norway'))).toBe(3);
         expect(toOwnCount(byName('Taxes'))).toBe(1);
-    });
-});
-
-describe('toOwnKindCount', () => {
-    it('leaves out what the subfolders behind the same lock hold, kind by kind', () => {
-        const child = toTestFolder('child', { kind_counts: { image: 5, video: 1, file: 0 } });
-        const behindOtherLock = toTestFolder('secret', { lock_id: 'other', kind_counts: { image: 9, video: 9, file: 9 } });
-        const parent = toTestFolder('parent', { kind_counts: { image: 5, video: 3, file: 2 }, children: [child, behindOtherLock] });
-
-        expect(toOwnKindCount(parent, 'image')).toBe(0);
-        expect(toOwnKindCount(parent, 'video')).toBe(2);
-        expect(toOwnKindCount(parent, 'file')).toBe(2);
     });
 });
 
