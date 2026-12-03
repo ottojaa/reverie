@@ -2,7 +2,6 @@ import { FOLDER_PREVIEW_PICTURES, type FolderPreviewPicture } from '@reverie/sha
 import { sql } from 'kysely';
 import { db } from '../../db/kysely.js';
 import type { Folder } from '../../db/schema.js';
-import { resolveThumbnailUrls } from '../../utils/thumbnail-urls.js';
 import { applyDocumentListFilters } from '../document-list-filters.js';
 import type { FolderLocks } from '../folder-locks.js';
 import type { StorageService } from '../storage.service.js';
@@ -52,10 +51,11 @@ function byNewest(a: PictureRow, b: PictureRow): number {
 }
 
 async function toPicture(storage: StorageService, row: PictureRow): Promise<FolderPreviewPicture> {
-    const urls = await resolveThumbnailUrls(storage, row.thumbnail_paths);
+    // Only the small rendition is shown on a tile, so only it is signed (the query keeps rows that have thumbnails).
+    const url = await storage.getFileUrl(row.thumbnail_paths!.sm);
     const blurhash = row.thumbnail_blurhash?.trim() ? row.thumbnail_blurhash : null;
 
-    return { document_id: row.id!, thumbnail_blurhash: blurhash, thumbnail_url: urls!.sm };
+    return { document_id: row.id!, thumbnail_blurhash: blurhash, thumbnail_url: url };
 }
 
 /** Every id asked about has an entry; an empty one for a folder that lends nothing, whatever the reason. */

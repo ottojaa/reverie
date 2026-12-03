@@ -91,7 +91,7 @@ export function FolderPage({ sectionId, kind }: FolderPageProps) {
 
             {!isLocked && !isEmpty && (
                 <CrossFade id={layout === 'list' ? 'list' : 'grid'}>
-                    {layout === 'list' ? <SubfolderList folders={subfolders} /> : <FolderTiles folders={subfolders} kind={kind} />}
+                    {layout === 'list' ? <SubfolderList folders={subfolders} kind={kind} /> : <FolderTiles folders={subfolders} kind={kind} />}
                     {!error && (
                         <FolderFiles
                             kind={kind}
