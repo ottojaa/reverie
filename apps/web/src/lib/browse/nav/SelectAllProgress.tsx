@@ -1,8 +1,12 @@
 import { Loader2 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { memo } from 'react';
 
-/** Shown while ⌘A loads the rest of a long list: the count so far, and that Esc stops it. */
-export function SelectAllProgress({ loaded }: { loaded: number | null }) {
+/**
+ * Shown while ⌘A loads the rest of a long list: the count so far, and that Esc stops it. Memoised: its one prop is a number or null, and the
+ * page frame re-renders on every selection change, which should not touch this.
+ */
+export const SelectAllProgress = memo(function SelectAllProgress({ loaded }: { loaded: number | null }) {
     const reduceMotion = useReducedMotion();
 
     return (
@@ -28,4 +32,4 @@ export function SelectAllProgress({ loaded }: { loaded: number | null }) {
             )}
         </AnimatePresence>
     );
-}
+});
