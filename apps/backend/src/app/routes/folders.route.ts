@@ -1,5 +1,7 @@
 import {
     CreateFolderRequestSchema,
+    FolderPreviewsQuerySchema,
+    FolderPreviewsResponseSchema,
     FolderSchema,
     FolderWithChildrenSchema,
     NotFoundError,
@@ -8,6 +10,8 @@ import {
     UuidSchema,
     type CreateFolderRequest,
     type Folder,
+    type FolderPreviewsQuery,
+    type FolderPreviewsResponse,
     type FolderWithChildren,
     type ReorderFoldersRequest,
     type UpdateFolderRequest,
@@ -18,8 +22,10 @@ import type { Folder as DbFolder } from '../../db/schema';
 import { loadFolderLocks, type FolderLocks } from '../../services/folder-locks';
 import { serializeFolder } from '../../services/folder-serializer';
 import { loadFolderTree } from '../../services/folders/load';
+import { loadFolderPreviews } from '../../services/folders/previews';
 import { EMPTY_ROLLUP, loadFolderRollups, type FolderRollup } from '../../services/folders/rollup';
 import type { FolderTree } from '../../services/folders/snapshot';
+import { getStorageService } from '../../services/storage.service';
 import { inFolderTransaction } from '../../services/folders/transaction';
 import { trashFolder } from '../../services/folders/trash';
 import { createFolder, reorderFolders, toSharedParentId, updateFolder } from '../../services/folders/writes';
@@ -96,6 +102,25 @@ export default async function (fastify: FastifyInstance) {
             );
 
             return roots.map((folder) => toTreeNode(folder, { tree, locks, rollups }));
+        },
+    );
+
+    // The newest pictures of each folder asked about, for the folder tiles (requires authentication)
+    fastify.get<{ Querystring: FolderPreviewsQuery; Reply: FolderPreviewsResponse }>(
+        '/folders/previews',
+        {
+            preHandler: [fastify.authenticate],
+            schema: {
+                description: 'Newest pictures in each given folder and everything beneath it, never from a private folder',
+                querystring: FolderPreviewsQuerySchema,
+                response: {
+                    200: FolderPreviewsResponseSchema,
+                },
+            },
+        },
+        async function (request) {
+            const { tree, locks } = await loadTreeAndLocks(request);
+            return { previews: await loadFolderPreviews(request.user.id, tree, locks, getStorageService(), request.query.ids) };
         },
     );
 

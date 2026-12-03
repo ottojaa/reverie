@@ -124,3 +124,41 @@ export const FolderWithChildrenSchema: z.ZodType<FolderWithChildren> = FolderSch
 export const FolderTreeResponseSchema = z.array(FolderWithChildrenSchema);
 
 export type FolderTreeResponse = z.infer<typeof FolderTreeResponseSchema>;
+
+/** The most folders one previews request may ask about. */
+export const FOLDER_PREVIEWS_MAX_IDS = 60;
+
+/** How many pictures a folder's preview holds. */
+export const FOLDER_PREVIEW_PICTURES = 4;
+
+/** One picture in a folder's preview: a photo or a video with a rendered thumbnail. */
+export const FolderPreviewPictureSchema = z.object({
+    document_id: UuidSchema,
+    thumbnail_blurhash: z.string().nullable(),
+    /** The small (384 px) rendition. */
+    thumbnail_url: z.string(),
+});
+
+export type FolderPreviewPicture = z.infer<typeof FolderPreviewPictureSchema>;
+
+/** The ids travel as one comma-separated query parameter; a parsed query holds them as a list. */
+export const FolderPreviewsQuerySchema = z.object({
+    ids: z
+        .string()
+        .transform((value) => value.split(',').filter((id) => id !== ''))
+        .pipe(z.array(UuidSchema).min(1).max(FOLDER_PREVIEWS_MAX_IDS)),
+});
+
+export type FolderPreviewsQuery = z.infer<typeof FolderPreviewsQuerySchema>;
+
+/**
+ * For each folder asked about, the newest pictures (at most FOLDER_PREVIEW_PICTURES, newest first) in it and
+ * everything beneath it. Every id asked about has an entry. A folder that is private, behind a private folder, in the
+ * trash or unknown has an empty one: no picture of a private folder, open or locked, is ever returned, for its own id
+ * or an ancestor's.
+ */
+export const FolderPreviewsResponseSchema = z.object({
+    previews: z.record(UuidSchema, z.array(FolderPreviewPictureSchema).max(FOLDER_PREVIEW_PICTURES)),
+});
+
+export type FolderPreviewsResponse = z.infer<typeof FolderPreviewsResponseSchema>;
