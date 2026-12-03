@@ -31,6 +31,7 @@ vi.mock('@/lib/api', () => ({
 }));
 vi.mock('@/lib/hooks/useLockedFolderPrompt', () => ({ useLockedFolderPrompt: () => ({ isLocked: false, unlock: vi.fn() }) }));
 vi.mock('@/lib/browse/useBrowseLayout', () => ({ useBrowseLayout: () => ['cards', vi.fn()] }));
+vi.mock('@/lib/browse/zoom/useZoom', () => ({ useZoom: () => undefined }));
 vi.mock('@/lib/browse/usePageSwitch', () => ({ usePageSwitch: () => ({ begin: vi.fn(), hasSwitched: false, origins: null }) }));
 vi.mock('./BrowseFrame', async () => ({
     BrowseFrame: ({ children }: { children?: unknown }) => children,

@@ -28,3 +28,9 @@ export function touchLayout(stored: BrowseLayout): GridLayout {
 export function toDocumentKind(kind: BrowseKind): DocumentKind | undefined {
     return kind === 'all' ? undefined : kind;
 }
+
+/**
+ * Documents the folder page asks for at a time: the server's largest page, at every zoom step. A page size that followed
+ * the step would shrink the loaded list when the pages are refetched after a step to a sparser zoom.
+ */
+export const FOLDER_PAGE_SIZE = 100;

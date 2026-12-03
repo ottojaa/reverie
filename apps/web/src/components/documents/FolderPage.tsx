@@ -2,10 +2,11 @@ import { LockedFolderNotice } from '@/components/folders/LockedFolderNotice';
 import { useDocumentSummary, useInfiniteDocuments } from '@/lib/api';
 import { toKindSearch, type BrowseKind } from '@/lib/browse/browse-kinds';
 import type { BrowseLayout } from '@/lib/browse/browse-layout';
-import { shownLayout, layoutsFor, toDocumentKind } from '@/lib/browse/folder-layout';
+import { FOLDER_PAGE_SIZE, shownLayout, layoutsFor, toDocumentKind } from '@/lib/browse/folder-layout';
 import { toDocumentPaging } from '@/lib/browse/nav/paging';
 import { useBrowseLayout } from '@/lib/browse/useBrowseLayout';
 import { usePageSwitch } from '@/lib/browse/usePageSwitch';
+import { useZoom } from '@/lib/browse/zoom/useZoom';
 import { toPageSubtitle } from '@/lib/folders/subtitle';
 import { useDelayedFlag } from '@/lib/hooks/useDelayedFlag';
 import { useLockedFolderPrompt } from '@/lib/hooks/useLockedFolderPrompt';
@@ -20,6 +21,7 @@ import { EmptyDocumentsState } from './EmptyDocumentsState';
 import { FolderFiles } from './FolderFiles';
 import { FolderTiles } from './FolderTiles';
 import { KindFilter } from './KindFilter';
+import { ZoomSlider } from './ZoomSlider';
 import { SubfolderList } from './SubfolderList';
 
 interface FolderPageProps {
@@ -39,7 +41,12 @@ export function FolderPage({ sectionId, kind }: FolderPageProps) {
     const isLibrary = folderId === null;
     const [stored, setLayout] = useBrowseLayout();
     const layout = shownLayout(stored, kind);
-    const { data, error, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteDocuments({ folderId, kind: toDocumentKind(kind) });
+    const { data, error, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteDocuments({
+        folderId,
+        kind: toDocumentKind(kind),
+        limit: FOLDER_PAGE_SIZE,
+    });
+    const zoom = useZoom(layout);
     const { isLocked, unlock } = useLockedFolderPrompt(error);
     const summary = useDocumentSummary(folderId, !isLocked);
     // Memoized: a new array on every render (each selection click) would rebuild every row below.
@@ -77,6 +84,7 @@ export function FolderPage({ sectionId, kind }: FolderPageProps) {
                 {!isLocked && (
                     <>
                         <KindFilter kind={kind} summary={summary.data} onChange={handleFilterChange} />
+                        {zoom && <ZoomSlider zoom={zoom} />}
                         <BrowseLayoutSwitch layout={layout} layouts={layoutsFor(kind)} onChange={handleLayoutChange} />
                     </>
                 )}
@@ -105,6 +113,7 @@ export function FolderPage({ sectionId, kind }: FolderPageProps) {
                             isFetchingNextPage={isFetchingNextPage}
                             restoreScroll={!pageSwitch.hasSwitched}
                             switchOrigins={pageSwitch.origins}
+                            zoom={zoom}
                         />
                     )}
                 </CrossFade>

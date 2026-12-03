@@ -6,6 +6,9 @@ import { buildGridRows } from '@/lib/browse/grid-rows';
 import type { SwitchOrigins } from '@/lib/browse/grid-switch';
 import { packJustifiedRows, TILE_GAP, tileColumns, tileSize } from '@/lib/browse/justified-rows';
 import { useOpenById } from '@/lib/browse/nav/useOpenById';
+import type { Zoom } from '@/lib/browse/zoom/useZoom';
+import { useZoomAnchor } from '@/lib/browse/zoom/useZoomAnchor';
+import { cellWidthOf } from '@/lib/browse/zoom/zoom-steps';
 import { useFetchNearEnd } from '@/lib/hooks/useFetchNearEnd';
 import { useRestoredScroll } from '@/lib/hooks/useRestoredScroll';
 import { useScrollContainer } from '@/lib/ScrollContainerContext';
@@ -34,9 +37,11 @@ interface DocumentGridProps {
     layout?: GridLayout;
     /** Set while the layout is being switched: where each picture was, so cards glide to their place in the new layout. */
     switchOrigins?: SwitchOrigins | undefined;
+    /** The folder page's zoom: columns, gap, card look, row heights and picture sizes. Without it every value is the fixed one. */
+    zoom?: Zoom | undefined;
 }
 
-export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScroll = true, layout = 'cards', switchOrigins }: DocumentGridProps) {
+export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScroll = true, layout = 'cards', switchOrigins, zoom }: DocumentGridProps) {
     const scrollContainerRef = useScrollContainer();
     const gridRef = useRef<HTMLDivElement>(null);
     const { recentlyCompletedDocumentIds, markPulseComplete } = useUpload();
@@ -82,10 +87,18 @@ export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScr
     // --- Virtualizer ---
 
     const isCards = layout === 'cards';
-    const columns = layout === 'grid' ? tileColumns(gridWidth) : columnCount;
-    const tileSide = tileSize(gridWidth, columns);
-    const rowGap = isCards ? GAP : TILE_GAP;
-    const pack = useMemo(() => (layout === 'justified' ? (docs: Document[]) => packJustifiedRows(docs, { width: gridWidth }) : undefined), [layout, gridWidth]);
+    const columns = zoom ? zoom.columns : layout === 'grid' ? tileColumns(gridWidth) : columnCount;
+    const rowGap = zoom ? zoom.gap : isCards ? GAP : TILE_GAP;
+    const tileSide = tileSize(gridWidth, columns, rowGap);
+    const look = zoom?.card ?? 'details';
+    const justifiedHeight = zoom?.justifiedHeight;
+    const pack = useMemo(
+        () =>
+            layout === 'justified'
+                ? (docs: Document[]) => packJustifiedRows(docs, { width: gridWidth, ...(justifiedHeight ? { targetHeight: justifiedHeight } : {}) })
+                : undefined,
+        [layout, gridWidth, justifiedHeight],
+    );
     const rows = useMemo(() => buildGridRows(documents, { columns, pack }), [documents, columns, pack]);
     const rowCount = rows.length;
 
@@ -110,11 +123,13 @@ export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScr
 
         if (!containerWidth) return 350;
 
+        if (zoom) return zoom.rowHeight(containerWidth);
+
         const colWidth = (containerWidth - (columnCount - 1) * GAP) / columnCount;
 
         // The 4:3 picture is as wide as the card inside its border, then the footer: the row pitch is card height + GAP.
         return (colWidth - 2 * CARD_BORDER) * 0.75 + CARD_FOOTER_HEIGHT + 2 * CARD_BORDER;
-    }, [columnCount, resolveGridWidth]);
+    }, [columnCount, resolveGridWidth, zoom]);
 
     const estimateRowHeight = useCallback(
         (index: number) => {
@@ -171,10 +186,13 @@ export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScr
     });
 
     // virtual-core only re-lays-out rows when count, scrollMargin or getItemKey change; a resize that keeps the
-    // row keys but changes tile or card sizes needs a nudge.
+    // row keys but changes tile or card sizes needs a nudge. A change of columns rebuilds `rows` (so getItemKey), which
+    // re-lays-out by itself: nudging then would be a second commit for every zoom step.
     useEffect(() => {
         virtualizer.measure();
-    }, [virtualizer, gridWidth, columns, layout]);
+    }, [virtualizer, gridWidth, layout]);
+
+    useZoomAnchor({ isZoomed: zoom !== undefined, stepKey: `${columns}:${rowGap}:${look}`, rows, virtualizer, scrollerRef: scrollContainerRef });
 
     // --- Infinite scroll trigger ---
 
@@ -200,6 +218,9 @@ export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScr
                             layout={layout}
                             columns={columns}
                             tileSide={tileSide}
+                            look={look}
+                            zoom={zoom}
+                            cellWidth={cellWidthOf(gridWidth, columns)}
                             orderedIds={orderedIds}
                             pulsingIds={pulsingIds}
                             onPulseComplete={handlePulseComplete}

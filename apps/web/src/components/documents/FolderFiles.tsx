@@ -4,11 +4,14 @@ import type { BrowseLayout } from '@/lib/browse/browse-layout';
 import { useColumnCount } from '@/lib/browse/column-count';
 import type { SwitchOrigins } from '@/lib/browse/grid-switch';
 import type { Document } from '@reverie/shared';
-import { useRef } from 'react';
+import type { Zoom } from '@/lib/browse/zoom/useZoom';
+import { usePushTarget } from '@/lib/gestures/push';
+import { useMemo, useRef } from 'react';
 import { CrossFade } from './CrossFade';
 import { DocumentGrid } from './DocumentGrid';
 import { DocumentRowsSkeleton, DocumentSkeleton } from './DocumentSkeleton';
 import { DocumentTable } from './DocumentTable';
+import { ZoomStage } from './ZoomStage';
 
 interface FolderFilesProps {
     kind: BrowseKind;
@@ -25,18 +28,28 @@ interface FolderFilesProps {
     restoreScroll: boolean;
     /** Set while the layout is being switched: where each picture was before. */
     switchOrigins: SwitchOrigins | undefined;
+    /** Columns, gap and card look in Cards and Justified, and what Cmd + scroll and a pinch over the files change. */
+    zoom: Zoom | undefined;
 }
 
 /** The folder's own files of the chosen kind under their heading, drawn in the chosen layout. A change of filter fades. */
 export function FolderFiles(props: FolderFilesProps) {
     const { kind, documents, isLoading, isFolderView } = props;
     const isNothing = !isLoading && documents.length === 0;
+    const sectionRef = useRef<HTMLElement>(null);
+    const { zoom } = props;
+    const pushHandlers = useMemo(
+        () => (zoom ? { onCommit: (push: { direction: 'in' | 'out'; x: number; y: number }) => zoom.go(push.direction, push) } : null),
+        [zoom],
+    );
+
+    usePushTarget(sectionRef, pushHandlers);
 
     // With every kind shown, an empty folder says nothing here: its subfolders (or the empty state) are the page.
     if (isNothing && kind === 'all') return null;
 
     return (
-        <section aria-label={filesHeading(kind)}>
+        <section ref={sectionRef} aria-label={filesHeading(kind)}>
             <h2 className="mb-2.5 mt-[26px] text-lg font-semibold">{filesHeading(kind)}</h2>
             <CrossFade id={kind}>
                 {isNothing && kind !== 'all' ? (
@@ -61,8 +74,9 @@ function Files({
     isFetchingNextPage,
     restoreScroll,
     switchOrigins,
+    zoom,
 }: FolderFilesProps) {
-    if (isLoading) return <LoadingFiles layout={layout} showSkeleton={showSkeleton} />;
+    if (isLoading) return <LoadingFiles layout={layout} showSkeleton={showSkeleton} zoom={zoom} />;
 
     const canFetchMore = hasNextPage && !isFetchingNextPage;
 
@@ -81,15 +95,18 @@ function Files({
                     cacheKey={`folder-page:${kind}`}
                 />
             ) : (
-                <DocumentGrid
-                    key={layout}
-                    documents={documents}
-                    fetchNextPage={fetchNextPage}
-                    hasNextPage={canFetchMore}
-                    restoreScroll={restoreScroll}
-                    layout={layout}
-                    switchOrigins={switchOrigins}
-                />
+                <ZoomStage step={zoom?.columns}>
+                    <DocumentGrid
+                        key={layout}
+                        documents={documents}
+                        fetchNextPage={fetchNextPage}
+                        hasNextPage={canFetchMore}
+                        restoreScroll={restoreScroll}
+                        layout={layout}
+                        switchOrigins={switchOrigins}
+                        zoom={zoom}
+                    />
+                </ZoomStage>
             )}
             {isFetchingNextPage && (
                 <div className="mt-4 flex justify-center">
@@ -100,7 +117,7 @@ function Files({
     );
 }
 
-function LoadingFiles({ layout, showSkeleton }: { layout: BrowseLayout; showSkeleton: boolean }) {
+function LoadingFiles({ layout, showSkeleton, zoom }: { layout: BrowseLayout; showSkeleton: boolean; zoom: Zoom | undefined }) {
     if (layout === 'list') {
         return (
             <div className={showSkeleton ? undefined : 'pointer-events-none opacity-0'} aria-hidden={!showSkeleton}>
@@ -109,16 +126,17 @@ function LoadingFiles({ layout, showSkeleton }: { layout: BrowseLayout; showSkel
         );
     }
 
-    return <CardsSkeleton showSkeleton={showSkeleton} />;
+    return <CardsSkeleton showSkeleton={showSkeleton} zoom={zoom} />;
 }
 
-/** Ten card placeholders in as many columns as the grid will have: it counts them by its own width, as DocumentGrid does. */
-function CardsSkeleton({ showSkeleton }: { showSkeleton: boolean }) {
+/** Ten card placeholders in as many columns as the grid will have: the zoom's, or counted by the grid's own width, as DocumentGrid does. */
+function CardsSkeleton({ showSkeleton, zoom }: { showSkeleton: boolean; zoom: Zoom | undefined }) {
     const gridRef = useRef<HTMLDivElement>(null);
-    const { columns } = useColumnCount(gridRef);
+    const { columns: columnsByWidth } = useColumnCount(gridRef);
+    const columns = zoom?.columns ?? columnsByWidth;
 
     return (
-        <div ref={gridRef} className="grid gap-4" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+        <div ref={gridRef} className="grid gap-4" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, ...(zoom ? { gap: zoom.gap } : {}) }}>
             {Array.from({ length: 10 }).map((_, i) =>
                 showSkeleton ? (
                     <DocumentSkeleton key={i} />

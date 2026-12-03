@@ -3,7 +3,7 @@ import { useNavItem } from '@/lib/browse/nav/NavContext';
 import { useDocumentInteraction } from '@/lib/hooks/useDocumentInteraction';
 import { usePrefetchDocument } from '@/lib/hooks/usePrefetchDocument';
 import { cn } from '@/lib/utils';
-import type { Document } from '@reverie/shared';
+import type { Document, ThumbnailSize } from '@reverie/shared';
 import { Link } from '@tanstack/react-router';
 import { memo } from 'react';
 import { DocumentActionsMenu } from './DocumentCard/DocumentActionsMenu';
@@ -15,6 +15,10 @@ interface DocumentTileProps {
     orderedIds: string[];
     width: number;
     height: number;
+    /** The rendition to load; the largest when not given. */
+    thumbnailSize?: ThumbnailSize | undefined;
+    /** A small tile (zoomed out): a small play glyph in place of the duration badge, a thin selection ring, a small star. */
+    isCompact?: boolean;
     shouldPulse?: boolean;
     onPulseComplete?: (id: string) => void;
 }
@@ -23,7 +27,16 @@ interface DocumentTileProps {
  * A picture with nothing under it, for the Grid and Justified layouts. It selects, drags, opens and has the context
  * menu exactly like a card (same interaction hook and actions menu); a video keeps its duration badge.
  */
-export const DocumentTile = memo(function DocumentTile({ document, orderedIds, width, height, shouldPulse, onPulseComplete }: DocumentTileProps) {
+export const DocumentTile = memo(function DocumentTile({
+    document,
+    orderedIds,
+    width,
+    height,
+    thumbnailSize,
+    isCompact = false,
+    shouldPulse,
+    onPulseComplete,
+}: DocumentTileProps) {
     const prefetchDocument = usePrefetchDocument(document);
     const interaction = useDocumentInteraction({ document, orderedIds });
     const { isSelected, isDragging, isMobile, handleClick, handleDoubleClick, dragRef, dragAttributes, gestureHandlers } = interaction;
@@ -53,14 +66,19 @@ export const DocumentTile = memo(function DocumentTile({ document, orderedIds, w
                     draggable={false}
                     className={cn(
                         'block h-full w-full overflow-hidden rounded-sm transition-opacity',
-                        isSelected && 'ring-2 ring-primary ring-offset-2 ring-offset-background',
+                        isSelected && (isCompact ? 'ring-2 ring-inset ring-primary' : 'ring-2 ring-primary ring-offset-2 ring-offset-background'),
                         isDragging && 'cursor-grabbing opacity-50',
                     )}
                 >
-                    <DocumentThumbnail document={document} variant="tile" />
+                    <DocumentThumbnail document={document} variant="tile" {...(thumbnailSize ? { size: thumbnailSize } : {})} isCompact={isCompact} />
                     {isSelected && <div className="pointer-events-none absolute inset-0 rounded-sm bg-primary/15" aria-hidden />}
                 </Link>
-                <FavouriteStar type="document" id={document.id} size="sm" className="absolute top-1.5 right-1.5 z-10" />
+                <FavouriteStar
+                    type="document"
+                    id={document.id}
+                    size="sm"
+                    className={cn('absolute z-10', isCompact ? 'top-0.5 right-0.5' : 'top-1.5 right-1.5')}
+                />
                 {shouldPulse && <PulseOverlay onComplete={() => onPulseComplete?.(document.id)} />}
             </div>
         </DocumentActionsMenu>
