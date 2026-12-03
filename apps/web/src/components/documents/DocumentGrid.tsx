@@ -1,6 +1,6 @@
 import type { BrowseLayout } from '@/lib/browse/browse-layout';
 import { useColumnCount } from '@/lib/browse/column-count';
-import { gridNavLayout, NAV_SCROLL_PADDING_END } from '@/lib/browse/nav/layouts';
+import { gridNavLayout, NAV_SCROLL_PADDING_END, NAV_SCROLL_PADDING_START, revealRow } from '@/lib/browse/nav/layouts';
 import { useNavList } from '@/lib/browse/nav/NavContext';
 import { buildGridRows } from '@/lib/browse/grid-rows';
 import type { SwitchOrigins } from '@/lib/browse/grid-switch';
@@ -147,6 +147,7 @@ export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScr
         gap: rowGap,
         initialOffset: restoredOffset,
         paddingEnd: 60,
+        scrollPaddingStart: NAV_SCROLL_PADDING_START,
         scrollPaddingEnd: NAV_SCROLL_PADDING_END,
     });
 
@@ -165,7 +166,7 @@ export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScr
                 isCards,
                 tileSide,
             }),
-        reveal: (rowIndex) => virtualizer.scrollToIndex(rowIndex, { align: 'auto' }),
+        reveal: (rowIndex) => revealRow(virtualizer, rowIndex),
         open: (key) => {
             const document = documents.find((candidate) => candidate.id === key);
 

@@ -1,4 +1,4 @@
-import { tableNavLayout } from '@/lib/browse/nav/layouts';
+import { revealRow, tableNavLayout } from '@/lib/browse/nav/layouts';
 import { useNavList } from '@/lib/browse/nav/NavContext';
 import { useOpenDocument } from '@/lib/hooks/useOpenDocument';
 import { useVirtualTable } from '@/lib/hooks/useVirtualTable';
@@ -47,7 +47,7 @@ export function DocumentTable({ documents, fetchNextPage, hasNextPage, showFolde
                 bodyRef.current?.clientWidth ?? 0,
                 orderedIds,
             ),
-        reveal: (rowIndex) => virtualizer.scrollToIndex(rowIndex, { align: 'auto' }),
+        reveal: (rowIndex) => revealRow(virtualizer, rowIndex),
         open: (key) => {
             const document = documents.find((candidate) => candidate.id === key);
 

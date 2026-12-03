@@ -1,8 +1,22 @@
+import type { Virtualizer } from '@tanstack/react-virtual';
 import type { CardsRow } from '../grid-rows';
 import type { NavItem, NavLayout, NavRow } from './geometry.js';
 
 // The bottom selection bar covers this much of the scroller's lower edge; a row the keyboard scrolls to stops above it.
 export const NAV_SCROLL_PADDING_END = 96;
+// The ring is drawn outside its item, so a row the keyboard scrolls to stops this far below the scroller's top edge, not flush with it.
+export const NAV_SCROLL_PADDING_START = 12;
+
+/** Scrolls a virtualized list so row `rowIndex` is in view. The first row scrolls to the very top, so the page header above the list shows too. */
+export function revealRow(virtualizer: Pick<Virtualizer<HTMLElement, Element>, 'scrollToIndex' | 'scrollToOffset'>, rowIndex: number) {
+    if (rowIndex === 0) {
+        virtualizer.scrollToOffset(0);
+
+        return;
+    }
+
+    virtualizer.scrollToIndex(rowIndex, { align: 'auto' });
+}
 
 /** Where a virtualized row sits, as the virtualizer measured it (`start` includes the list's `scrollMargin`). */
 export interface MeasuredRow {

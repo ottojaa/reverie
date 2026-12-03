@@ -1,6 +1,6 @@
 import { useExpandedGroups } from '@/lib/browse/expanded-groups';
 import { groupFolderId, recentEntries, recentRows, rowDocumentIds, type RecentEntry } from '@/lib/browse/recent-rows';
-import { tableNavLayout, type TableEntry } from '@/lib/browse/nav/layouts';
+import { revealRow, tableNavLayout, type TableEntry } from '@/lib/browse/nav/layouts';
 import { useNavList } from '@/lib/browse/nav/NavContext';
 import { useOpenDocument } from '@/lib/hooks/useOpenDocument';
 import { useVirtualTable } from '@/lib/hooks/useVirtualTable';
@@ -57,7 +57,7 @@ export function RecentTable({ documents, scope, showFolder, fetchNextPage, hasNe
     useNavList({
         getElement: () => bodyRef.current,
         getLayout: () => tableNavLayout(entries.map(toTableEntry), virtualizer.measurementsCache, scrollMargin, bodyRef.current?.clientWidth ?? 0, orderedIds),
-        reveal: (rowIndex) => virtualizer.scrollToIndex(rowIndex, { align: 'auto' }),
+        reveal: (rowIndex) => revealRow(virtualizer, rowIndex),
         open: (key) => {
             // A group opens or closes; anything else is one document.
             const group = rows.find((row) => row.type === 'group' && groupNavKey(row.key) === key);
