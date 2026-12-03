@@ -89,22 +89,24 @@ export function FolderPage({ sectionId, kind }: FolderPageProps) {
 
             {isEmpty && <EmptyDocumentsState isFolderView={!isLibrary} />}
 
-            {!isLocked && !error && !isEmpty && (
+            {!isLocked && !isEmpty && (
                 <CrossFade id={layout === 'list' ? 'list' : 'grid'}>
                     {layout === 'list' ? <SubfolderList folders={subfolders} /> : <FolderTiles folders={subfolders} kind={kind} />}
-                    <FolderFiles
-                        kind={kind}
-                        layout={layout}
-                        documents={documents}
-                        isLoading={isLoading}
-                        showSkeleton={showSkeleton}
-                        isFolderView={!isLibrary}
-                        fetchNextPage={fetchNextPage}
-                        hasNextPage={hasNextPage}
-                        isFetchingNextPage={isFetchingNextPage}
-                        restoreScroll={!pageSwitch.hasSwitched}
-                        switchOrigins={pageSwitch.origins}
-                    />
+                    {!error && (
+                        <FolderFiles
+                            kind={kind}
+                            layout={layout}
+                            documents={documents}
+                            isLoading={isLoading}
+                            showSkeleton={showSkeleton}
+                            isFolderView={!isLibrary}
+                            fetchNextPage={fetchNextPage}
+                            hasNextPage={hasNextPage}
+                            isFetchingNextPage={isFetchingNextPage}
+                            restoreScroll={!pageSwitch.hasSwitched}
+                            switchOrigins={pageSwitch.origins}
+                        />
+                    )}
                 </CrossFade>
             )}
         </BrowseFrame>
