@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createPush, PUSH_IDLE_MS, type Push, type PushWheel } from './push.js';
+import { createPush, PUSH_IDLE_MS, PUSH_REPEAT_LOCK_MS, type Push, type PushWheel } from './push.js';
 
 function wheel(deltaY: number, overrides: Partial<PushWheel> = {}): PushWheel {
     return { deltaY, deltaMode: 0, ctrlKey: false, metaKey: false, clientX: 40, clientY: 60, ...overrides };
@@ -70,6 +70,16 @@ describe('createPush', () => {
         for (let t = 0; t < 2000; t += 16) tracker.wheel(wheel(-6, { ctrlKey: true }), t);
 
         expect(commits).toHaveLength(1);
+    });
+
+    it('commits again every PUSH_REPEAT_LOCK_MS of a push that goes on, with repeat', () => {
+        const commits: Push[] = [];
+        const tracker = createPush((push) => commits.push(push), { repeat: true });
+
+        for (let t = 0; t < 2000; t += 16) tracker.wheel(wheel(-6, { ctrlKey: true }), t);
+
+        expect(commits.length).toBeGreaterThan(2);
+        expect(commits.length).toBeLessThanOrEqual(Math.ceil(2000 / PUSH_REPEAT_LOCK_MS) + 1);
     });
 
     it('commits again after the input has rested', () => {

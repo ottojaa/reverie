@@ -9,12 +9,17 @@ export interface Push {
 }
 
 export interface PushHandlers {
-    /** The push went through. Once per gesture. */
+    /** The push went through. Once per gesture, unless `repeat` is set. */
     onCommit(push: Push): void;
+    /** Keep committing from one continued push, after a short lock each time; once per gesture when false or left out. */
+    repeat?: boolean;
 }
 
 /** Quiet time after the last wheel event that ends a gesture: a pinch has no end event, so a rest is the end. */
 export const PUSH_IDLE_MS = 220;
+
+/** With `repeat`, how long after a commit a push that keeps going may commit again. */
+export const PUSH_REPEAT_LOCK_MS = 400;
 
 /** How much of a step one wheel delta px is worth; a pinch sends small deltas, Cmd + scroll larger ones. */
 const PINCH_PER_PX = 0.025;
@@ -41,11 +46,13 @@ export interface PushTracker {
 /**
  * The gesture's arithmetic, without a DOM or a clock of its own: wheel events with Ctrl (a pinch) or Cmd held add up,
  * and a push commits once at 1. Then it is locked until the input has rested for PUSH_IDLE_MS, so a flick's momentum tail
- * or a pinch that goes on is still the one gesture.
+ * or a pinch that goes on is still the one gesture. With `repeat`, the lock also ends PUSH_REPEAT_LOCK_MS after the
+ * commit, so a push that keeps going commits again.
  */
-export function createPush(onCommit: (push: Push) => void): PushTracker {
+export function createPush(onCommit: (push: Push) => void, options: { repeat?: boolean } = {}): PushTracker {
     let amount = 0;
     let lastAt = Number.NEGATIVE_INFINITY;
+    let committedAt = Number.NEGATIVE_INFINITY;
     let isLocked = false;
 
     return {
@@ -59,6 +66,11 @@ export function createPush(onCommit: (push: Push) => void): PushTracker {
 
             lastAt = now;
 
+            if (isLocked && options.repeat && now - committedAt >= PUSH_REPEAT_LOCK_MS) {
+                amount = 0;
+                isLocked = false;
+            }
+
             if (isLocked) return true;
 
             const deltaPx = event.deltaMode === 0 ? event.deltaY : event.deltaY * LINE_PX;
@@ -70,6 +82,7 @@ export function createPush(onCommit: (push: Push) => void): PushTracker {
             const direction = amount > 0 ? 'in' : 'out';
             amount = 0;
             isLocked = true;
+            committedAt = now;
             onCommit({ direction, x: event.clientX, y: event.clientY });
 
             return true;
@@ -99,7 +112,11 @@ export function usePushTarget(ref: RefObject<HTMLElement | null>, handlers: Push
 
         if (!element) return;
 
-        const tracker = createPush((push) => latest.current?.onCommit(push));
+        const tracker = createPush((push) => latest.current?.onCommit(push), {
+            get repeat() {
+                return latest.current?.repeat;
+            },
+        });
 
         const onWheel = (event: WheelEvent) => {
             if (tracker.wheel(event, event.timeStamp)) event.preventDefault();
