@@ -71,6 +71,7 @@ export function FolderPage({ sectionId, kind }: FolderPageProps) {
                 section={section}
                 title={isLibrary ? 'All Documents' : undefined}
                 isLocked={isLocked}
+                keepControlsBeside
                 subtitle={toPageSubtitle({ section, isLocked, summary: summary.data })}
             >
                 {!isLocked && (

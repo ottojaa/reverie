@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { ProcessingIndicator } from '@/components/ui/ProcessingIndicator';
 import { SectionIcon } from '@/components/ui/SectionIcon';
+import { cn } from '@/lib/utils';
 import { useSectionEdit } from '@/lib/SectionEditContext';
 import { useProcessingDocuments } from '@/lib/api';
 import type { FolderWithChildren } from '@reverie/shared';
@@ -17,15 +18,17 @@ interface BrowseHeaderProps {
     subtitle: string | null;
     /** Leads the title (the kind view's back arrow). */
     back?: ReactNode;
+    /** Keeps the right-hand side on the title's row, however long the description: the description wraps instead. */
+    keepControlsBeside?: boolean;
     /** The right-hand side: the folder's actions, or the layout switch. */
     children?: ReactNode;
 }
 
 /** Title and subtitle on the left, whatever the view offers on the right. */
-export function BrowseHeader({ section, title, isLocked, subtitle, back, children }: BrowseHeaderProps) {
+export function BrowseHeader({ section, title, isLocked, subtitle, back, keepControlsBeside, children }: BrowseHeaderProps) {
     return (
         <div className="mb-1 flex flex-wrap items-end justify-between gap-4">
-            <div className="flex min-w-0 items-center gap-3">
+            <div className={cn('flex min-w-0 items-center gap-3', keepControlsBeside && 'flex-1 basis-80')}>
                 {back}
                 <div className="min-w-0">
                     <h1 className="flex items-center gap-2 text-[28px] font-semibold leading-[34px] tracking-tight">
@@ -36,7 +39,7 @@ export function BrowseHeader({ section, title, isLocked, subtitle, back, childre
                     <p className="mt-0.5 min-h-5 text-sm text-primary">{subtitle}</p>
                 </div>
             </div>
-            {children && <div className="flex flex-wrap items-center gap-3">{children}</div>}
+            {children && <div className={cn('flex items-center gap-3', keepControlsBeside ? 'shrink-0' : 'flex-wrap')}>{children}</div>}
         </div>
     );
 }

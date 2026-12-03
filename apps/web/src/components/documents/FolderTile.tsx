@@ -1,6 +1,7 @@
 import { FavouriteStar } from '@/components/favourites/StarBadge';
 import { ImageLoader } from '@/components/ui/image-loader';
 import { SectionIcon } from '@/components/ui/SectionIcon';
+import { buildFileUrl } from '@/lib/commonhelpers';
 import { toTileView, isPreviewable } from '@/lib/folders/tile-view';
 import { toFolderLockState } from '@/lib/folders/privacy.js';
 import { toTotalCount } from '@/lib/folders/tree.js';
@@ -51,7 +52,7 @@ function PreviewPicture({ picture, className }: { picture: FolderPreviewPicture;
             <ImageLoader
                 ref={ref}
                 hash={picture.thumbnail_blurhash ?? ''}
-                url={picture.thumbnail_url}
+                url={buildFileUrl(picture.thumbnail_url) ?? ''}
                 style={{ objectFit: 'cover', height: '100%', width: '100%' }}
             />
         </div>
