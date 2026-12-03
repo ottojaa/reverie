@@ -3,10 +3,11 @@ import type { SearchResultView, SearchSortBy } from '@/routes/search';
 import type { SearchHit } from '@reverie/shared';
 import { Loader2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CollectionResultItem } from '../CollectionResultItem';
 import { SearchResultItem } from '../SearchResultItem';
 import { PhotoResultGrid } from './PhotoResultGrid';
+import { SearchResultActions } from './SearchResultActions';
 import { toBuckets } from './resultBuckets';
 
 const SKELETON_DELAY_MS = 200;
@@ -23,6 +24,23 @@ interface SearchResultsListProps {
     onOpenDocument: (id: string) => void;
     onOpenCollection: (id: string) => void;
     onFolderClick: (folderId: string) => void;
+}
+
+/** One list row with its staggered entrance. A document's row also opens the documents' right-click menu; a folder's does not. */
+function ResultRow({ hit, index, children }: { hit: SearchHit; index: number; children: ReactNode }) {
+    const row = (
+        <motion.div
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: Math.min(index * 0.04, 0.3), duration: 0.2, ease: EASE }}
+        >
+            {children}
+        </motion.div>
+    );
+
+    if (hit.result_type === 'collection') return row;
+
+    return <SearchResultActions result={hit}>{row}</SearchResultActions>;
 }
 
 function ListRowSkeleton() {
@@ -142,18 +160,13 @@ export function SearchResultsList({
                             ) : (
                                 <div className="space-y-0.5">
                                     {bucket.items.map(({ hit, index }) => (
-                                        <motion.div
-                                            key={hit.result_type === 'collection' ? `col-${hit.id}` : `doc-${hit.document_id}`}
-                                            initial={{ opacity: 0, y: 6 }}
-                                            animate={{ opacity: 1, y: 0 }}
-                                            transition={{ delay: Math.min(index * 0.04, 0.3), duration: 0.2, ease: EASE }}
-                                        >
+                                        <ResultRow key={hit.result_type === 'collection' ? `col-${hit.id}` : `doc-${hit.document_id}`} hit={hit} index={index}>
                                             {hit.result_type === 'collection' ? (
                                                 <CollectionResultItem result={hit} onClick={() => onOpenCollection(hit.id)} />
                                             ) : (
                                                 <SearchResultItem result={hit} onClick={() => onOpenDocument(hit.document_id)} onFolderClick={onFolderClick} />
                                             )}
-                                        </motion.div>
+                                        </ResultRow>
                                     ))}
                                 </div>
                             )}

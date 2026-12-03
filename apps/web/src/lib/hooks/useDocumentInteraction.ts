@@ -1,11 +1,11 @@
-import { buildDownloadUrl, buildFileUrl } from '@/lib/commonhelpers';
+import { downloadDocument } from '@/lib/downloadDocument';
 import { useConfirmedDelete } from '@/lib/hooks/useConfirmedDelete';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { useOpenDocument } from '@/lib/hooks/useOpenDocument';
 import { useLongPress } from '@/lib/hooks/useLongPress';
 import { useSelectionOptional } from '@/lib/selection';
 import { useDraggable } from '@dnd-kit/core';
-import { toDownloadName, type Document } from '@reverie/shared';
+import type { Document } from '@reverie/shared';
 import { useCallback, useRef } from 'react';
 
 const DOUBLE_TAP_MS = 400;
@@ -180,17 +180,7 @@ export function useDocumentInteraction({ document, orderedIds = [] }: UseDocumen
 
     // --- Download ---
 
-    const handleDownload = () => {
-        const fileUrl = buildFileUrl(document.file_url);
-
-        if (!fileUrl) return;
-
-        // Download flag on the signed URL → server responds with Content-Disposition: attachment
-        const a = window.document.createElement('a');
-        a.href = buildDownloadUrl(fileUrl, toDownloadName(document));
-        a.rel = 'noopener';
-        a.click();
-    };
+    const handleDownload = () => downloadDocument(document);
 
     return {
         // State
