@@ -15,7 +15,7 @@ interface DocumentThumbnailProps {
     size?: 'sm' | 'md' | 'lg';
     /** The video's length badge, bottom left. Off where a caption or a tiny box sits over it. */
     showDuration?: boolean;
-    /** Zoomed out: a small play button and extension badge on a card, a small play glyph in place of the duration on a tile. */
+    /** Zoomed out: a small play button and extension badge on a card; on a tile a small play glyph in place of the duration, and the extension in place of the icon on a file without a picture. */
     isCompact?: boolean;
 }
 
@@ -33,6 +33,8 @@ export const DocumentThumbnail = memo(function DocumentThumbnail({
     const thumbnailUrl = getThumbnailUrl(document, size);
     const isVideo = documentKindOf(document.mime_type) === 'video';
     const hasThumbnail = document.thumbnail_urls && document.thumbnail_status === 'complete';
+    // A small tile has no name under it, so a file without a picture says what it is by its extension instead of by one icon.
+    const isNamedByExtension = isTile && isCompact && extension !== '';
 
     return (
         <div className={cn('relative overflow-hidden bg-muted', isTile ? 'h-full w-full' : 'aspect-4/3')}>
@@ -71,7 +73,13 @@ export const DocumentThumbnail = memo(function DocumentThumbnail({
                 </>
             ) : (
                 <div className={cn('flex h-full w-full items-center justify-center', fileConfig.bgColor)}>
-                    <FileTypeIcon mimeType={document.mime_type} filename={document.original_filename} size="xl" className="opacity-80" />
+                    {isNamedByExtension ? (
+                        <span className={cn('max-w-[90%] truncate rounded bg-background/60 px-1.5 py-0.5 text-[10px] font-bold uppercase', fileConfig.color)}>
+                            {extension}
+                        </span>
+                    ) : (
+                        <FileTypeIcon mimeType={document.mime_type} filename={document.original_filename} size="xl" className="opacity-80" />
+                    )}
                 </div>
             )}
 
