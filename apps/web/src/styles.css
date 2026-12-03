@@ -241,3 +241,33 @@
         @apply bg-background text-foreground;
     }
 }
+
+/* The keyboard's focus ring on a document card, tile or row. It is the foreground colour (white in dark, near-black in
+   light), so it never reads as the teal of selection. Every item carries a transparent outline so the ring fades in rather
+   than popping. A selected card already has a 4px teal band (ring-2 + offset-2), so its ring sits outside that band. Rows
+   are positioned boxes, so they get the ring inside their edge. */
+[data-document-card][data-nav-key] {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    border-radius: 6px;
+    transition: outline-color 120ms ease-out;
+}
+
+[data-document-card][data-nav-key][data-selected] {
+    outline-offset: 6px;
+}
+
+[data-document-card][data-nav-key].absolute {
+    border-radius: 0;
+    outline-offset: -2px;
+}
+
+[data-document-card][data-nav-key][data-keyboard-focus] {
+    outline-color: color-mix(in oklab, var(--foreground) 90%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-document-card][data-nav-key] {
+        transition: none;
+    }
+}

@@ -7,6 +7,8 @@ import type { DocumentSearchResult, SearchHit } from '@reverie/shared';
 import { FileText, Folder, Image, Receipt } from 'lucide-react';
 import { memo, useRef } from 'react';
 
+import { SearchResultActions } from './SearchResultActions';
+
 interface PhotoResultGridProps {
     results: SearchHit[];
     onOpenDocument: (id: string) => void;
@@ -42,28 +44,32 @@ function DocumentTile({ result, onOpen }: { result: DocumentSearchResult; onOpen
         const Icon = getDocIcon(result);
 
         return (
-            <Button type="button" variant="ghost" onClick={() => onOpen(result.document_id)} className={tileClass}>
-                <span className="flex h-full w-full flex-col items-center justify-center gap-2 p-2">
-                    <Icon className="size-8 text-muted-foreground/60" />
-                </span>
-                <span className="absolute inset-x-0 bottom-0 truncate bg-background/70 p-2 text-left text-xs text-foreground backdrop-blur-sm">
-                    {result.display_name}
-                </span>
-                <FavouriteStar type="document" id={result.document_id} size="sm" className="absolute top-1.5 right-1.5 z-10" />
-            </Button>
+            <SearchResultActions result={result}>
+                <Button type="button" variant="ghost" onClick={() => onOpen(result.document_id)} className={tileClass}>
+                    <span className="flex h-full w-full flex-col items-center justify-center gap-2 p-2">
+                        <Icon className="size-8 text-muted-foreground/60" />
+                    </span>
+                    <span className="absolute inset-x-0 bottom-0 truncate bg-background/70 p-2 text-left text-xs text-foreground backdrop-blur-sm">
+                        {result.display_name}
+                    </span>
+                    <FavouriteStar type="document" id={result.document_id} size="sm" className="absolute top-1.5 right-1.5 z-10" />
+                </Button>
+            </SearchResultActions>
         );
     }
 
     return (
-        <Button type="button" variant="ghost" onClick={() => onOpen(result.document_id)} className={tileClass} title={result.display_name}>
-            <ImageLoader ref={thumbRef} hash={result.blurhash ?? ''} url={thumbnailUrl} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            {/* Name/date scrim on hover & keyboard focus */}
-            <span className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-start gap-0.5 bg-gradient-to-t from-black/70 to-transparent p-2 pt-6 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-                <span className="w-full truncate text-left text-xs font-medium text-white">{result.display_name}</span>
-                <span className="text-[10px] tabular-nums text-white/70">{formatDate(date)}</span>
-            </span>
-            <FavouriteStar type="document" id={result.document_id} size="sm" className="absolute top-1.5 right-1.5 z-10" />
-        </Button>
+        <SearchResultActions result={result}>
+            <Button type="button" variant="ghost" onClick={() => onOpen(result.document_id)} className={tileClass} title={result.display_name}>
+                <ImageLoader ref={thumbRef} hash={result.blurhash ?? ''} url={thumbnailUrl} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                {/* Name/date scrim on hover & keyboard focus */}
+                <span className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-start gap-0.5 bg-gradient-to-t from-black/70 to-transparent p-2 pt-6 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                    <span className="w-full truncate text-left text-xs font-medium text-white">{result.display_name}</span>
+                    <span className="text-[10px] tabular-nums text-white/70">{formatDate(date)}</span>
+                </span>
+                <FavouriteStar type="document" id={result.document_id} size="sm" className="absolute top-1.5 right-1.5 z-10" />
+            </Button>
+        </SearchResultActions>
     );
 }
 

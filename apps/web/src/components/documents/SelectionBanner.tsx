@@ -72,6 +72,7 @@ export function SelectionBanner({ documents }: { documents: Document[] }) {
             <AnimatePresence>
                 {count > 0 && (
                     <motion.div
+                        data-no-box
                         initial={{ y: '100%', opacity: 0 }}
                         animate={{ y: 0, opacity: 1 }}
                         exit={{ y: '100%', opacity: 0 }}

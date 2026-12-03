@@ -2,6 +2,7 @@ import { useDocuments, useDocumentSummary, useInfiniteDocuments } from '@/lib/ap
 import { useUser } from '@/lib/api/users';
 import { useAuth } from '@/lib/auth';
 import { librarySubtitle, storageUsedText } from '@/lib/browse/library-storage';
+import { toDocumentPaging } from '@/lib/browse/nav/paging';
 import { useDelayedFlag } from '@/lib/hooks/useDelayedFlag';
 import { useMemo, type ReactNode } from 'react';
 import { BrowseFrame, LoadFailedBanner, SKELETON_DELAY_MS } from '../BrowseFrame';
@@ -47,7 +48,7 @@ export function LibraryDashboard() {
     const hasMedia = latest.data ? latest.data.items.length > 0 : !latest.isError;
 
     return (
-        <BrowseFrame documents={documents}>
+        <BrowseFrame documents={documents} paging={toDocumentPaging(recent)}>
             <BrowseHeader section={null} title="All Documents" subtitle={summary.data ? librarySubtitle(summary.data) : null} />
 
             {recent.error && <LoadFailedBanner />}

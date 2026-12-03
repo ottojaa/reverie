@@ -421,6 +421,7 @@ export function useUpdateDocument() {
         onSuccess: (_, { documentId }) => {
             queryClient.invalidateQueries({ queryKey: ['document', documentId] });
             queryClient.invalidateQueries({ queryKey: ['documents'] });
+            queryClient.invalidateQueries({ queryKey: ['search'] });
             queryClient.invalidateQueries({ queryKey: ['favourites'] });
         },
         onError: () => {
@@ -477,6 +478,7 @@ export function useDeleteDocuments() {
         },
         onSettled: (_, __, ids) => {
             queryClient.invalidateQueries({ queryKey: ['documents'] });
+            queryClient.invalidateQueries({ queryKey: ['search'] });
             queryClient.invalidateQueries({ queryKey: ['sections'] });
             queryClient.invalidateQueries({ queryKey: ['user'] });
             queryClient.invalidateQueries({ queryKey: ['trash'] });

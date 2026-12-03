@@ -1,3 +1,6 @@
+import { revealRow, tableNavLayout } from '@/lib/browse/nav/layouts';
+import { useNavList } from '@/lib/browse/nav/NavContext';
+import { useOpenById } from '@/lib/browse/nav/useOpenById';
 import { useVirtualTable } from '@/lib/hooks/useVirtualTable';
 import { flattenTree } from '@/lib/folders/tree.js';
 import { useSections } from '@/lib/sections';
@@ -30,6 +33,22 @@ export function DocumentTable({ documents, fetchNextPage, hasNextPage, showFolde
         hasNextPage,
         fetchNextPage,
         restoreScroll,
+    });
+
+    const openById = useOpenById(documents);
+
+    useNavList({
+        getElement: () => bodyRef.current,
+        getLayout: () =>
+            tableNavLayout(
+                documents.map((document) => ({ key: document.id, ids: [document.id] })),
+                virtualizer.measurementsCache,
+                scrollMargin,
+                bodyRef.current?.clientWidth ?? 0,
+                orderedIds,
+            ),
+        reveal: (rowIndex) => revealRow(virtualizer, rowIndex),
+        open: openById,
     });
 
     return (

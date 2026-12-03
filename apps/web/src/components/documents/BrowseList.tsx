@@ -1,9 +1,10 @@
+import { useColumnCount } from '@/lib/browse/column-count';
 import type { BrowseLayout } from '@/lib/browse/browse-layout';
 import { emptyKindMessage } from '@/lib/browse/browse-kinds';
 import type { SwitchOrigins } from '@/lib/browse/grid-switch';
 import type { Document, DocumentKind } from '@reverie/shared';
-import { useLayoutEffect, useRef, useState } from 'react';
-import { DocumentGrid, getColumnCount } from './DocumentGrid';
+import { useRef } from 'react';
+import { DocumentGrid } from './DocumentGrid';
 import { DocumentRowsSkeleton, DocumentSkeleton } from './DocumentSkeleton';
 import { DocumentTable } from './DocumentTable';
 
@@ -91,23 +92,7 @@ function LoadingList({ kind, showSkeleton }: { kind: DocumentKind; showSkeleton:
 /** Ten card placeholders in as many columns as the grid will have: it counts them by its own width, as DocumentGrid does. */
 function CardsSkeleton({ showSkeleton }: { showSkeleton: boolean }) {
     const gridRef = useRef<HTMLDivElement>(null);
-    const [columns, setColumns] = useState(1);
-
-    useLayoutEffect(() => {
-        const grid = gridRef.current;
-
-        if (!grid) return;
-
-        const update = () => setColumns(getColumnCount(grid.clientWidth));
-
-        update();
-
-        const observer = new ResizeObserver(update);
-
-        observer.observe(grid);
-
-        return () => observer.disconnect();
-    }, []);
+    const { columns } = useColumnCount(gridRef);
 
     return (
         <div ref={gridRef} className="grid gap-4" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>

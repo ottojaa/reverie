@@ -11,10 +11,13 @@ import { createContext, useContext, useState, type ReactNode } from 'react';
 import { MoveToFolderDialog } from './MoveToFolderDialog';
 import { RenameDialog } from './RenameDialog';
 
+/** What the menu and its Rename dialog read of a document, so a search result can stand in for one. */
+export type DocumentRef = Pick<Document, 'id' | 'original_filename'>;
+
 const MenuEntriesContext = createContext<MenuEntry[]>([]);
 
 interface DocumentActionsMenuProps {
-    document: Document;
+    document: DocumentRef;
     interaction: Pick<ReturnType<typeof useDocumentInteraction>, 'handleDownload' | 'handleDelete' | 'targetIds'>;
     /** Leaves right-click and long press alone, so that only a `DocumentActionsButton` inside opens the actions. */
     isButtonOnly?: boolean;

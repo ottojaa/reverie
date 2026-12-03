@@ -2,11 +2,12 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useUpdateDocument } from '@/lib/api';
-import type { Document } from '@reverie/shared';
 import { useState } from 'react';
 
+import type { DocumentRef } from './DocumentActionsMenu';
+
 interface RenameDialogProps {
-    document: Document;
+    document: DocumentRef;
     open: boolean;
     onOpenChange: (open: boolean) => void;
 }

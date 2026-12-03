@@ -1,12 +1,15 @@
 import { useExpandedGroups } from '@/lib/browse/expanded-groups';
 import { groupFolderId, recentEntries, recentRows, rowDocumentIds, type RecentEntry } from '@/lib/browse/recent-rows';
+import { revealRow, tableNavLayout, type TableEntry } from '@/lib/browse/nav/layouts';
+import { useNavList } from '@/lib/browse/nav/NavContext';
+import { useOpenById } from '@/lib/browse/nav/useOpenById';
 import { useVirtualTable } from '@/lib/hooks/useVirtualTable';
 import { flattenTree } from '@/lib/folders/tree.js';
 import { useSections } from '@/lib/sections';
 import type { Document } from '@reverie/shared';
 import { useEffect, useMemo, useRef } from 'react';
 import { DocumentRow } from './DocumentRow';
-import { RecentGroupRow } from './RecentGroupRow';
+import { groupNavKey, RecentGroupRow } from './RecentGroupRow';
 import { rowHeight, TableShell, tableColumns, type TableDensity } from './TableShell';
 
 interface RecentTableProps {
@@ -18,6 +21,15 @@ interface RecentTableProps {
     fetchNextPage?: () => void;
     hasNextPage?: boolean;
     density?: TableDensity;
+}
+
+/** What the keyboard calls a row: a group by its own key, a document by its id (a member of an open group is its document). */
+function toTableEntry(entry: RecentEntry<Document>): TableEntry {
+    if (entry.type === 'member') return { key: entry.doc.id, ids: [entry.doc.id] };
+
+    if (entry.row.type === 'group') return { key: groupNavKey(entry.row.key), ids: rowDocumentIds(entry.row) };
+
+    return { key: entry.row.doc.id, ids: [entry.row.doc.id] };
 }
 
 /** Recently added: the newest documents with batches of media folded into one row and same-name files stacked. */
@@ -38,6 +50,22 @@ export function RecentTable({ documents, scope, showFolder, fetchNextPage, hasNe
         rowHeight: rowHeight(density),
         hasNextPage,
         fetchNextPage,
+    });
+
+    const openById = useOpenById(documents);
+
+    useNavList({
+        getElement: () => bodyRef.current,
+        getLayout: () => tableNavLayout(entries.map(toTableEntry), virtualizer.measurementsCache, scrollMargin, bodyRef.current?.clientWidth ?? 0, orderedIds),
+        reveal: (rowIndex) => revealRow(virtualizer, rowIndex),
+        open: (key) => {
+            // A group opens or closes; anything else is one document.
+            const group = rows.find((row) => row.type === 'group' && groupNavKey(row.key) === key);
+
+            if (group) return toggle(group.key);
+
+            openById(key);
+        },
     });
 
     // Only the compact (Library) list fades its rows in, and each row once: the keys drawn so far are kept for as long as the list lives.

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { useDefaultSensors } from '@/lib/dnd';
+import { ScrollContainerProvider } from '@/lib/ScrollContainerContext';
 import { SelectionProvider } from '@/lib/selection';
 import { DndContext, type DragStartEvent } from '@dnd-kit/core';
 import type { Document } from '@reverie/shared';
@@ -43,13 +44,20 @@ function Surface({ children }: { children?: ReactNode }) {
     return createElement(DndContext, { sensors: useDefaultSensors(), onDragStart }, children);
 }
 
+/** The page's scroller, which `BrowseFrame`'s keyboard and drag box read; these rows are not in a scrolling page. */
+const scroller = { current: null };
+
 /** Two rows as the Files view holds them: selectable, and cleared by a click outside a document. */
 function mountRows({ member = false } = {}) {
     const shared = { orderedIds: ['doc-1', 'doc-2'], columns: '1fr', folderName: undefined, style: {}, member };
     const rows = documents.map((document) => createElement(DocumentRow, { key: document.id, document, ...shared }));
     const frame = createElement(BrowseFrame, { documents, children: rows });
     view = mount(
-        createElement(QueryClientProvider, { client: new QueryClient() }, createElement(Surface, null, createElement(SelectionProvider, null, frame))),
+        createElement(
+            QueryClientProvider,
+            { client: new QueryClient() },
+            createElement(ScrollContainerProvider, { value: scroller }, createElement(Surface, null, createElement(SelectionProvider, null, frame))),
+        ),
     );
 }
 

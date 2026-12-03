@@ -3,6 +3,7 @@ import { getFileTypeConfig } from '@/components/ui/FileTypeIcon';
 import { fileTypeLabel } from '@/lib/browse/file-type-label';
 import { formatAddedDate } from '@/lib/browse/format-added';
 import { formatFileSize } from '@/lib/commonhelpers';
+import { useNavItem } from '@/lib/browse/nav/NavContext';
 import { useDocumentInteraction } from '@/lib/hooks/useDocumentInteraction';
 import { cn } from '@/lib/utils';
 import type { Document } from '@reverie/shared';
@@ -63,6 +64,7 @@ export const DocumentRow = memo(function DocumentRow({
     const [fadesIn] = useState(appear);
     const interaction = useDocumentInteraction({ document, orderedIds });
     const { isSelected, isDragging, isMobile, handleClick, handleDoubleClick, handleKeyDown, dragRef, gestureHandlers } = interaction;
+    const nav = useNavItem(document.id, isSelected);
     const config = getFileTypeConfig(document.mime_type, document.original_filename);
     const label = fileTypeLabel(document.mime_type, document.original_filename);
     const showFolder = folderName !== undefined;
@@ -74,6 +76,7 @@ export const DocumentRow = memo(function DocumentRow({
             <div
                 ref={dragRef}
                 data-document-card
+                {...nav}
                 className={cn('absolute left-0 right-0', isDragging && 'opacity-50', fadesIn && ROW_APPEAR_CLASS)}
                 style={{ ...style, touchAction: isMobile ? 'pan-y' : 'none' }}
                 {...gestureHandlers}
