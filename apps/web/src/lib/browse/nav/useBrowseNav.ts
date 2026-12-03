@@ -202,10 +202,14 @@ export function useBrowseNav({ model, frameRef, documents, paging }: BrowseNavOp
 
             e.preventDefault();
 
-            // A click leaves DOM focus on the item's link, and the next key would then paint the browser's own focus ring beside ours.
+            // DOM focus must follow the ring, or the next key goes to what still has it. A click leaves it on the item's link, and the next
+            // key would then paint the browser's own focus ring beside ours; a button in the page (say the bottom bar's) would keep its
+            // Enter and Space after the arrows moved on. Only an explicit Tab back to a button hands it Enter again.
             const active = document.activeElement;
+            const holdsFocus =
+                active instanceof HTMLElement && (active.closest('[data-document-card]') || (isActivatableTarget(active) && scroller.contains(active)));
 
-            if (active instanceof HTMLElement && active.closest('[data-document-card]')) frameRef.current?.focus({ preventScroll: true });
+            if (holdsFocus) frameRef.current?.focus({ preventScroll: true });
         };
 
         const onPointerDown = () => store.hide();
