@@ -1,7 +1,13 @@
 import { UploadFAB } from '@/components/upload';
+import { NavContext } from '@/lib/browse/nav/NavContext';
+import type { DocumentPaging } from '@/lib/browse/nav/paging';
+import { SelectAllProgress } from '@/lib/browse/nav/SelectAllProgress';
+import { SelectionBox } from '@/lib/browse/nav/SelectionBox';
+import { useBoxSelect } from '@/lib/browse/nav/useBoxSelect';
+import { useBrowseNav, useNavModel } from '@/lib/browse/nav/useBrowseNav';
 import { useSelectionOptional } from '@/lib/selection';
 import type { Document } from '@reverie/shared';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { SelectionBanner } from './SelectionBanner';
 
 /** How long a load lasts before it is worth drawing placeholders: a fast load shows none. */
@@ -15,17 +21,30 @@ export function LoadFailedBanner() {
 interface BrowseFrameProps {
     /** The documents the selection banner can act on (download needs their URLs). */
     documents: Document[];
+    /** How to load the rest of `documents`, for ⌘A and for arrowing past the last loaded row; omit when everything is loaded. */
+    paging?: DocumentPaging;
     children: ReactNode;
 }
 
-/** What the dashboard and the kind views share: the page padding, the upload button, the selection banner, and a click outside a document clearing the selection. */
-export function BrowseFrame({ documents, children }: BrowseFrameProps) {
+/**
+ * What the dashboard and the kind views share: the page padding, the upload button, the selection banner, a click outside
+ * a document clearing the selection, and the keyboard and drag box that act on the lists inside.
+ */
+export function BrowseFrame({ documents, paging, children }: BrowseFrameProps) {
     const selection = useSelectionOptional();
+    const frameRef = useRef<HTMLDivElement>(null);
+    const boxRef = useRef<HTMLDivElement>(null);
+    const model = useNavModel();
+    const { selectingLoaded } = useBrowseNav({ model, frameRef, documents, paging });
+    const { consumeClick } = useBoxSelect({ model, frameRef, boxRef });
 
     useEffect(() => {
         if (!selection) return;
 
         const handler = (e: MouseEvent) => {
+            // The click that ends a drag box is not a click on empty space.
+            if (consumeClick()) return;
+
             const target = e.target instanceof Node ? e.target : null;
 
             if (target && (target as Element).closest?.('[data-document-card]')) return;
@@ -36,17 +55,22 @@ export function BrowseFrame({ documents, children }: BrowseFrameProps) {
         document.addEventListener('click', handler);
 
         return () => document.removeEventListener('click', handler);
-    }, [selection]);
+    }, [selection, consumeClick]);
 
     const hasSelection = (selection?.selectedIds.size ?? 0) > 0;
 
     return (
-        <div className="relative flex min-h-full flex-col">
-            <div className={`flex-1 p-6 transition-[padding-bottom] duration-200 ${hasSelection ? 'pb-24' : ''}`}>
-                {children}
-                <UploadFAB />
+        <NavContext.Provider value={model.context}>
+            {/* Focusable (not tabbable) so a key press can take focus off a clicked card and the browser's own ring stays away. */}
+            <div ref={frameRef} tabIndex={-1} className="relative flex min-h-full flex-col outline-none">
+                <div className={`flex-1 p-6 transition-[padding-bottom] duration-200 ${hasSelection ? 'pb-24' : ''}`}>
+                    {children}
+                    <UploadFAB />
+                </div>
+                <SelectionBox boxRef={boxRef} />
+                <SelectAllProgress loaded={selectingLoaded} />
+                <SelectionBanner documents={documents} />
             </div>
-            <SelectionBanner documents={documents} />
-        </div>
+        </NavContext.Provider>
     );
 }

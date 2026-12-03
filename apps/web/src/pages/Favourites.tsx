@@ -1,6 +1,5 @@
 import { BrowseFrame } from '@/components/documents/BrowseFrame';
 import { BrowseHeader } from '@/components/documents/BrowseHeader';
-import { getColumnCount } from '@/components/documents/DocumentGrid';
 import { DocumentCard } from '@/components/documents/DocumentCard';
 import { FavouriteCell, FavouriteCells } from '@/components/favourites/FavouriteCells';
 import { FavouriteFolderPill } from '@/components/favourites/FavouriteFolderPill';
@@ -8,38 +7,18 @@ import { FavouritesEmptyState } from '@/components/favourites/FavouritesEmptySta
 import { PrivateDocumentCard, PrivateFolderPill } from '@/components/favourites/PrivateFavourite';
 import { useFolderActions } from '@/components/folderTree/useFolderActions';
 import { useFavourites } from '@/lib/api/favourites';
+import { useColumnCount } from '@/lib/browse/column-count';
+import { useDomNavList } from '@/lib/browse/nav/useDomNavList';
 import { isStub, toFavouriteKey } from '@/lib/favourites/cache.js';
 import { findFolder } from '@/lib/folders/tree.js';
 import { useSections } from '@/lib/sections';
 import type { Document, Favourite } from '@reverie/shared';
-import { useLayoutEffect, useMemo, useState } from 'react';
+import { useMemo, useRef } from 'react';
 
 function toCountText(folders: number, files: number): string | null {
     const parts = [folders > 0 ? `${folders} ${folders === 1 ? 'folder' : 'folders'}` : null, files > 0 ? `${files} ${files === 1 ? 'file' : 'files'}` : null];
 
     return parts.filter((part) => part !== null).join(' · ') || null;
-}
-
-/** Cards per row for the grid's own width, counted as the library's grids do. */
-function useGridColumns() {
-    const [grid, setGrid] = useState<HTMLDivElement | null>(null);
-    const [columns, setColumns] = useState(5);
-
-    useLayoutEffect(() => {
-        if (!grid) return;
-
-        const update = () => setColumns(getColumnCount(grid.clientWidth));
-
-        update();
-
-        const observer = new ResizeObserver(update);
-
-        observer.observe(grid);
-
-        return () => observer.disconnect();
-    }, [grid]);
-
-    return { setGrid, columns };
 }
 
 function SectionHeading({ children }: { children: string }) {
@@ -72,28 +51,38 @@ function FolderPills({ folders }: { folders: Favourite[] }) {
     );
 }
 
-function FileCards({ files, orderedIds }: { files: Favourite[]; orderedIds: string[] }) {
-    const { setGrid, columns } = useGridColumns();
-
+function FileCards({ files, documents, orderedIds }: { files: Favourite[]; documents: Document[]; orderedIds: string[] }) {
     if (files.length === 0) return null;
 
     return (
         <section aria-label="Files" className="mt-5">
             <SectionHeading>Files</SectionHeading>
-            <div ref={setGrid} className="grid gap-4" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
-                <FavouriteCells>
-                    {files.map((favourite) => (
-                        <FavouriteCell key={toFavouriteKey(favourite.type, favourite.id)}>
-                            {favourite.document ? (
-                                <DocumentCard document={favourite.document} orderedIds={orderedIds} />
-                            ) : (
-                                <PrivateDocumentCard favourite={favourite} />
-                            )}
-                        </FavouriteCell>
-                    ))}
-                </FavouriteCells>
-            </div>
+            <FileGrid files={files} documents={documents} orderedIds={orderedIds} />
         </section>
+    );
+}
+
+/** Cards per row for the grid's own width, counted as the library's grids do. */
+function FileGrid({ files, documents, orderedIds }: { files: Favourite[]; documents: Document[]; orderedIds: string[] }) {
+    const gridRef = useRef<HTMLDivElement>(null);
+    const { columns } = useColumnCount(gridRef);
+
+    useDomNavList(gridRef, documents);
+
+    return (
+        <div ref={gridRef} className="grid gap-4" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+            <FavouriteCells>
+                {files.map((favourite) => (
+                    <FavouriteCell key={toFavouriteKey(favourite.type, favourite.id)}>
+                        {favourite.document ? (
+                            <DocumentCard document={favourite.document} orderedIds={orderedIds} />
+                        ) : (
+                            <PrivateDocumentCard favourite={favourite} />
+                        )}
+                    </FavouriteCell>
+                ))}
+            </FavouriteCells>
+        </div>
     );
 }
 
@@ -116,7 +105,7 @@ export function FavouritesPage() {
             )}
             {isEmpty && <FavouritesEmptyState />}
             <FolderPills folders={folders} />
-            <FileCards files={files} orderedIds={orderedIds} />
+            <FileCards files={files} documents={documents} orderedIds={orderedIds} />
         </BrowseFrame>
     );
 }

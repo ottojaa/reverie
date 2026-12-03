@@ -9,7 +9,8 @@ interface SelectionContextValue {
     select: (id: string) => void;
     deselect: (id: string) => void;
     clear: () => void;
-    selectAll: (ids: string[]) => void;
+    /** Replace the selection with `ids`. The range anchor stays, unless `anchorId` names a new one (null drops it). */
+    selectAll: (ids: string[], anchorId?: string | null) => void;
     selectMany: (ids: string[]) => void;
     /** Replace selection with a single id and set it as the range anchor */
     selectOnly: (id: string) => void;
@@ -86,8 +87,10 @@ export function SelectionProvider({ children }: { children: ReactNode }) {
         setAnchorId(null);
     }, []);
 
-    const selectAll = useCallback((ids: string[]) => {
+    const selectAll = useCallback((ids: string[], nextAnchorId?: string | null) => {
         setSelectedIds(new Set(ids));
+
+        if (nextAnchorId !== undefined) setAnchorId(nextAnchorId);
     }, []);
 
     const selectOnly = useCallback((id: string) => {

@@ -1,12 +1,11 @@
 import { buildDownloadUrl, buildFileUrl } from '@/lib/commonhelpers';
 import { useConfirmedDelete } from '@/lib/hooks/useConfirmedDelete';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
+import { useOpenDocument } from '@/lib/hooks/useOpenDocument';
 import { useLongPress } from '@/lib/hooks/useLongPress';
 import { useSelectionOptional } from '@/lib/selection';
 import { useDraggable } from '@dnd-kit/core';
 import { toDownloadName, type Document } from '@reverie/shared';
-import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useRef } from 'react';
 
 const DOUBLE_TAP_MS = 400;
@@ -24,8 +23,7 @@ interface UseDocumentInteractionOptions {
 export function useDocumentInteraction({ document, orderedIds = [] }: UseDocumentInteractionOptions) {
     const selection = useSelectionOptional();
     const deleteWithConfirm = useConfirmedDelete();
-    const navigate = useNavigate();
-    const queryClient = useQueryClient();
+    const openDocument = useOpenDocument();
     const isMobile = useIsMobile();
 
     const lastTapRef = useRef<{ id: string; time: number } | null>(null);
@@ -37,11 +35,7 @@ export function useDocumentInteraction({ document, orderedIds = [] }: UseDocumen
 
     // --- Navigation ---
 
-    const navigateToDocument = useCallback(() => {
-        queryClient.setQueryData(['document', document.id], document);
-        queryClient.invalidateQueries({ queryKey: ['document', document.id] });
-        navigate({ to: '/document/$id', params: { id: document.id } });
-    }, [queryClient, document, navigate]);
+    const navigateToDocument = useCallback(() => openDocument(document), [openDocument, document]);
 
     /** Returns true if this tap was the second of a double-tap. */
     const isDoubleTap = useCallback(() => {

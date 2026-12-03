@@ -4,6 +4,7 @@ import { useFavouriteAction } from '@/lib/api/favourites';
 import { formatAddedDate } from '@/lib/browse/format-added';
 import { foldLabel, stackLabel, type RecentRow } from '@/lib/browse/recent-rows';
 import { formatFileSize } from '@/lib/commonhelpers';
+import { useNavItem } from '@/lib/browse/nav/NavContext';
 import { useConfirmedDelete } from '@/lib/hooks/useConfirmedDelete';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { useSelectionOptional } from '@/lib/selection';
@@ -15,6 +16,9 @@ import { memo, useState, type MouseEvent } from 'react';
 import { MoveToFolderDialog } from './DocumentCard/MoveToFolderDialog';
 import { PileThumb } from './RowThumb';
 import { ROW_APPEAR_CLASS, type TableDensity } from './TableShell';
+
+/** The keyboard's key for a group's row: its newest member's id is also that member's own key once the group is open. */
+export const groupNavKey = (rowKey: string) => `group:${rowKey}`;
 
 type GroupRow = Extract<RecentRow, { type: 'group' }>;
 
@@ -67,6 +71,7 @@ export const RecentGroupRow = memo(function RecentGroupRow({
     });
     // Starring a group stars its loaded members; it reads "Remove" only when every one is starred.
     const favourite = useFavouriteAction(targetIds.map((id) => ({ type: 'document', id })));
+    const nav = useNavItem(groupNavKey(row.key), isSelected);
     const isFold = row.groupKind === 'fold';
     const title = isFold ? foldLabel(row.docs) : newest.original_filename;
 
@@ -102,6 +107,7 @@ export const RecentGroupRow = memo(function RecentGroupRow({
                     <div
                         ref={setNodeRef}
                         data-document-card
+                        {...nav}
                         className={cn('absolute left-0 right-0', isDragging && 'opacity-50', fadesIn && ROW_APPEAR_CLASS)}
                         style={{ ...style, touchAction: isMobile ? 'pan-y' : 'none' }}
                         {...attributes}

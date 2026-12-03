@@ -1,4 +1,5 @@
 import { FavouriteStar } from '@/components/favourites/StarBadge';
+import { useNavItem } from '@/lib/browse/nav/NavContext';
 import { useDocumentInteraction } from '@/lib/hooks/useDocumentInteraction';
 import { usePrefetchDocument } from '@/lib/hooks/usePrefetchDocument';
 import { cn } from '@/lib/utils';
@@ -26,12 +27,14 @@ export const DocumentTile = memo(function DocumentTile({ document, orderedIds, w
     const prefetchDocument = usePrefetchDocument(document);
     const interaction = useDocumentInteraction({ document, orderedIds });
     const { isSelected, isDragging, isMobile, handleClick, handleDoubleClick, dragRef, dragAttributes, gestureHandlers } = interaction;
+    const nav = useNavItem(document.id, isSelected);
 
     return (
         <DocumentActionsMenu document={document} interaction={interaction}>
             <div
                 ref={dragRef}
                 data-document-card
+                {...nav}
                 className="relative shrink-0"
                 style={{ width, height, touchAction: isMobile ? 'pan-y' : 'none' }}
                 {...dragAttributes}

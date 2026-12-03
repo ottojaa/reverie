@@ -4,6 +4,7 @@ import { firstPageTotal, useInfiniteDocuments } from '@/lib/api';
 import { hasLayoutChoice, type BrowseLayout } from '@/lib/browse/browse-layout';
 import { kindSubtitle, kindTitle } from '@/lib/browse/browse-kinds';
 import { collectSwitchOrigins, SWITCH_DURATION_MS, type SwitchOrigins } from '@/lib/browse/grid-switch';
+import { toDocumentPaging } from '@/lib/browse/nav/paging';
 import { useBrowseLayout } from '@/lib/browse/useBrowseLayout';
 import { useDelayedFlag } from '@/lib/hooks/useDelayedFlag';
 import { useLockedFolderPrompt } from '@/lib/hooks/useLockedFolderPrompt';
@@ -66,7 +67,7 @@ export function BrowseKindView({ kind, sectionId }: BrowseKindViewProps) {
     };
 
     return (
-        <BrowseFrame documents={documents}>
+        <BrowseFrame documents={documents} paging={toDocumentPaging({ hasNextPage, fetchNextPage })}>
             <BrowseHeader
                 section={section}
                 title={kindTitle(kind)}

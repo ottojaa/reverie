@@ -1,3 +1,6 @@
+import { tableNavLayout } from '@/lib/browse/nav/layouts';
+import { useNavList } from '@/lib/browse/nav/NavContext';
+import { useOpenDocument } from '@/lib/hooks/useOpenDocument';
 import { useVirtualTable } from '@/lib/hooks/useVirtualTable';
 import { flattenTree } from '@/lib/folders/tree.js';
 import { useSections } from '@/lib/sections';
@@ -30,6 +33,26 @@ export function DocumentTable({ documents, fetchNextPage, hasNextPage, showFolde
         hasNextPage,
         fetchNextPage,
         restoreScroll,
+    });
+
+    const openDocument = useOpenDocument();
+
+    useNavList({
+        getElement: () => bodyRef.current,
+        getLayout: () =>
+            tableNavLayout(
+                documents.map((document) => ({ key: document.id, ids: [document.id] })),
+                virtualizer.measurementsCache,
+                scrollMargin,
+                bodyRef.current?.clientWidth ?? 0,
+                orderedIds,
+            ),
+        reveal: (rowIndex) => virtualizer.scrollToIndex(rowIndex, { align: 'auto' }),
+        open: (key) => {
+            const document = documents.find((candidate) => candidate.id === key);
+
+            if (document) openDocument(document);
+        },
     });
 
     return (

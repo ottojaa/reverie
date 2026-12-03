@@ -1,3 +1,4 @@
+import { NAV_SCROLL_PADDING_END } from '@/lib/browse/nav/layouts';
 import { useScrollContainer } from '@/lib/ScrollContainerContext';
 import { useFetchNearEnd } from '@/lib/hooks/useFetchNearEnd';
 import { useRestoredScroll } from '@/lib/hooks/useRestoredScroll';
@@ -64,6 +65,7 @@ export function useVirtualTable({ cacheKey, rowCount, rowKey, rowHeight, hasNext
         scrollMargin,
         initialOffset: restoredOffset,
         paddingEnd: 60,
+        scrollPaddingEnd: NAV_SCROLL_PADDING_END,
     });
 
     const virtualItems = virtualizer.getVirtualItems();

@@ -1,5 +1,6 @@
 import { LockedFolderNotice } from '@/components/folders/LockedFolderNotice';
 import { useDocuments, useDocumentSummary, useInfiniteDocuments } from '@/lib/api';
+import { toDocumentPaging } from '@/lib/browse/nav/paging';
 import { useLockedFolderPrompt } from '@/lib/hooks/useLockedFolderPrompt';
 import { toOwnCount, toTotalCount } from '@/lib/folders/tree.js';
 import { useCurrentSection } from '@/lib/sections';
@@ -54,7 +55,7 @@ export function BrowseDashboard({ sectionId }: BrowseDashboardProps) {
     const folderSubtitle = section && !section.locked && !isLocked ? toFolderSubtitle(section) : null;
 
     return (
-        <BrowseFrame documents={documents}>
+        <BrowseFrame documents={documents} paging={toDocumentPaging(recent)}>
             <BrowseHeader section={section} isLocked={isLocked} subtitle={sectionId ? folderSubtitle : librarySubtitle}>
                 {sectionId && <FolderActions section={section} folderId={sectionId} isLoading={recent.isLoading} />}
             </BrowseHeader>
