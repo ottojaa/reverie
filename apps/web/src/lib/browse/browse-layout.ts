@@ -1,12 +1,19 @@
 import type { DocumentKind } from '@reverie/shared';
 
-/** How Photos and Videos draw their documents: cards with a footer, square image-only tiles, or image-only rows. */
-export type BrowseLayout = 'cards' | 'grid' | 'justified';
+/**
+ * How documents are drawn: cards with a footer, square image-only tiles, image-only rows, or a table. A touch screen
+ * has the first three (it has no List); the desktop folder page has Cards, List and Justified (it has no Grid).
+ */
+export type BrowseLayout = 'cards' | 'grid' | 'justified' | 'list';
+
+/** The layouts of pictures laid out as a grid of cards or tiles: all but the table. */
+export type GridLayout = Exclude<BrowseLayout, 'list'>;
 
 export const BROWSE_LAYOUTS: ReadonlyArray<{ layout: BrowseLayout; label: string }> = [
     { layout: 'cards', label: 'Cards' },
     { layout: 'grid', label: 'Grid' },
     { layout: 'justified', label: 'Justified' },
+    { layout: 'list', label: 'List' },
 ];
 
 export const BROWSE_LAYOUT_STORAGE_KEY = 'reverie:browse-layout:v1';

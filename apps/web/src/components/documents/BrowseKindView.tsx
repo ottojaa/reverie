@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { firstPageTotal, useInfiniteDocuments } from '@/lib/api';
 import { hasLayoutChoice, type BrowseLayout } from '@/lib/browse/browse-layout';
 import { kindSubtitle, kindTitle } from '@/lib/browse/browse-kinds';
+import { TOUCH_LAYOUTS, touchLayout } from '@/lib/browse/folder-layout';
 import { collectSwitchOrigins, SWITCH_DURATION_MS, type SwitchOrigins } from '@/lib/browse/grid-switch';
 import { toDocumentPaging } from '@/lib/browse/nav/paging';
 import { useBrowseLayout } from '@/lib/browse/useBrowseLayout';
@@ -31,7 +32,8 @@ export function BrowseKindView({ kind, sectionId }: BrowseKindViewProps) {
     const section = useCurrentSection(sectionId);
     const selection = useSelectionOptional();
     const scrollContainerRef = useScrollContainer();
-    const [layout, setLayout] = useBrowseLayout();
+    const [stored, setLayout] = useBrowseLayout();
+    const layout = touchLayout(stored);
     // The router remembers one scroll position per page: it belongs to the layout that was open, so a layout switched to here starts at the top.
     const [hasSwitchedLayout, setHasSwitchedLayout] = useState(false);
     const { data, isLoading, error, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteDocuments({ folderId: sectionId ?? null, kind });
@@ -74,7 +76,7 @@ export function BrowseKindView({ kind, sectionId }: BrowseKindViewProps) {
                 subtitle={total ? kindSubtitle(kind, total, section ? section.name : 'My Files') : null}
                 back={<BackToDashboard />}
             >
-                {hasLayoutChoice(kind) && <BrowseLayoutSwitch layout={layout} onChange={handleLayoutChange} />}
+                {hasLayoutChoice(kind) && <BrowseLayoutSwitch layout={layout} layouts={TOUCH_LAYOUTS} onChange={handleLayoutChange} />}
             </BrowseHeader>
             <div className="mt-6">
                 {isLocked && <LockedFolderNotice onUnlock={unlock} />}

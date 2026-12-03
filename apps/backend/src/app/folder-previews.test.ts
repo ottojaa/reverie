@@ -168,7 +168,11 @@ describeDb('GET /folders/previews', () => {
         expect(JSON.parse(response.body)).toEqual({ previews: { [ids.rome as string]: [] } });
     });
 
-    it.each([['no ids', ''], ['a bad id', 'nope'], ['too many ids', Array.from({ length: 61 }, () => MISSING).join(',')]])('rejects %s', async (_, value) => {
+    it.each([
+        ['no ids', ''],
+        ['a bad id', 'nope'],
+        ['too many ids', Array.from({ length: 61 }, () => MISSING).join(',')],
+    ])('rejects %s', async (_, value) => {
         const response = await app.inject({
             method: 'GET',
             url: '/folders/previews?ids=' + value,

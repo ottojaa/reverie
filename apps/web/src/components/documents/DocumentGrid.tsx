@@ -1,4 +1,4 @@
-import type { BrowseLayout } from '@/lib/browse/browse-layout';
+import type { GridLayout } from '@/lib/browse/browse-layout';
 import { useColumnCount } from '@/lib/browse/column-count';
 import { gridNavLayout, NAV_SCROLL_PADDING_END, NAV_SCROLL_PADDING_START, revealRow } from '@/lib/browse/nav/layouts';
 import { useNavList } from '@/lib/browse/nav/NavContext';
@@ -31,7 +31,7 @@ interface DocumentGridProps {
     /** Open at the scroll position the router remembered; false when the list is a different one than that was kept for. */
     restoreScroll?: boolean;
     /** Cards (with a footer), Grid (square tiles) or Justified (tiles that keep their aspect ratio). */
-    layout?: BrowseLayout;
+    layout?: GridLayout;
     /** Set while the layout is being switched: where each picture was, so cards glide to their place in the new layout. */
     switchOrigins?: SwitchOrigins | undefined;
 }

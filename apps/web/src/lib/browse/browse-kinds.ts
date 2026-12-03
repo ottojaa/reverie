@@ -2,13 +2,20 @@ import type { DocumentKind } from '@reverie/shared';
 
 const KINDS: readonly DocumentKind[] = ['image', 'video', 'file'];
 
+/** What the folder page can be filtered to: one kind, or `all`. */
+export type BrowseKind = DocumentKind | 'all';
+
 export function isBrowseKind(value: unknown): value is DocumentKind {
     return KINDS.some((kind) => kind === value);
 }
 
-/** The search of the Browse routes: `kind` opens that kind's own view, none (or anything else) is the dashboard. */
+/**
+ * The search of the Browse routes. In a folder, `kind` is the page's filter (none and `all` both show everything). In
+ * the library, `kind` opens the folder page for the whole library (`all` is its All; none is the dashboard). A touch
+ * screen opens that kind's own view for a kind, and the dashboard for none or `all`.
+ */
 export interface BrowseSearch {
-    kind?: DocumentKind | undefined;
+    kind?: BrowseKind | undefined;
 }
 
 /**
@@ -16,7 +23,22 @@ export interface BrowseSearch {
  * would come back through; it has to be set to undefined to be gone.
  */
 export function parseBrowseSearch(search: Record<string, unknown>): BrowseSearch {
-    return { kind: isBrowseKind(search.kind) ? search.kind : undefined };
+    return { kind: isBrowseKind(search.kind) || search.kind === 'all' ? search.kind : undefined };
+}
+
+/** The filter a folder page shows for its search: no `kind` is All. */
+export function toBrowseKind(kind: BrowseKind | undefined): BrowseKind {
+    return kind ?? 'all';
+}
+
+/**
+ * The search that sets a filter. In a folder All is no `kind` at all (the page's address stays what it always was); the
+ * library's page needs `all`, since a library with no `kind` is the dashboard.
+ */
+export function toKindSearch(kind: BrowseKind, isLibrary: boolean): BrowseSearch {
+    if (kind === 'all' && !isLibrary) return {};
+
+    return { kind };
 }
 
 const NOUNS: Record<DocumentKind, [one: string, many: string]> = {
@@ -25,10 +47,15 @@ const NOUNS: Record<DocumentKind, [one: string, many: string]> = {
     file: ['file', 'files'],
 };
 
-const TITLES: Record<DocumentKind, string> = { image: 'Photos', video: 'Videos', file: 'Files' };
+const TITLES: Record<BrowseKind, string> = { all: 'All', image: 'Photos', video: 'Videos', file: 'Files' };
 
-export function kindTitle(kind: DocumentKind): string {
+export function kindTitle(kind: BrowseKind): string {
     return TITLES[kind];
+}
+
+/** The heading over a folder page's own files: the kind's name, or Files while everything is shown. */
+export function filesHeading(kind: BrowseKind): string {
+    return kind === 'all' ? 'Files' : TITLES[kind];
 }
 
 /** What the kind view's subtitle says: the kind's server total and where it is counted ("38 photos · My Files"). */

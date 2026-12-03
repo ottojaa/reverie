@@ -1,8 +1,10 @@
 import {
+    FolderPreviewsResponseSchema,
     FolderSchema,
     FolderTreeResponseSchema,
     type CreateFolderRequest,
     type Folder,
+    type FolderPreviewsResponse,
     type FolderWithChildren,
     type UpdateFolderRequest,
 } from '@reverie/shared';
@@ -13,6 +15,13 @@ export const foldersApi = {
         const { data } = await apiClient.get('/folders/tree');
 
         return FolderTreeResponseSchema.parse(data);
+    },
+
+    /** The newest pictures of each folder (and of everything in it), for the ids asked about: one request for the lot. */
+    async getPreviews(ids: string[]): Promise<FolderPreviewsResponse['previews']> {
+        const { data } = await apiClient.get('/folders/previews', { params: { ids: ids.join(',') } });
+
+        return FolderPreviewsResponseSchema.parse(data).previews;
     },
 
     async reorder(updates: Array<{ id: string; sort_order: number }>): Promise<void> {

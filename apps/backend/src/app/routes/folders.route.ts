@@ -120,6 +120,7 @@ export default async function (fastify: FastifyInstance) {
         },
         async function (request) {
             const { tree, locks } = await loadTreeAndLocks(request);
+
             return { previews: await loadFolderPreviews(request.user.id, tree, locks, getStorageService(), request.query.ids) };
         },
     );

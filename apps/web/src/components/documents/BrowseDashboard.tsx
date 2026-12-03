@@ -2,10 +2,9 @@ import { LockedFolderNotice } from '@/components/folders/LockedFolderNotice';
 import { useDocuments, useDocumentSummary, useInfiniteDocuments } from '@/lib/api';
 import { toDocumentPaging } from '@/lib/browse/nav/paging';
 import { useLockedFolderPrompt } from '@/lib/hooks/useLockedFolderPrompt';
-import { toOwnCount, toTotalCount } from '@/lib/folders/tree.js';
+import { toFileCountText, toFolderSubtitle } from '@/lib/folders/subtitle';
 import { useCurrentSection } from '@/lib/sections';
 import { useDelayedFlag } from '@/lib/hooks/useDelayedFlag';
-import type { FolderWithChildren } from '@reverie/shared';
 import { useMemo } from 'react';
 import { BrowseFrame, LoadFailedBanner, SKELETON_DELAY_MS } from './BrowseFrame';
 import { BrowseHeader, FolderActions } from './BrowseHeader';
@@ -16,23 +15,11 @@ import { RecentTable } from './RecentTable';
 import { SubfolderList } from './SubfolderList';
 
 const PHOTO_PREVIEWS = 6;
-// A page folds into far fewer rows (a camera-roll batch is one), so a bigger first page is what fills the screen without a second request.
+// One file a row, so a first page this size fills a desktop screen without a second request.
 const RECENT_PAGE_SIZE = 50;
 
 interface BrowseDashboardProps {
     sectionId?: string | undefined;
-}
-
-function toFileCountText(count: number): string {
-    return `${count} ${count === 1 ? 'file' : 'files'}`;
-}
-
-/** A folder counts its subfolders' files too, as the sidebar does, and says how many are further down: the page lists only its own. */
-function toFolderSubtitle(folder: FolderWithChildren): string {
-    const total = toTotalCount(folder);
-    const below = total - toOwnCount(folder);
-
-    return below > 0 ? `${toFileCountText(total)} · ${below} in subfolders` : toFileCountText(total);
 }
 
 /** Browse's front page: a card per kind (each opens its own view) over a Recently added table. */

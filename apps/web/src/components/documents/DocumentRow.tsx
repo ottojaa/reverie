@@ -23,12 +23,10 @@ interface DocumentRowProps {
     folderName: string | null | undefined;
     style: React.CSSProperties;
     /**
-     * `badge` (the Files table) shows the extension on its tint; `thumbnail` (Recently added) shows the picture in a larger
-     * box, behind a gap where a group row has its chevron so the pictures of all rows line up.
+     * `badge` (the Files table) shows the extension on its tint; `thumbnail` (Recently added, a photo or video on the
+     * folder page) shows the picture in a larger box.
      */
     leading?: 'badge' | 'thumbnail';
-    /** A member of an expanded group: set in from the edge, on a darker band. */
-    member?: boolean;
     density?: TableDensity;
     /** Fade in on first mount (the row's first showing in its list); a row drawn again later does not. */
     appear?: boolean;
@@ -55,7 +53,6 @@ export const DocumentRow = memo(function DocumentRow({
     folderName,
     style,
     leading = 'badge',
-    member = false,
     density = 'comfortable',
     appear = false,
 }: DocumentRowProps) {
@@ -69,7 +66,7 @@ export const DocumentRow = memo(function DocumentRow({
     const label = fileTypeLabel(document.mime_type, document.original_filename);
     const showFolder = folderName !== undefined;
     // The menu button covers the row's text, so it shows the same background as the row, over the table's.
-    const background = cn(member && 'bg-background/50', isSelected && 'bg-primary/12 dark:bg-primary/15');
+    const background = cn(isSelected && 'bg-primary/12 dark:bg-primary/15');
 
     return (
         <DocumentActionsMenu document={document} interaction={interaction} isButtonOnly={isMobile}>
@@ -93,7 +90,6 @@ export const DocumentRow = memo(function DocumentRow({
                     className={cn(
                         'grid h-full items-center border-t border-border/60 px-4 text-sm transition-colors hover:bg-muted/50',
                         isCompact ? 'gap-3' : 'gap-4',
-                        member && 'pl-6',
                         background,
                         'focus-visible:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary',
                         isSelected && 'hover:bg-primary/15 focus-visible:bg-primary/15',
@@ -102,12 +98,9 @@ export const DocumentRow = memo(function DocumentRow({
                 >
                     <span className="flex min-w-0 items-center gap-3">
                         {leading === 'thumbnail' ? (
-                            <>
-                                <span className="w-3.5 shrink-0" aria-hidden />
-                                <span className={cn('shrink-0', isCompact ? 'size-7' : 'size-9')}>
-                                    <RowThumb document={document} className={isCompact ? 'rounded-md text-[9px]' : undefined} />
-                                </span>
-                            </>
+                            <span className={cn('shrink-0', isCompact ? 'size-7' : 'size-9')}>
+                                <RowThumb document={document} className={isCompact ? 'rounded-md text-[9px]' : undefined} />
+                            </span>
                         ) : (
                             <span
                                 className={cn(

@@ -61,27 +61,15 @@ export function gridNavLayout({ rows, measurements, scrollMargin, width, columns
     return { rows: navRows, order: rows.flatMap((row) => row.documents.map((doc) => doc.id)) };
 }
 
-/** One entry of a table: what the keyboard calls it, and the documents it stands for (a folded group stands for all its members). */
-export interface TableEntry {
-    key: string;
-    ids: string[];
-}
-
-/** A table is one full-width item per row; `order` is the list a Shift range runs through, which may differ from the rows' (a group's members are also rows once it is open). */
-export function tableNavLayout(
-    entries: TableEntry[],
-    measurements: ReadonlyArray<MeasuredRow | undefined>,
-    scrollMargin: number,
-    width: number,
-    order: string[],
-): NavLayout {
+/** A table is one full-width item per row, one document each; `ids` is the documents in row order, which is also the list a Shift range runs through. */
+export function tableNavLayout(ids: string[], measurements: ReadonlyArray<MeasuredRow | undefined>, scrollMargin: number, width: number): NavLayout {
     const rows: NavRow[] = [];
 
-    entries.forEach((entry, index) => {
+    ids.forEach((id, index) => {
         const measured = measurements[index];
 
-        if (measured) rows.push({ top: measured.start - scrollMargin, height: measured.size, items: [{ key: entry.key, ids: entry.ids, left: 0, width }] });
+        if (measured) rows.push({ top: measured.start - scrollMargin, height: measured.size, items: [{ key: id, ids: [id], left: 0, width }] });
     });
 
-    return { rows, order };
+    return { rows, order: ids };
 }

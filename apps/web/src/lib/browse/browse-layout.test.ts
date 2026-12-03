@@ -7,6 +7,7 @@ describe('parseBrowseLayout', () => {
         expect(parseBrowseLayout('"cards"')).toBe('cards');
         expect(parseBrowseLayout('"grid"')).toBe('grid');
         expect(parseBrowseLayout('"justified"')).toBe('justified');
+        expect(parseBrowseLayout('"list"')).toBe('list');
     });
 
     it('falls back to Cards for anything else', () => {
