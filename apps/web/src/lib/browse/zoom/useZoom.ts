@@ -1,7 +1,7 @@
 import { useScrollContainer } from '@/lib/ScrollContainerContext';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import type { ThumbnailSize } from '@reverie/shared';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
 import type { BrowseLayout } from '../browse-layout';
 import { getColumnCount } from '../column-count';
@@ -56,7 +56,11 @@ export function parseStoredZoom(stored: string): number | null {
     }
 }
 
-/** The grid's width from the scroller (seeded at once, kept as it resizes) and the by-width column count with its hysteresis. */
+/**
+ * The grid's width from the scroller and the by-width column count with its hysteresis. The first width is read at once:
+ * in render when the scroller is there, and again before the first paint and when the observer attaches, for a page
+ * loaded directly (the scroller mounts after this component's render). The observer's later changes are debounced.
+ */
 function useGridWidth(): { width: number; byWidth: number } {
     const scrollerRef = useScrollContainer();
     const [state, setState] = useState(() => {
@@ -65,6 +69,18 @@ function useGridWidth(): { width: number; byWidth: number } {
 
         return { width, byWidth: getColumnCount(width) };
     });
+
+    const measure = useCallback(() => {
+        const scroller = scrollerRef.current;
+
+        if (!scroller) return;
+
+        const width = Math.floor(scroller.clientWidth - CONTENT_PADDING_X * 2);
+
+        setState((prev) => (prev.width === width ? prev : { width, byWidth: getColumnCount(width, prev.byWidth) }));
+    }, [scrollerRef]);
+
+    useLayoutEffect(measure, [measure]);
 
     useEffect(() => {
         const scroller = scrollerRef.current;
@@ -75,21 +91,18 @@ function useGridWidth(): { width: number; byWidth: number } {
         const observer = new ResizeObserver(() => {
             if (timer) clearTimeout(timer);
 
-            timer = setTimeout(() => {
-                const width = Math.floor(scroller.clientWidth - CONTENT_PADDING_X * 2);
-
-                setState((prev) => (prev.width === width ? prev : { width, byWidth: getColumnCount(width, prev.byWidth) }));
-            }, RESIZE_DEBOUNCE_MS);
+            timer = setTimeout(measure, RESIZE_DEBOUNCE_MS);
         });
 
         observer.observe(scroller);
+        measure();
 
         return () => {
             if (timer) clearTimeout(timer);
 
             observer.disconnect();
         };
-    }, [scrollerRef]);
+    }, [scrollerRef, measure]);
 
     return state;
 }

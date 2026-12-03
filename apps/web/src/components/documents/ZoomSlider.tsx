@@ -21,7 +21,7 @@ export function ZoomSlider({ zoom }: { zoom: Zoom }) {
             </button>
             <Slider
                 aria-label="Zoom"
-                className="w-[92px] **:data-[slot=slider-range]:transition-[width] **:data-[slot=slider-range]:duration-150 **:data-[slot=slider-thumb]:transition-[left,box-shadow] **:data-[slot=slider-thumb]:duration-150 motion-reduce:**:data-[slot=slider-range]:transition-none motion-reduce:**:data-[slot=slider-thumb]:transition-none"
+                className="w-[92px] **:data-[slot=slider-track]:bg-foreground/15 **:data-[slot=slider-range]:transition-[width] **:data-[slot=slider-range]:duration-150 **:data-[slot=slider-thumb]:transition-[left,box-shadow] **:data-[slot=slider-thumb]:duration-150 motion-reduce:**:data-[slot=slider-range]:transition-none motion-reduce:**:data-[slot=slider-thumb]:transition-none"
                 min={0}
                 max={levels - 1}
                 step={1}
