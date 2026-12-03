@@ -1,7 +1,7 @@
 import { useNavItem } from '@/lib/browse/nav/NavContext';
 import { useDocumentInteraction } from '@/lib/hooks/useDocumentInteraction';
 import { usePrefetchDocument } from '@/lib/hooks/usePrefetchDocument';
-import type { Document } from '@reverie/shared';
+import type { Document, ThumbnailSize } from '@reverie/shared';
 import { Link } from '@tanstack/react-router';
 
 import { DocumentActionsMenu } from './DocumentActionsMenu';
@@ -13,9 +13,13 @@ interface DocumentCardProps {
     shouldPulse?: boolean;
     onPulseComplete?: () => void;
     className?: string;
+    /** 'name' leaves the size and date off the footer. */
+    look?: 'details' | 'name';
+    /** The rendition to load; the largest when not given. */
+    thumbnailSize?: ThumbnailSize | undefined;
 }
 
-export function DocumentCard({ document, orderedIds, shouldPulse, onPulseComplete, className }: DocumentCardProps) {
+export function DocumentCard({ document, orderedIds, shouldPulse, onPulseComplete, className, look = 'details', thumbnailSize }: DocumentCardProps) {
     const prefetchDocument = usePrefetchDocument(document);
     const interaction = useDocumentInteraction({ document, orderedIds });
     const { isSelected, isDragging, isMobile, handleClick, handleDoubleClick, dragRef, dragAttributes, gestureHandlers } = interaction;
@@ -49,6 +53,8 @@ export function DocumentCard({ document, orderedIds, shouldPulse, onPulseComplet
                         shouldPulse={shouldPulse}
                         onPulseComplete={onPulseComplete}
                         className={className}
+                        look={look}
+                        thumbnailSize={thumbnailSize}
                     />
                 </Link>
             </div>

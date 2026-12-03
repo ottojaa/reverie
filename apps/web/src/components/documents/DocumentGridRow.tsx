@@ -1,9 +1,13 @@
 import type { GridLayout } from '@/lib/browse/browse-layout';
 import type { CardsRow } from '@/lib/browse/grid-rows';
 import { playSwitchEntry, SWITCH_ID_ATTRIBUTE, type SwitchOrigins } from '@/lib/browse/grid-switch';
+import type { Zoom } from '@/lib/browse/zoom/useZoom';
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { DocumentCard } from './DocumentCard';
 import { DocumentTile } from './DocumentTile';
+
+/** Tiles narrower than this are drawn compact (a small play glyph, a thin selection ring), as the drawing does at 12 and 16 columns. */
+const COMPACT_TILE_SIDE = 120;
 
 interface DocumentGridRowProps {
     row: CardsRow;
@@ -12,6 +16,12 @@ interface DocumentGridRowProps {
     columns: number;
     /** Side of a square tile in the Grid layout. */
     tileSide: number;
+    /** How the Cards layout draws a card: with its details, its name only, or as a square picture (the tile). */
+    look?: 'details' | 'name' | 'picture';
+    /** Picks the picture size by the width of the box it fills; without it every picture is the largest. */
+    zoom?: Zoom | undefined;
+    /** Width of one card in the Cards layout. */
+    cellWidth: number;
     orderedIds: string[];
     pulsingIds: Set<string>;
     onPulseComplete: (id: string) => void;
@@ -51,8 +61,21 @@ function GridCell({ documentId, switchOrigins, style, children }: GridCellProps)
 }
 
 /** One virtualized row of pictures: equal cards, square tiles, or tiles of fixed widths (Justified). */
-export function DocumentGridRow({ row, layout, columns, tileSide, orderedIds, pulsingIds, onPulseComplete, switchOrigins, style }: DocumentGridRowProps) {
-    if (layout !== 'cards') {
+export function DocumentGridRow({
+    row,
+    layout,
+    columns,
+    tileSide,
+    look = 'details',
+    zoom,
+    cellWidth,
+    orderedIds,
+    pulsingIds,
+    onPulseComplete,
+    switchOrigins,
+    style,
+}: DocumentGridRowProps) {
+    if (layout !== 'cards' || look === 'picture') {
         return (
             <div className="absolute left-0 right-0 flex" style={style}>
                 {row.documents.map((doc, i) => {
@@ -66,6 +89,8 @@ export function DocumentGridRow({ row, layout, columns, tileSide, orderedIds, pu
                                 orderedIds={orderedIds}
                                 width={width}
                                 height={height}
+                                thumbnailSize={zoom?.thumbnail(width)}
+                                isCompact={zoom !== undefined && Math.min(width, height) < COMPACT_TILE_SIDE}
                                 shouldPulse={pulsingIds.has(doc.id)}
                                 onPulseComplete={onPulseComplete}
                             />
@@ -80,7 +105,14 @@ export function DocumentGridRow({ row, layout, columns, tileSide, orderedIds, pu
         <div className="absolute left-0 right-0 flex" style={style}>
             {row.documents.map((doc) => (
                 <GridCell key={doc.id} documentId={doc.id} switchOrigins={switchOrigins} style={{ flex: `1 1 0%`, minWidth: 0 }}>
-                    <DocumentCard document={doc} orderedIds={orderedIds} shouldPulse={pulsingIds.has(doc.id)} onPulseComplete={() => onPulseComplete(doc.id)} />
+                    <DocumentCard
+                        document={doc}
+                        orderedIds={orderedIds}
+                        look={look}
+                        thumbnailSize={zoom?.thumbnail(cellWidth)}
+                        shouldPulse={pulsingIds.has(doc.id)}
+                        onPulseComplete={() => onPulseComplete(doc.id)}
+                    />
                 </GridCell>
             ))}
             {/* Fill empty slots in the last row to maintain consistent card widths */}

@@ -1,6 +1,6 @@
 import { FavouriteStar } from '@/components/favourites/StarBadge';
 import { cn } from '@/lib/utils';
-import type { Document } from '@reverie/shared';
+import type { Document, ThumbnailSize } from '@reverie/shared';
 import { memo } from 'react';
 
 import { DocumentInfoFooter } from './DocumentInfoFooter';
@@ -14,6 +14,8 @@ interface DocumentCardVisualProps {
     shouldPulse?: boolean;
     onPulseComplete?: () => void;
     className?: string;
+    look?: 'details' | 'name';
+    thumbnailSize?: ThumbnailSize | undefined;
 }
 
 export const DocumentCardVisual = memo(function DocumentCardVisual({
@@ -23,7 +25,11 @@ export const DocumentCardVisual = memo(function DocumentCardVisual({
     shouldPulse,
     onPulseComplete,
     className,
+    look = 'details',
+    thumbnailSize,
 }: DocumentCardVisualProps) {
+    const isNameOnly = look === 'name';
+
     return (
         <div className="relative">
             <div
@@ -39,9 +45,9 @@ export const DocumentCardVisual = memo(function DocumentCardVisual({
             >
                 {isSelected && <div className="z-10 pointer-events-none absolute inset-0 rounded-md bg-primary/12 dark:bg-primary/15" aria-hidden />}
 
-                <DocumentThumbnail document={document} />
+                <DocumentThumbnail document={document} {...(thumbnailSize ? { size: thumbnailSize } : {})} isCompact={isNameOnly} />
                 <FavouriteStar type="document" id={document.id} className="absolute top-2 right-2 z-10" />
-                <DocumentInfoFooter document={document} />
+                <DocumentInfoFooter document={document} isNameOnly={isNameOnly} />
             </div>
 
             {shouldPulse && <PulseOverlay onComplete={onPulseComplete} />}
