@@ -2,7 +2,7 @@ import { useExpandedGroups } from '@/lib/browse/expanded-groups';
 import { groupFolderId, recentEntries, recentRows, rowDocumentIds, type RecentEntry } from '@/lib/browse/recent-rows';
 import { revealRow, tableNavLayout, type TableEntry } from '@/lib/browse/nav/layouts';
 import { useNavList } from '@/lib/browse/nav/NavContext';
-import { useOpenDocument } from '@/lib/hooks/useOpenDocument';
+import { useOpenById } from '@/lib/browse/nav/useOpenById';
 import { useVirtualTable } from '@/lib/hooks/useVirtualTable';
 import { flattenTree } from '@/lib/folders/tree.js';
 import { useSections } from '@/lib/sections';
@@ -52,7 +52,7 @@ export function RecentTable({ documents, scope, showFolder, fetchNextPage, hasNe
         fetchNextPage,
     });
 
-    const openDocument = useOpenDocument();
+    const openById = useOpenById(documents);
 
     useNavList({
         getElement: () => bodyRef.current,
@@ -64,9 +64,7 @@ export function RecentTable({ documents, scope, showFolder, fetchNextPage, hasNe
 
             if (group) return toggle(group.key);
 
-            const document = documents.find((candidate) => candidate.id === key);
-
-            if (document) openDocument(document);
+            openById(key);
         },
     });
 

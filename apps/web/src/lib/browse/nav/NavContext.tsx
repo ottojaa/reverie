@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useId, useRef, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useId, useSyncExternalStore } from 'react';
 import type { NavLayout } from './geometry.js';
 import { createNavStore, type NavStore } from './store.js';
+import { useLatest } from './useLatest.js';
 
 /** What a list tells the page frame so the keyboard and the drag box can work on rows that are not on screen. */
 export interface NavSpec {
@@ -27,11 +28,7 @@ const idleStore = createNavStore();
 export function useNavList(spec: NavSpec): void {
     const nav = useContext(NavContext);
     const id = useId();
-    const latest = useRef(spec);
-
-    useEffect(() => {
-        latest.current = spec;
-    });
+    const latest = useLatest(spec);
 
     useEffect(() => {
         if (!nav) return;
@@ -42,7 +39,7 @@ export function useNavList(spec: NavSpec): void {
             reveal: (rowIndex) => latest.current.reveal(rowIndex),
             open: (key) => latest.current.open(key),
         });
-    }, [nav, id]);
+    }, [nav, id, latest]);
 }
 
 /** The attributes an item spreads on its outer element: its key, and a flag while the keyboard's ring is on it. */

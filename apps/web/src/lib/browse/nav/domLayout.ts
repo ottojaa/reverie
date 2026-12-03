@@ -9,6 +9,13 @@ export interface MeasuredDomLayout {
     elements: HTMLElement[][];
 }
 
+/** A viewport point as a position in `scroller`'s content: its distance from the scroller's padding box corner, plus how far the content has scrolled. */
+export function toContentPoint(scroller: HTMLElement, left: number, top: number): { x: number; y: number } {
+    const bounds = scroller.getBoundingClientRect();
+
+    return { x: left - bounds.left - scroller.clientLeft + scroller.scrollLeft, y: top - bounds.top - scroller.clientTop + scroller.scrollTop };
+}
+
 /** The rows of a list that is not virtualized, read from where its items are on screen: every `[data-nav-key]` inside `container`. */
 export function measureDomLayout(container: HTMLElement): MeasuredDomLayout {
     const origin = container.getBoundingClientRect();

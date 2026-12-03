@@ -36,3 +36,12 @@ export function isPageKeyTarget(target: EventTarget | null, scrollArea: Element 
 
     return scrollArea?.contains(target) ?? false;
 }
+
+/** Things that act on Enter and Space themselves; a key aimed at one of them is theirs, even while the ring is showing. */
+const ACTIVATES =
+    'button, a[href], summary, [role="button"], [role="link"], [role="menuitem"], [role="checkbox"], [role="switch"], [role="tab"], [role="option"]';
+
+/** True when `target` is a button, link or similar: Enter and Space on it do what it does, not what the page's ring would. */
+export function isActivatableTarget(target: EventTarget | null): boolean {
+    return target instanceof Element && target.closest(ACTIVATES) !== null;
+}

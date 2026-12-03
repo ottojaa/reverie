@@ -1,6 +1,7 @@
 import { useScrollContainer } from '@/lib/ScrollContainerContext';
 import { useSelectionOptional } from '@/lib/selection';
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
+import { toContentPoint } from './domLayout.js';
 import { hitItems } from './geometry.js';
 import type { NavModel } from './useBrowseNav.js';
 import { useLatest } from './useLatest.js';
@@ -66,14 +67,12 @@ export function useBoxSelect({ model, frameRef, boxRef }: { model: NavModel; fra
             const x = Math.min(bounds.right, Math.max(bounds.left, clientX));
             const y = Math.min(bounds.bottom, Math.max(bounds.top, clientY));
 
-            return { x: x - bounds.left - scroller.clientLeft + scroller.scrollLeft, y: y - bounds.top - scroller.clientTop + scroller.scrollTop };
+            return toContentPoint(scroller, x, y);
         };
 
         const paint = (rect: { left: number; top: number; right: number; bottom: number }) => {
-            const bounds = scroller.getBoundingClientRect();
             const origin = frame.getBoundingClientRect();
-            const dx = origin.left - bounds.left - scroller.clientLeft + scroller.scrollLeft;
-            const dy = origin.top - bounds.top - scroller.clientTop + scroller.scrollTop;
+            const { x: dx, y: dy } = toContentPoint(scroller, origin.left, origin.top);
             box.style.transform = `translate(${rect.left - dx}px, ${rect.top - dy}px)`;
             box.style.width = `${rect.right - rect.left}px`;
             box.style.height = `${rect.bottom - rect.top}px`;

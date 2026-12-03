@@ -186,13 +186,6 @@ export function shiftLayout(layout: NavLayout, dx: number, dy: number): NavLayou
     };
 }
 
-/** When the ring's item has gone (a delete, a layout switch), the key now at its old flat position, clamped; null for an empty list. */
-export function keyAfterRemoval(layout: NavLayout, previousIndex: number): string | null {
-    const items = flatItems(layout);
-
-    return items[Math.min(previousIndex, items.length - 1)]?.key ?? null;
-}
-
 export function flatIndexOf(layout: NavLayout, key: string): number {
     return flatItems(layout).findIndex((item) => item.key === key);
 }

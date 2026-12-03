@@ -4,7 +4,7 @@ import { useSelectionOptional } from '@/lib/selection';
 import type { Document } from '@reverie/shared';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { flatIndexOf, flatItems, itemAt, locate, moveFocus, startKey, type NavMove } from './geometry.js';
-import { hasOverlayOpen, isPageKeyTarget } from './guards.js';
+import { hasOverlayOpen, isActivatableTarget, isPageKeyTarget } from './guards.js';
 import type { NavContextValue } from './NavContext.js';
 import type { DocumentPaging } from './paging.js';
 import { createNavRegistry } from './registry.js';
@@ -25,7 +25,6 @@ const MOVES: Record<string, NavMove> = {
 
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
-/** The page's lists and the keyboard's ring, made once per frame. */
 /** The frame's store, registry and context, made once: effects depend on this object, so it must not change between renders. */
 export function useNavModel() {
     const [model] = useState(() => {
@@ -64,7 +63,7 @@ export function useBrowseNav({ model, frameRef, documents, paging }: BrowseNavOp
         paging,
         selectAll: everything.selectAll,
         cancelSelectAll: everything.cancel,
-        selecting: everything.loaded !== null,
+        isSelecting: everything.isRunning,
     });
     const busy = useRef(false);
 
@@ -165,7 +164,8 @@ export function useBrowseNav({ model, frameRef, documents, paging }: BrowseNavOp
             if (!isPageKeyTarget(e.target, scroller) || hasOverlayOpen(document)) return;
 
             const command = e.metaKey || e.ctrlKey;
-            const inItem = e.target instanceof Element && e.target.closest('[data-document-card]') !== null;
+            // Enter and Space belong to the page only when the key is not aimed at a card (it opens itself) or a button/link (it acts itself, e.g. the bottom bar's).
+            const ownKey = (e.target instanceof Element && e.target.closest('[data-document-card]') !== null) || isActivatableTarget(e.target);
             let handled = false;
 
             if (command && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'a') {
@@ -179,18 +179,21 @@ export function useBrowseNav({ model, frameRef, documents, paging }: BrowseNavOp
                 if (handled && !busy.current) void handleMove(MOVES[e.key]!, e.shiftKey, scroller);
             } else if (!command && !e.altKey && !e.shiftKey) {
                 if (e.key === 'Escape') {
-                    if (live.current.selecting) live.current.cancelSelectAll();
-                    else if (current.selectedIds.size > 0) current.clear();
+                    const selecting = live.current.isSelecting();
+                    const hadSelection = current.selectedIds.size > 0;
+
+                    if (selecting) live.current.cancelSelectAll();
+                    else if (hadSelection) current.clear();
 
                     store.hide();
-                    handled = current.selectedIds.size > 0 || live.current.selecting;
+                    handled = hadSelection || selecting;
                 } else if ((e.key === 'Delete' || e.key === 'Backspace') && current.selectedIds.size > 0) {
                     handled = true;
 
                     if (!e.repeat) void live.current.deleteWithConfirm(Array.from(current.selectedIds));
-                } else if (e.key === ' ' && !inItem && store.get().visible) {
+                } else if (e.key === ' ' && !ownKey && store.get().visible) {
                     handled = !e.repeat && toggleRinged(scroller);
-                } else if (e.key === 'Enter' && !inItem && store.get().visible && store.get().key) {
+                } else if (e.key === 'Enter' && !ownKey && store.get().visible && store.get().key) {
                     handled = registry.snapshot(scroller).open(store.get().key!);
                 }
             }

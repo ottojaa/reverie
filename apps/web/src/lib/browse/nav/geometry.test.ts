@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flatIndexOf, hitItems, keyAfterRemoval, moveFocus, shiftLayout, startKey, type NavLayout } from './geometry.js';
+import { flatIndexOf, hitItems, moveFocus, shiftLayout, startKey, type NavLayout } from './geometry.js';
 
 /** Justified-like: rows of different heights and widths. */
 const layout: NavLayout = {
@@ -109,25 +109,9 @@ describe('startKey', () => {
     });
 });
 
-describe('after a removal', () => {
-    it('lands on the item now at the old position, clamped', () => {
-        const shorter: NavLayout = {
-            order: ['a', 'c'],
-            rows: [
-                {
-                    top: 0,
-                    height: 100,
-                    items: [
-                        { key: 'a', ids: ['a'], left: 0, width: 10 },
-                        { key: 'c', ids: ['c'], left: 10, width: 10 },
-                    ],
-                },
-            ],
-        };
-
-        expect(keyAfterRemoval(shorter, 1)).toBe('c');
-        expect(keyAfterRemoval(shorter, 5)).toBe('c');
-        expect(keyAfterRemoval({ rows: [], order: [] }, 0)).toBeNull();
+describe('flatIndexOf', () => {
+    it('counts items across rows, and is -1 for a key the layout does not have', () => {
         expect(flatIndexOf(layout, 'd')).toBe(3);
+        expect(flatIndexOf(layout, 'zzz')).toBe(-1);
     });
 });

@@ -1,17 +1,17 @@
 import { NAV_SCROLL_PADDING_END } from '@/lib/browse/nav/layouts';
 import { useNavList } from '@/lib/browse/nav/NavContext';
-import { useOpenDocument } from '@/lib/hooks/useOpenDocument';
 import { useScrollContainer } from '@/lib/ScrollContainerContext';
 import type { Document } from '@reverie/shared';
 import type { RefObject } from 'react';
 import { measureDomLayout } from './domLayout.js';
+import { useOpenById } from './useOpenById.js';
 
 const EDGE_MARGIN = 8;
 
 /** The keyboard and the drag box for a plain (not virtualized) grid of document cards: its layout is read from the page. */
 export function useDomNavList(ref: RefObject<HTMLElement | null>, documents: Document[]): void {
     const scrollContainerRef = useScrollContainer();
-    const openDocument = useOpenDocument();
+    const openById = useOpenById(documents);
 
     useNavList({
         getElement: () => ref.current,
@@ -31,10 +31,6 @@ export function useDomNavList(ref: RefObject<HTMLElement | null>, documents: Doc
 
             if (rect.bottom > limit) scroller.scrollBy({ top: rect.bottom - limit + EDGE_MARGIN });
         },
-        open: (key) => {
-            const document = documents.find((candidate) => candidate.id === key);
-
-            if (document) openDocument(document);
-        },
+        open: openById,
     });
 }

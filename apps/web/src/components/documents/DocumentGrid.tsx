@@ -5,7 +5,7 @@ import { useNavList } from '@/lib/browse/nav/NavContext';
 import { buildGridRows } from '@/lib/browse/grid-rows';
 import type { SwitchOrigins } from '@/lib/browse/grid-switch';
 import { packJustifiedRows, TILE_GAP, tileColumns, tileSize } from '@/lib/browse/justified-rows';
-import { useOpenDocument } from '@/lib/hooks/useOpenDocument';
+import { useOpenById } from '@/lib/browse/nav/useOpenById';
 import { useFetchNearEnd } from '@/lib/hooks/useFetchNearEnd';
 import { useRestoredScroll } from '@/lib/hooks/useRestoredScroll';
 import { useScrollContainer } from '@/lib/ScrollContainerContext';
@@ -151,7 +151,7 @@ export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScr
         scrollPaddingEnd: NAV_SCROLL_PADDING_END,
     });
 
-    const openDocument = useOpenDocument();
+    const openById = useOpenById(documents);
 
     useNavList({
         getElement: () => gridRef.current,
@@ -167,11 +167,7 @@ export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScr
                 tileSide,
             }),
         reveal: (rowIndex) => revealRow(virtualizer, rowIndex),
-        open: (key) => {
-            const document = documents.find((candidate) => candidate.id === key);
-
-            if (document) openDocument(document);
-        },
+        open: openById,
     });
 
     // virtual-core only re-lays-out rows when count, scrollMargin or getItemKey change; a resize that keeps the

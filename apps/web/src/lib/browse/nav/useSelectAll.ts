@@ -28,6 +28,9 @@ export function useSelectAll({ documents, paging, onSelect }: SelectAllOptions) 
 
     useEffect(() => cancel, [cancel]);
 
+    /** Whether a ⌘A run is under way, from its first instant: `loaded` stays null for the first moment, but Esc must already cancel. */
+    const isRunning = useCallback(() => run.current !== null && !run.current.cancelled, []);
+
     const selectAll = useCallback(async () => {
         if (run.current && !run.current.cancelled) return;
 
@@ -52,11 +55,13 @@ export function useSelectAll({ documents, paging, onSelect }: SelectAllOptions) 
         } finally {
             window.clearTimeout(timer);
             setLoaded(null);
-            run.current = null;
+
+            // A cancelled run ends later than the ⌘A that replaced it may have started: only clear the run that is still this one.
+            if (run.current === mine) run.current = null;
         }
 
         if (!mine.cancelled) live.current.onSelect(documents.map((doc) => doc.id));
     }, [live]);
 
-    return { selectAll, cancel, loaded };
+    return { selectAll, cancel, isRunning, loaded };
 }

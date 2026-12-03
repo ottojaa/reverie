@@ -1,3 +1,4 @@
+import { toContentPoint } from './domLayout.js';
 import { shiftLayout, locate, type NavLayout } from './geometry.js';
 import type { NavSpec } from './NavContext.js';
 
@@ -27,7 +28,6 @@ export function createNavRegistry(): NavRegistry {
             };
         },
         snapshot(scroller) {
-            const bounds = scroller.getBoundingClientRect();
             const lists = Array.from(specs.values())
                 .flatMap((spec) => {
                     const element = spec.getElement();
@@ -35,8 +35,7 @@ export function createNavRegistry(): NavRegistry {
                     if (!element) return [];
 
                     const rect = element.getBoundingClientRect();
-                    const dx = rect.left - bounds.left - scroller.clientLeft + scroller.scrollLeft;
-                    const dy = rect.top - bounds.top - scroller.clientTop + scroller.scrollTop;
+                    const { x: dx, y: dy } = toContentPoint(scroller, rect.left, rect.top);
 
                     return [{ spec, top: dy, layout: shiftLayout(spec.getLayout(), dx, dy) }];
                 })
