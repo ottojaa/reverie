@@ -16,7 +16,7 @@ import { StorageCard } from './StorageCard';
 
 const COVERS = 3;
 const LATEST_MEDIA = 9;
-// A page folds into far fewer rows (a camera-roll batch is one), so a bigger first page is what fills the screen without a second request.
+// One file a row, so a first page this size fills a desktop screen without a second request.
 const RECENT_PAGE_SIZE = 50;
 
 /**

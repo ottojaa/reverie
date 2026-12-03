@@ -1,5 +1,5 @@
 import { useColumnCount } from '@/lib/browse/column-count';
-import type { BrowseLayout } from '@/lib/browse/browse-layout';
+import type { GridLayout } from '@/lib/browse/browse-layout';
 import { emptyKindMessage } from '@/lib/browse/browse-kinds';
 import type { SwitchOrigins } from '@/lib/browse/grid-switch';
 import type { Document, DocumentKind } from '@reverie/shared';
@@ -21,7 +21,7 @@ interface BrowseListProps {
     /** Open at the scroll position the router remembered; false once the layout was switched here. */
     restoreScroll: boolean;
     /** How Photos and Videos draw their pictures. */
-    layout: BrowseLayout;
+    layout: GridLayout;
     /** Set while the layout is being switched: where each picture was before. */
     switchOrigins: SwitchOrigins | undefined;
 }

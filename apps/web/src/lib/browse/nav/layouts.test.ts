@@ -63,26 +63,22 @@ describe('gridNavLayout', () => {
 });
 
 describe('tableNavLayout', () => {
-    it('is one full-width item per entry', () => {
+    it('is one full-width item per document', () => {
         const layout = tableNavLayout(
-            [
-                { key: 'group:x', ids: ['x', 'y'] },
-                { key: 'z', ids: ['z'] },
-            ],
+            ['x', 'z'],
             [
                 { start: 40, size: 44 },
                 { start: 84, size: 44 },
             ],
             40,
             900,
-            ['x', 'y', 'z'],
         );
 
         expect(layout.rows.map((row) => [row.top, row.height, row.items[0]!.width])).toEqual([
             [0, 44, 900],
             [44, 44, 900],
         ]);
-        expect(layout.rows[0]!.items[0]!.ids).toEqual(['x', 'y']);
-        expect(layout.order).toEqual(['x', 'y', 'z']);
+        expect(layout.rows[1]!.items[0]).toMatchObject({ key: 'z', ids: ['z'] });
+        expect(layout.order).toEqual(['x', 'z']);
     });
 });

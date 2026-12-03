@@ -2,6 +2,7 @@ import type { DocumentSummaryResponse } from '@reverie/shared';
 import { QueryClient, QueryObserver, type InfiniteData } from '@tanstack/react-query';
 import type { Document } from '@reverie/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { folderPreviewsKey } from '../folders/useFolderPreviews';
 import { isDocumentsList, withDocumentsMoved, withoutDocuments } from './document-cache';
 import { documentSummaryKey, infiniteDocumentsKey, toInfiniteDocumentsOptions, type DocumentsResponse } from './documents';
 
@@ -99,5 +100,35 @@ describe('the summary next to the lists', () => {
         expect(isDocumentsList(client.getQueryData(documentSummaryKey(null)))).toBe(false);
 
         unsubscribe();
+    });
+});
+
+describe("the folder tiles' pictures under the same key", () => {
+    // Keyed by folder id, as the page's batches answer.
+    const previews = { '6f1c2a3e-0000-4000-8000-000000000001': [{ document_id: 'a', thumbnail_blurhash: null, thumbnail_url: '/t/a' }] };
+
+    it('is not a documents list, so the writers that walk every entry leave it alone', () => {
+        expect(isDocumentsList(previews)).toBe(false);
+        expect(withoutDocuments(previews, ['a'])).toBe(previews);
+        expect(withDocumentsMoved(previews, ['a'], 'f2')).toBe(previews);
+    });
+
+    it('sits under [documents], so a move, delete, upload or privacy change refetches it', async () => {
+        const client = new QueryClient();
+        const queryFn = vi.fn(async () => previews);
+        const observer = new QueryObserver(client, { queryKey: folderPreviewsKey(['x']), queryFn, staleTime: Infinity });
+        const unsubscribe = observer.subscribe(() => undefined);
+
+        await client.fetchQuery({ queryKey: folderPreviewsKey(['x']), queryFn });
+        expect(queryFn).toHaveBeenCalledTimes(1);
+
+        await client.invalidateQueries({ queryKey: ['documents'] });
+
+        expect(queryFn).toHaveBeenCalledTimes(2);
+        unsubscribe();
+    });
+
+    it('is the same entry for the same ids in any order', () => {
+        expect(folderPreviewsKey(['b', 'a'])).toEqual(folderPreviewsKey(['a', 'b']));
     });
 });

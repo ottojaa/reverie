@@ -1,5 +1,5 @@
 import { sql, type Kysely } from 'kysely';
-import type { Database, JobStatus } from '../db/schema';
+import type { Database, JobStatus, ThumbnailPaths } from '../db/schema';
 import type { LlmMetadata } from '../llm/types';
 
 /** Row builders for the integration tests. Each returns the new id. */
@@ -18,6 +18,8 @@ export interface SeedDocument {
     createdAt?: Date;
     /** The stored thumbnail blurhash (a rendered thumbnail); null when not given. */
     blurhash?: string | null;
+    /** The stored thumbnail files (a rendered thumbnail); null when not given. */
+    thumbnailPaths?: ThumbnailPaths | null;
     /** SHA-256 stored as file_hash; random when not given. */
     hash?: string;
     /** Text recognition, thumbnail and AI summary states; 'complete' for each when not given. */
@@ -108,7 +110,7 @@ export async function seedDocument(db: Kysely<Database>, doc: SeedDocument): Pro
             height: null,
             duration_seconds: null,
             thumbnail_blurhash: doc.blurhash ?? null,
-            thumbnail_paths: null,
+            thumbnail_paths: doc.thumbnailPaths ?? null,
             document_category: doc.category ?? null,
             extracted_date: doc.extractedDate ?? null,
             ocr_status: doc.statuses?.ocr ?? 'complete',

@@ -1,23 +1,29 @@
 import { BROWSE_LAYOUTS, type BrowseLayout } from '@/lib/browse/browse-layout';
 import { cn } from '@/lib/utils';
-import { Grid3x3, LayoutGrid, Rows3, type LucideIcon } from 'lucide-react';
+import { Grid3x3, LayoutGrid, List, Rows3, type LucideIcon } from 'lucide-react';
 
 const ICONS: Record<BrowseLayout, LucideIcon> = {
     cards: LayoutGrid,
     grid: Grid3x3,
     justified: Rows3,
+    list: List,
 };
+
+const LABELS = Object.fromEntries(BROWSE_LAYOUTS.map(({ layout, label }) => [layout, label])) as Record<BrowseLayout, string>;
 
 interface BrowseLayoutSwitchProps {
     layout: BrowseLayout;
+    /** The layouts to offer, in this order. */
+    layouts: readonly BrowseLayout[];
     onChange: (layout: BrowseLayout) => void;
 }
 
-/** Cards / Grid / Justified: how Photos and Videos draw their pictures. A small icon switch next to the tabs. */
-export function BrowseLayoutSwitch({ layout, onChange }: BrowseLayoutSwitchProps) {
+/** How documents are drawn (Cards, Grid, Justified, List): a small icon switch of the layouts the page offers. */
+export function BrowseLayoutSwitch({ layout, layouts, onChange }: BrowseLayoutSwitchProps) {
     return (
         <div role="group" aria-label="Layout" className="inline-flex h-10 items-center gap-0.5 rounded-[10px] bg-muted p-[3px]">
-            {BROWSE_LAYOUTS.map(({ layout: value, label }) => {
+            {layouts.map((value) => {
+                const label = LABELS[value];
                 const Icon = ICONS[value];
                 const isActive = value === layout;
 

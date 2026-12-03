@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyKindMessage, kindSubtitle, kindTitle, parseBrowseSearch } from './browse-kinds';
+import { emptyKindMessage, filesHeading, kindSubtitle, kindTitle, parseBrowseSearch, toBrowseKind, toKindSearch } from './browse-kinds';
 
 describe('parseBrowseSearch', () => {
     it('keeps each kind', () => {
@@ -16,6 +16,11 @@ describe('parseBrowseSearch', () => {
         expect(parseBrowseSearch({ kind: ['image'] })).toEqual({});
         expect(parseBrowseSearch({ kind: 3 })).toEqual({});
         expect(parseBrowseSearch({ kind: '' })).toEqual({});
+    });
+
+    it("reads all, the library page's All", () => {
+        expect(parseBrowseSearch({ kind: 'all' })).toEqual({ kind: 'all' });
+        expect(parseBrowseSearch({ kind: 'ALL' })).toEqual({});
     });
 
     it('drops everything but the kind', () => {
@@ -47,5 +52,41 @@ describe('emptyKindMessage', () => {
     it('says where there is nothing of the kind', () => {
         expect(emptyKindMessage('video', false)).toBe('No videos yet');
         expect(emptyKindMessage('image', true)).toBe('No photos in this folder yet');
+    });
+});
+
+describe('toBrowseKind', () => {
+    it('reads no kind as All, so an old link without a filter shows everything', () => {
+        expect(toBrowseKind(undefined)).toBe('all');
+        expect(toBrowseKind('all')).toBe('all');
+        expect(toBrowseKind('video')).toBe('video');
+    });
+});
+
+describe('toKindSearch', () => {
+    it('sets a kind in a folder or the library', () => {
+        expect(toKindSearch('image', false)).toEqual({ kind: 'image' });
+        expect(toKindSearch('file', true)).toEqual({ kind: 'file' });
+    });
+
+    it('leaves All out in a folder, so its address stays what it always was', () => {
+        expect(toKindSearch('all', false)).toEqual({});
+    });
+
+    it('keeps All in the library, where no kind at all is the dashboard', () => {
+        expect(toKindSearch('all', true)).toEqual({ kind: 'all' });
+    });
+});
+
+describe('kindTitle and filesHeading', () => {
+    it('names the filters', () => {
+        expect(kindTitle('all')).toBe('All');
+    });
+
+    it('heads the files with Files while everything is shown, and the kind otherwise', () => {
+        expect(filesHeading('all')).toBe('Files');
+        expect(filesHeading('image')).toBe('Photos');
+        expect(filesHeading('video')).toBe('Videos');
+        expect(filesHeading('file')).toBe('Files');
     });
 });

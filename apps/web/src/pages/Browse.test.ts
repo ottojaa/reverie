@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toTestFolder } from '../testing/folders';
 import { mount, settle } from '../testing/render';
-import { BrowsePage } from './Browse';
+import { BrowsePage, type BrowsePageProps } from './Browse';
 
 const navigate = vi.fn();
 const api = vi.hoisted(() => ({ get: vi.fn() }));
@@ -15,7 +15,10 @@ vi.mock('@/lib/api/folders', () => ({ foldersApi: { ...api, getTree: () => Promi
 vi.mock('@/lib/vault', () => ({ useVault: () => ({ requestUnlock: () => Promise.resolve(true) }) }));
 vi.mock('@/lib/auth', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
 vi.mock('@/components/documents/BrowseDashboard', () => ({ BrowseDashboard: () => createElement('div', { 'data-page': 'folder-dashboard' }) }));
-vi.mock('@/components/documents/BrowseKindView', () => ({ BrowseKindView: () => null }));
+vi.mock('@/components/documents/BrowseKindView', () => ({ BrowseKindView: () => createElement('div', { 'data-page': 'kind-view' }) }));
+vi.mock('@/components/documents/FolderPage', () => ({
+    FolderPage: ({ kind }: { kind: string }) => createElement('div', { 'data-page': `folder-page:${kind}` }),
+}));
 vi.mock('@/components/documents/library/LibraryDashboard', () => ({ LibraryDashboard: () => createElement('div', { 'data-page': 'library-dashboard' }) }));
 vi.mock('@/lib/hooks/useIsMobile', () => ({ useIsMobile: isMobile }));
 
@@ -28,9 +31,9 @@ async function openFolder(sectionId: string) {
     view.unmount();
 }
 
-/** Mounts the library (no folder) and says which dashboard it drew. */
-async function openLibrary() {
-    const view = mount(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(BrowsePage, {})));
+/** Mounts the page and says which view it drew. */
+async function openPage(props: BrowsePageProps) {
+    const view = mount(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(BrowsePage, props)));
 
     await settle(10);
 
@@ -70,21 +73,31 @@ describe('BrowsePage', () => {
     });
 
     it('draws the desktop dashboard for the library when the pointer is fine', async () => {
-        expect(await openLibrary()).toEqual(['library-dashboard']);
+        expect(await openPage({})).toEqual(['library-dashboard']);
     });
 
-    it('keeps the phone dashboard for the library on a touch screen', async () => {
+    it('draws the folder page for a library with a filter, as the dashboard cards link to it', async () => {
+        expect(await openPage({ kind: 'image' })).toEqual(['folder-page:image']);
+        expect(await openPage({ kind: 'all' })).toEqual(['folder-page:all']);
+    });
+
+    it('draws the folder page for a folder, with its filter or All', async () => {
+        expect(await openPage({ sectionId: 'photos' })).toEqual(['folder-page:all']);
+        expect(await openPage({ sectionId: 'photos', kind: 'video' })).toEqual(['folder-page:video']);
+    });
+
+    it('keeps the phone dashboard for the library and for a folder on a touch screen', async () => {
         isMobile.mockReturnValue(true);
 
-        expect(await openLibrary()).toEqual(['folder-dashboard']);
+        expect(await openPage({})).toEqual(['folder-dashboard']);
+        expect(await openPage({ sectionId: 'photos' })).toEqual(['folder-dashboard']);
     });
 
-    it('keeps the folder dashboard for a folder, whatever the pointer', async () => {
-        const view = mount(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(BrowsePage, { sectionId: 'photos' })));
+    it('keeps the phone kind view for a kind on a touch screen, and the dashboard for All', async () => {
+        isMobile.mockReturnValue(true);
 
-        await settle(10);
-
-        expect(document.querySelector('[data-page]')?.getAttribute('data-page')).toBe('folder-dashboard');
-        view.unmount();
+        expect(await openPage({ kind: 'image' })).toEqual(['kind-view']);
+        expect(await openPage({ sectionId: 'photos', kind: 'file' })).toEqual(['kind-view']);
+        expect(await openPage({ kind: 'all' })).toEqual(['folder-dashboard']);
     });
 });

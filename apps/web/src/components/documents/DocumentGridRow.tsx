@@ -1,4 +1,4 @@
-import type { BrowseLayout } from '@/lib/browse/browse-layout';
+import type { GridLayout } from '@/lib/browse/browse-layout';
 import type { CardsRow } from '@/lib/browse/grid-rows';
 import { playSwitchEntry, SWITCH_ID_ATTRIBUTE, type SwitchOrigins } from '@/lib/browse/grid-switch';
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
@@ -7,7 +7,7 @@ import { DocumentTile } from './DocumentTile';
 
 interface DocumentGridRowProps {
     row: CardsRow;
-    layout: BrowseLayout;
+    layout: GridLayout;
     /** Cells per row in Cards (the last row is padded to this); unused by the tile layouts. */
     columns: number;
     /** Side of a square tile in the Grid layout. */
