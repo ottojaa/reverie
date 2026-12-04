@@ -24,6 +24,10 @@ vi.mock('@tanstack/react-router', () => ({
     useNavigate: () => vi.fn(),
     useRouter: () => ({ subscribe: () => vi.fn(), history: { back: vi.fn() }, state: { location: { state: {} } } }),
 }));
+vi.mock('@tanstack/react-query', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@tanstack/react-query')>()),
+    useQueryClient: () => ({ getQueryState: () => undefined }),
+}));
 vi.mock('@/lib/browse/dive/usePrefetchFolder', () => ({ usePrefetchFolder: () => vi.fn() }));
 vi.mock('@/lib/sections', () => ({
     useCurrentSection: () => ({ ...toTestFolder('trip'), children: [toTestFolder('lisbon')] }),

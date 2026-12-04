@@ -207,12 +207,14 @@ export function toDocumentSummaryQuery(folderId: string | null) {
 }
 
 /** The per-kind totals of a folder (of the library when null). Held back while `enabled` is false (a locked folder). */
-export function useDocumentSummary(folderId: string | null, enabled = true) {
+export function useDocumentSummary(folderId: string | null, enabled = true, isWatched = true) {
     const { isAuthenticated } = useAuth();
 
     return useQuery({
         ...toDocumentSummaryQuery(folderId),
         enabled: isAuthenticated && enabled,
+        // Not watched: the caller reads what is cached and is not told of changes.
+        notifyOnChangeProps: isWatched ? undefined : [],
     });
 }
 

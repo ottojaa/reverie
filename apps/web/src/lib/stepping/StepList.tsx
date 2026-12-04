@@ -1,3 +1,4 @@
+import { usePreview } from '@/lib/browse/dive/preview-context';
 import { NavContext } from '@/lib/browse/nav/NavContext';
 import { useRouter } from '@tanstack/react-router';
 import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
@@ -43,13 +44,14 @@ export function StepList({ source, onReturn, children }: StepListProps) {
     // The key stands for the source: a list builds fresh option objects every render, and every item reads this context.
     const value = useMemo(() => ({ source, list }), [list]);
 
-    useReturnToShown(list, onReturn);
+    // A dive's preview is a picture of the page: the memory the document page left is for the live page that follows, not for it.
+    useReturnToShown(list, onReturn, usePreview() === null);
 
     return <StepListContext.Provider value={value}>{children}</StepListContext.Provider>;
 }
 
 /** On mount, takes what the document page left for this list (once) and puts the ring, scroll or focus on the item. */
-function useReturnToShown(list: string, onReturn: StepListProps['onReturn']) {
+function useReturnToShown(list: string, onReturn: StepListProps['onReturn'], isLive: boolean) {
     const router = useRouter();
     const nav = useContext(NavContext);
     const latest = useRef({ nav, onReturn });
@@ -59,6 +61,8 @@ function useReturnToShown(list: string, onReturn: StepListProps['onReturn']) {
     const taken = useRef<{ list: string; shown: ReturnType<typeof takeShown> } | undefined>(undefined);
 
     useEffect(() => {
+        if (!isLive) return;
+
         const entry = router.state.location.state.__TSR_key;
 
         if (taken.current?.list !== list) taken.current = { list, shown: entry === undefined ? null : takeShown(entry, list) };
@@ -100,5 +104,5 @@ function useReturnToShown(list: string, onReturn: StepListProps['onReturn']) {
             unsubscribe();
             clearTimeout(timer);
         };
-    }, [router, list]);
+    }, [router, list, isLive]);
 }

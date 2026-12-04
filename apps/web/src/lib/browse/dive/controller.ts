@@ -1,40 +1,20 @@
-import { followTime, RUN_BACK_RATE, swapKeyframes, swapOptions, toRoles, type DiveRole, type DiveWay } from './swap.js';
-import { findScroller, freezePage, visibleCentre, type Ghost } from './freeze.js';
+import { createCatchUp, type CatchUp } from './catchUp.js';
+import { findScroller, freezePage } from './freeze.js';
+import { holdLive, holdWithPreview, toPlaceholder, type HoldTarget, type Session } from './hold.js';
+import { stageDive, type DiveWay } from './play.js';
+import { freezePreview, hidePreview } from './previewHost.js';
+import { followsPush } from './settings.js';
+
+export type { HoldTarget } from './hold.js';
 
 /** A frozen page whose successor never came (the navigation was refused or is slow) is put away after this long. */
 const ARMED_GUARD_MS = 500;
 
-/**
- * One dive at a time, whichever way it started. A page here is the content under the page header: the header is never
- * copied or animated, it is simply the new page's. The old page is a frozen copy in a box (`ghost`); the new page is the
- * live one. `armed`: the copy is up and the navigation is under way. `playing`: the new page has mounted and both
- * animate. A push (`held`) moves only the live page until it commits; then it is frozen where it is and the dive goes
- * on from the time the fingers reached.
- */
-interface Session {
-    way: DiveWay;
-    ghost: Ghost;
-    /** Where in the animation to start (a gesture's commit joins at the time it reached). */
-    startAt: number;
-    state: 'armed' | 'playing';
-    from: HTMLElement;
-    /** The live page a gesture froze: hidden until the router takes it away. */
-    hidden: HTMLElement | undefined;
-    animations: Animation[];
-    guard: ReturnType<typeof setTimeout> | undefined;
-    frame: number;
-}
-
-interface Held {
-    way: DiveWay;
-    page: HTMLElement;
-    animations: Animation[];
-}
-
 let page: HTMLElement | null = null;
 let session: Session | null = null;
-let held: Held | null = null;
-let runningBack: Held | null = null;
+let runningBack: Session | null = null;
+/** A late-starting push closing its gap to the fingers. */
+let catching: CatchUp | null = null;
 let isOwnNavigation = false;
 let ownGuard: ReturnType<typeof setTimeout> | undefined;
 
@@ -51,12 +31,12 @@ export function registerPage(element: HTMLElement | null): (() => void) | undefi
 
     page = element;
 
-    if (session?.state === 'armed' && element !== session.from) play(session, element);
+    if (session?.phase === 'armed' && element !== session.from) land(session, element);
 
     return () => {
         if (page === element) page = null;
 
-        if (held?.page === element) held = null;
+        if (session?.phase === 'held' && session.from === element) endDive();
     };
 }
 
@@ -67,7 +47,7 @@ export function canDive(): boolean {
 
 /** A copy is up and the next page has not come yet: another click now is a double click. */
 export function isArmed(): boolean {
-    return session?.state === 'armed';
+    return session?.phase === 'armed';
 }
 
 /** Tells the router listener that the navigation about to start is the dive's own. */
@@ -77,132 +57,53 @@ export function markOwnNavigation(): void {
     ownGuard = setTimeout(() => (isOwnNavigation = false), ARMED_GUARD_MS);
 }
 
-function animate(target: HTMLElement, role: DiveRole, way: DiveWay): Animation[] {
-    const { transform, opacity } = swapKeyframes(role);
-    const options = swapOptions(way);
-
-    return [target.animate(transform, options), target.animate(opacity, options)];
-}
-
-function setOrigin(target: HTMLElement): void {
+/** The new page has mounted: the dive moves onto it, in the commit it mounted in, before anything is painted. */
+function land(current: Session, arriving: HTMLElement): void {
     const scroller = findScroller();
-
-    if (!scroller) return;
-
-    const { x, y } = visibleCentre(target, scroller);
-
-    target.style.transformOrigin = `${x}px ${y}px`;
-}
-
-function arm(way: DiveWay, from: HTMLElement, startAt: number, hidden?: HTMLElement): void {
-    const scroller = findScroller();
-
-    if (!scroller) return;
-
-    const ghost = freezePage(from, scroller);
-    // The copy takes its place at the frame the old page was at, and waits there until the new page has mounted: the
-    // router renders in a transition, so frames are painted in between, and they must not show the old page afresh.
-    const leaving = animate(ghost.box, toRoles(way).leaving, way);
-
-    for (const animation of leaving) {
-        animation.pause();
-        animation.currentTime = startAt;
-    }
-
-    const next: Session = { way, ghost, startAt, state: 'armed', from, hidden, animations: leaving, guard: undefined, frame: 0 };
-
-    next.guard = setTimeout(endDive, ARMED_GUARD_MS);
-    session = next;
-}
-
-/** What the new page being on screen changes: what it grows around, and the header the old content must stay under. */
-function settle(current: Session, arriving: HTMLElement): void {
-    setOrigin(arriving);
-    current.ghost.reclip(arriving);
-}
-
-/** The new page has mounted: start both animations in the same commit, before it is painted. */
-function play(current: Session, arriving: HTMLElement): void {
-    const scroller = findScroller();
-    const { arriving: role } = toRoles(current.way);
-    const waiting = current.animations;
 
     clearTimeout(current.guard);
-    current.state = 'playing';
+    current.phase = 'playing';
 
-    // The new page opens at its top (the router's own pass comes after this frame); going up, the router restores the
-    // parent's offset after the page has mounted, so the origin is looked up again once it has.
-    if (current.way === 'in' && scroller) scroller.scrollTop = 0;
+    // The new page opens at its top; going up under a preview, the parent is where it was left (the router's own pass
+    // puts it back later, to the same place).
+    if (scroller && current.way === 'in') scroller.scrollTop = 0;
 
-    settle(current, arriving);
-    current.frame = requestAnimationFrame(() => settle(current, arriving));
-    current.animations = [...animate(arriving, role, current.way), ...waiting];
+    if (scroller && current.way === 'up' && current.scrollTop !== undefined) scroller.scrollTop = current.scrollTop;
 
-    for (const animation of current.animations) animation.currentTime = current.startAt;
-    for (const animation of waiting) animation.play();
+    current.ghost?.reclip(arriving);
+    current.staged.restage(arriving);
 
-    void Promise.all(current.animations.map((animation) => animation.finished)).then(
-        () => session === current && endDive(),
-        () => undefined,
-    );
+    if (current.hasPreview) hidePreview();
+
+    // The router moves the scroll position after the page has mounted, and the old content stays under the new header.
+    current.frame = requestAnimationFrame(() => current.ghost?.reclip(arriving));
+    void current.staged.play().then(() => session === current && current.phase === 'playing' && endDive());
 }
 
-/** Puts everything of a dive away: animations, the copy, a hidden page, the origin. At most one live page, no overlay. */
-export function endDive(): void {
-    const current = session;
-
-    session = null;
-    finishRunBack();
-
-    if (!current) return;
-
+/** Puts one dive's parts away: its animations, the copy, a preview, a hidden page, the guards. */
+function teardown(current: Session): void {
     clearTimeout(current.guard);
     cancelAnimationFrame(current.frame);
+    current.unblock?.();
+    current.staged.end();
+    current.ghost?.remove();
 
-    for (const animation of current.animations) animation.cancel();
+    if (current.hasPreview) hidePreview();
 
-    current.ghost.remove();
-
-    if (current.hidden) current.hidden.style.visibility = '';
+    if (current.hidden) current.hidden.element.style[current.hidden.property] = '';
 
     if (page) page.style.transformOrigin = '';
 }
 
-/** A click opens the folder with a dive: freeze the page, then `go` starts the navigation. False when it cannot. */
-export function startDive(way: DiveWay, go: () => void): boolean {
-    if (!page || !canDive()) return false;
+/** Puts everything of a dive away. At most one live page, no overlay. */
+export function endDive(): void {
+    const current = session;
 
-    endDive();
-    arm(way, page, 0);
-    markOwnNavigation();
-    go();
-
-    return true;
-}
-
-/** A push begins: the live page's own animation, held at its first frame for the fingers to move. */
-export function holdDive(way: DiveWay): boolean {
-    if (held || session || !page || !canDive()) return false;
-
+    session = null;
+    stopCatchingUp();
     finishRunBack();
-    setOrigin(page);
 
-    const animations = animate(page, toRoles(way).leaving, way);
-
-    for (const animation of animations) animation.pause();
-
-    held = { way, page, animations };
-
-    return true;
-}
-
-/** Moves a held dive to `progress` (0 to 1 of the push; the dive follows through its first 35%). */
-export function seekDive(progress: number): void {
-    if (!held) return;
-
-    const time = followTime(progress);
-
-    for (const animation of held.animations) animation.currentTime = time;
+    if (current) teardown(current);
 }
 
 function finishRunBack(): void {
@@ -210,81 +111,183 @@ function finishRunBack(): void {
 
     runningBack = null;
 
-    if (!current) return;
-
-    for (const animation of current.animations) animation.cancel();
-
-    current.page.style.transformOrigin = '';
+    if (current) teardown(current);
 }
 
-/** Let go early: the live page runs back to where it was (1.5 times as fast) and nothing else ever existed. */
-export function releaseDive(): void {
-    const current = held;
+/** The copy of the old page, with the dive staged on it and a stand-in for the new page, waiting for the navigation. */
+function arm(way: DiveWay, from: HTMLElement, folderId: string | undefined, progress: number): void {
+    const scroller = findScroller();
 
-    held = null;
+    if (!scroller) return;
 
-    if (!current) return;
+    const ghost = freezePage(from, scroller);
+    // The copy takes its place at the frame the old page was at, and waits there until the new page has mounted: the
+    // router renders in a transition, so frames are painted in between, and they must not show the old page afresh.
+    const staged = stageDive({ way, leaving: ghost.box, arriving: toPlaceholder(), folderId });
 
-    const moving = current.animations.filter((animation) => Number(animation.currentTime) > 0);
+    staged.seek(progress);
 
-    runningBack = current;
+    const next: Session = {
+        way,
+        folderId,
+        from,
+        ghost,
+        staged,
+        phase: 'armed',
+        progress,
+        hidden: undefined,
+        hasPreview: false,
+        scrollTop: undefined,
+        unblock: undefined,
+        guard: undefined,
+        frame: 0,
+    };
 
-    if (moving.length === 0) return finishRunBack();
+    next.guard = setTimeout(endDive, ARMED_GUARD_MS);
+    session = next;
+}
 
-    for (const animation of moving) {
-        animation.playbackRate = -RUN_BACK_RATE;
-        animation.play();
-    }
+/** A click opens the folder with a dive: freeze the page, then `go` starts the navigation. False when it cannot. */
+export function startDive(way: DiveWay, go: () => void, folderId?: string): boolean {
+    if (!page || !canDive()) return false;
 
-    const done = () => runningBack === current && finishRunBack();
+    endDive();
+    arm(way, page, folderId, 0);
+    markOwnNavigation();
+    go();
 
-    void Promise.all(moving.map((animation) => animation.finished)).then(done, () => undefined);
+    return true;
+}
+
+/** A push begins. With `target.preview` (and settings that follow the push) the new page is under it from the first frame. */
+export function holdDive(way: DiveWay, target: HoldTarget = {}): boolean {
+    if (session || !page || !canDive()) return false;
+
+    finishRunBack();
+
+    const preview = followsPush() ? target.preview : undefined;
+
+    session = (preview && holdWithPreview(way, page, target, preview)) || holdLive(way, page, target);
+
+    return true;
 }
 
 /**
- * Pushed through: the live page is frozen where it is, the navigation starts, and the new page joins at the time the
- * fingers reached. Without a held dive (or with reduced motion) it is just the navigation.
+ * Moves a held dive to `progress` (0 to 1 of the push). `late`: the dive has only just begun, behind the fingers, so
+ * it catches up over a few frames instead of jumping.
  */
-export function commitDive(go: () => void): void {
-    const current = held;
+export function seekDive(progress: number, late = false): void {
+    const current = session;
 
-    held = null;
+    if (current?.phase !== 'held') return;
 
-    if (!current || !canDive()) {
-        current?.animations.forEach((animation) => animation.cancel());
-        go();
-
-        return;
+    if (late && !catching) {
+        catching = createCatchUp(
+            (shown) => {
+                current.progress = shown;
+                current.staged.seek(shown);
+            },
+            () => (catching = null),
+        );
     }
 
-    const startAt = Number(current.animations[0]?.currentTime ?? 0);
+    if (catching) return catching.to(progress);
 
-    arm(current.way, current.page, startAt, current.page);
-    current.page.style.visibility = 'hidden';
+    current.progress = progress;
+    current.staged.seek(progress);
+}
 
-    for (const animation of current.animations) animation.cancel();
+function stopCatchingUp(): void {
+    catching?.cancel();
+    catching = null;
+}
 
+/** Let go early: everything runs back to where it was (1.5 times as fast), and nothing was navigated. */
+export function releaseDive(): void {
+    const current = session;
+
+    if (current?.phase !== 'held') return;
+
+    stopCatchingUp();
+    session = null;
+    runningBack = current;
+    current.unblock?.();
+    current.unblock = undefined;
+
+    void current.staged.runBack().then(() => runningBack === current && finishRunBack());
+}
+
+/**
+ * Pushed through: the dive goes on at once from where the fingers are and the navigation starts; the new page takes
+ * over when it has mounted. Without a held dive (or with reduced motion) it is just the navigation.
+ */
+export function commitDive(go: () => void): void {
+    const current = session;
+
+    if (current?.phase !== 'held') return go();
+
+    if (!canDive()) {
+        endDive();
+
+        return go();
+    }
+
+    stopCatchingUp();
+    current.phase = 'armed';
+    current.unblock?.();
+    current.unblock = undefined;
+
+    if (current.hasPreview) goOnOnStillPreview(current);
+    else freezeLivePage(current);
+
+    current.guard = setTimeout(endDive, ARMED_GUARD_MS);
     markOwnNavigation();
     go();
 }
 
 /**
+ * The dive goes on from where it was, on a still copy of the preview: the preview's own tree would re-render several times
+ * while the navigation mounts the real page, in the same turns, and nothing about it changes any more.
+ */
+function goOnOnStillPreview(current: Session): void {
+    const still = freezePreview();
+
+    if (still) current.staged.restage(still);
+
+    void current.staged.play();
+}
+
+/** The live page that was moving is replaced by a still copy of it, and the dive goes on from where it was. */
+function freezeLivePage(current: Session): void {
+    const scroller = findScroller();
+
+    current.staged.end();
+
+    if (!scroller) return;
+
+    current.ghost = freezePage(current.from, scroller);
+    current.from.style.visibility = 'hidden';
+    current.hidden = { element: current.from, property: 'visibility' };
+    current.staged = stageDive({ way: current.way, leaving: current.ghost.box, arriving: toPlaceholder(), folderId: current.folderId });
+    current.staged.seek(current.progress);
+}
+
+/**
  * The router is about to load a location. Our own navigations were armed before they started; anything else that
  * comes while a dive is up ends it at once, and a move back to the page a folder was opened from plays the dive
- * backwards (the mouse's back button, a swipe).
+ * backwards (the mouse's back button, a swipe). `folderId` is the folder being left.
  */
-export function noteNavigation(isBackToDive: boolean): void {
+export function noteNavigation(isBackToDive: boolean, folderId?: string): void {
     if (isOwnNavigation) {
         isOwnNavigation = false;
 
         return;
     }
 
-    if (held) releaseDive();
-
+    releaseDive();
     endDive();
 
     if (!isBackToDive || !page || !canDive()) return;
 
-    arm('up', page, 0);
+    arm('up', page, folderId, 0);
 }

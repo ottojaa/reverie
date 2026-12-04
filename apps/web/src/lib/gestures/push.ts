@@ -75,11 +75,15 @@ export function createPush(onCommit: (push: Push) => void, options: PushOptions 
     const lock = options.lock ?? createPushLock();
     let amount = 0;
     let last: Push = { direction: 'in', x: 0, y: 0 };
+    // Progress has been reported and neither a commit nor a cancel has followed. A push that is back at exactly 0 (or began
+    // with a zero delta) still has a dive held under it, which only a cancel puts away.
+    let isReported = false;
 
     function cancelPush() {
-        if (amount === 0) return;
+        if (!isReported) return;
 
         amount = 0;
+        isReported = false;
         options.onCancel?.(last);
     }
 
@@ -103,12 +107,14 @@ export function createPush(onCommit: (push: Push) => void, options: PushOptions 
             last = { direction: amount === 0 ? last.direction : amount > 0 ? 'in' : 'out', x: event.clientX, y: event.clientY };
 
             if (Math.abs(amount) < 1) {
+                isReported = true;
                 options.onProgress?.(Math.abs(amount), last);
 
                 return true;
             }
 
             amount = 0;
+            isReported = false;
             lock.isLocked = true;
             onCommit(last);
 
@@ -119,7 +125,7 @@ export function createPush(onCommit: (push: Push) => void, options: PushOptions 
             cancelPush();
             lock.isLocked = true;
         },
-        isActive: () => amount !== 0,
+        isActive: () => isReported,
     };
 }
 

@@ -5,6 +5,7 @@ import { useColumnCount } from '@/lib/browse/column-count';
 import type { SwitchOrigins } from '@/lib/browse/grid-switch';
 import type { Document } from '@reverie/shared';
 import type { Zoom } from '@/lib/browse/zoom/useZoom';
+import { usePreview } from '@/lib/browse/dive/preview-context';
 import { usePushTarget } from '@/lib/gestures/push';
 import { useMemo, useRef } from 'react';
 import { CrossFade } from './CrossFade';
@@ -38,9 +39,11 @@ export function FolderFiles(props: FolderFilesProps) {
     const isNothing = !isLoading && documents.length === 0;
     const sectionRef = useRef<HTMLElement>(null);
     const { zoom } = props;
+    // A preview is a picture: a gesture over it is the live page's.
+    const isPreview = usePreview() !== null;
     const pushHandlers = useMemo(
-        () => (zoom ? { onCommit: (push: { direction: 'in' | 'out'; x: number; y: number }) => zoom.go(push.direction, push) } : null),
-        [zoom],
+        () => (zoom && !isPreview ? { onCommit: (push: { direction: 'in' | 'out'; x: number; y: number }) => zoom.go(push.direction, push) } : null),
+        [zoom, isPreview],
     );
 
     usePushTarget(sectionRef, pushHandlers);
