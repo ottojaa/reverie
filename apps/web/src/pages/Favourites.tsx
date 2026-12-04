@@ -98,8 +98,10 @@ export function FavouritesPage() {
     const isEmpty = !isLoading && !error && items.length === 0;
 
     return (
-        <BrowseFrame documents={documents}>
-            <BrowseHeader section={null} title="Favourites" subtitle={isLoading ? null : toCountText(folders.length, files.length)} />
+        <BrowseFrame
+            documents={documents}
+            header={<BrowseHeader section={null} title="Favourites" subtitle={isLoading ? null : toCountText(folders.length, files.length)} />}
+        >
             {error && !data && (
                 <div className="rounded-lg border border-destructive bg-destructive/10 p-4 text-destructive">Failed to load favourites. Please try again.</div>
             )}
