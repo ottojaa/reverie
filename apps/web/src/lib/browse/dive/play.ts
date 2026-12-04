@@ -1,6 +1,7 @@
 import { toEasing } from './easing.js';
 import { findScroller, toRestingBox, toVisibleArea } from './freeze.js';
-import { currentSettings, toDuration, type DiveSettings } from './settings.js';
+import type { DiveSettings } from './defaults.js';
+import { currentSettings } from './settings.js';
 import { STYLES } from './styles/index.js';
 import { swap } from './styles/swap.js';
 import type { DivePages, DiveScene, DiveStyle, Point, Rect } from './styles/style.js';
@@ -15,7 +16,7 @@ export interface StagedDive {
     seek(progress: number): void;
     /** Plays on from wherever it is; resolves at the end. */
     play(): Promise<void>;
-    /** Runs back to the first frame, 1.5 times as fast; resolves when it is there. */
+    /** Runs back to the first frame, 1.5 times as fast as it plays; resolves when it is there. */
     runBack(): Promise<void>;
     /** Rebuilds the same dive on a new arriving element at the same time, playing or paused. */
     restage(arriving: HTMLElement): void;
@@ -27,6 +28,7 @@ export interface StagedDive {
 interface Rig {
     animations: Animation[];
     lead: Animation;
+    seekBy: NonNullable<DiveStyle['seekBy']>;
     settle(): void;
     release(): void;
 }
@@ -59,10 +61,55 @@ function findTile(pages: DivePages, view: Rect): { box: Rect } | null {
     return isOnScreen(box, view) ? { box } : null;
 }
 
-function toStyle(settings: DiveSettings, tile: { box: Rect } | null): DiveStyle {
-    const style = STYLES[settings.style] ?? swap;
+/** The style the settings name; swap when the name is not a registered one. */
+function toStyle(settings: DiveSettings): DiveStyle {
+    return STYLES[settings.style] ?? swap;
+}
 
-    return style.anchored && !tile ? swap : style;
+/** How long the dive lasts on its clock: the end of whichever animation ends last (a delay counts). */
+function toEnd(animations: Animation[]): number {
+    return Math.max(...animations.map((animation) => Number(animation.effect?.getComputedTiming().endTime ?? 0)));
+}
+
+/** How many times the search for a move's time halves its range: well under a frame for a long dive. */
+const MOVE_SEARCH_STEPS = 14;
+
+/**
+ * The time on the clock at which the lead has covered `share` of its eased move, searched for because a soft-landing
+ * curve covers most of its distance early. Going up the animations play in reverse, so the move covered is what is left
+ * of the progress. Leaves every animation at that time.
+ */
+function seekMove(rig: Rig, share: number, isUp: boolean): void {
+    let low = 0;
+    let high = toEnd(rig.animations);
+    let time = high * share;
+
+    for (let step = 0; step < MOVE_SEARCH_STEPS; step++) {
+        time = (low + high) / 2;
+        rig.lead.currentTime = time;
+
+        const progress = rig.lead.effect?.getComputedTiming().progress ?? 1;
+
+        if ((isUp ? 1 - progress : progress) < share) low = time;
+        else high = time;
+    }
+
+    for (const animation of rig.animations) animation.currentTime = time;
+}
+
+/** Above the frozen copy of the old page (10) and the preview (9), below the selection bar (20) and the upload button (30). */
+const RAISED_Z_INDEX = '11';
+
+/**
+ * Draws the arriving page over the copy of the old one. The preview is a fixed box of its own, so that box is raised; the
+ * live page is raised in place (no ancestor up to the document makes a stacking context, so its z-index meets the copy's).
+ */
+function raise(arriving: HTMLElement, style: DiveScene['style']): void {
+    const preview = arriving.closest<HTMLElement>('[data-dive-preview]');
+
+    if (preview) return style(preview, { zIndex: RAISED_Z_INDEX });
+
+    style(arriving, { position: 'relative', zIndex: RAISED_Z_INDEX });
 }
 
 /** Builds the style's dive on the pages, paused, with the means to settle its origins and put everything back. */
@@ -106,13 +153,21 @@ function buildRig(pages: DivePages, settings: DiveSettings, tile: { box: Rect } 
             added.push(element);
         },
     };
-    const built = toStyle(settings, tile).build(scene, settings);
+    const diveStyle = toStyle(settings);
 
-    for (const animation of built.animations) animation.pause();
+    if (diveStyle.front === 'child' && pages.way === 'in') raise(pages.arriving, style);
+
+    const built = diveStyle.build(scene, settings);
+
+    for (const animation of built.animations) {
+        animation.pause();
+        animation.playbackRate = settings.rate;
+    }
 
     return {
         animations: built.animations,
         lead: built.lead ?? built.animations[0]!,
+        seekBy: diveStyle.seekBy ?? 'time',
         settle: () => pivots.forEach(place),
         release() {
             for (const animation of built.animations) animation.cancel();
@@ -135,7 +190,7 @@ function buildRig(pages: DivePages, settings: DiveSettings, tile: { box: Rect } 
 export function stageDive(pages: DivePages, settings: DiveSettings = currentSettings()): StagedDive {
     let tile = findTile(pages, toView());
     let rig = buildRig(pages, settings, tile);
-    let rate = 1;
+    let rate = settings.rate;
     let isRunning = false;
     let isEnded = false;
     let frame = 0;
@@ -155,9 +210,11 @@ export function stageDive(pages: DivePages, settings: DiveSettings = currentSett
         seek(progress) {
             if (isEnded) return;
 
-            const time = Math.max(0, Math.min(1, progress)) * (settings.followTo / 100) * toDuration(pages.way, settings);
+            const share = Math.max(0, Math.min(1, progress)) * (settings.followTo / 100);
 
-            for (const animation of rig.animations) animation.currentTime = time;
+            if (rig.seekBy === 'move') return seekMove(rig, share, pages.way === 'up');
+
+            for (const animation of rig.animations) animation.currentTime = share * toEnd(rig.animations);
         },
 
         play() {
@@ -175,7 +232,7 @@ export function stageDive(pages: DivePages, settings: DiveSettings = currentSett
 
             const moving = rig.animations.filter((animation) => Number(animation.currentTime) > 0);
 
-            rate = -RUN_BACK_RATE;
+            rate = -RUN_BACK_RATE * settings.rate;
             isRunning = true;
 
             for (const animation of moving) {

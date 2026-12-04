@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from './settings.js';
 import { RUN_BACK_RATE, stageDive } from './play.js';
+import { STYLES } from './styles/index.js';
 
 interface FakeAnimation {
     id: string;
@@ -14,11 +15,19 @@ interface FakeAnimation {
     pause: ReturnType<typeof vi.fn>;
     play: ReturnType<typeof vi.fn>;
     cancel: ReturnType<typeof vi.fn>;
+    effect: { getComputedTiming: () => { endTime: number; progress: number } };
 }
 
 let animations: FakeAnimation[];
 
-function toFakeAnimation(element: Element): FakeAnimation {
+/** The easing the fakes report their progress through: the identity (no easing) unless a test sets one. */
+let curve: (share: number) => number = (share) => share;
+
+/**
+ * An animation of `endTime` ms: what a real one reports of its timing. Progress is `curve` of the time share; a reversed
+ * animation runs the share backwards first, as the spec's directed progress does, and then eases it.
+ */
+function toFakeAnimation(element: Element, endTime = 260, isReverse = false): FakeAnimation {
     let finish = () => {};
 
     let abort = () => {};
@@ -31,7 +40,27 @@ function toFakeAnimation(element: Element): FakeAnimation {
     // A real animation rejects `finished` when it is cancelled.
     finished.catch(() => undefined);
 
-    return { id: '', element, currentTime: 0, startTime: null, playbackRate: 1, finished, finish, pause: vi.fn(), play: vi.fn(), cancel: vi.fn(abort) };
+    const animation: FakeAnimation = {
+        id: '',
+        element,
+        currentTime: 0,
+        startTime: null,
+        playbackRate: 1,
+        finished,
+        finish,
+        pause: vi.fn(),
+        play: vi.fn(),
+        cancel: vi.fn(abort),
+        effect: {
+            getComputedTiming: () => {
+                const share = Math.min(1, Math.max(0, animation.currentTime / endTime));
+
+                return { endTime, progress: curve(isReverse ? 1 - share : share) };
+            },
+        },
+    };
+
+    return animation;
 }
 
 const FULL_PUSH_MS = 260 * 0.35;
@@ -45,14 +74,15 @@ const on = (element: Element) => animations.filter((animation) => animation.elem
 
 beforeEach(() => {
     animations = [];
+    curve = (share) => share;
     vi.stubGlobal('requestAnimationFrame', () => 1);
     // jsdom has no document timeline: the one a browser's frame clock reads as 5000 ms here.
     Object.defineProperty(document, 'timeline', { configurable: true, value: { currentTime: 5000 } });
     vi.stubGlobal('cancelAnimationFrame', () => undefined);
     Object.defineProperty(Element.prototype, 'animate', {
         configurable: true,
-        value(this: Element) {
-            const animation = toFakeAnimation(this);
+        value(this: Element, _keyframes: unknown, options: { duration: number; delay?: number; direction?: string }) {
+            const animation = toFakeAnimation(this, options.duration + (options.delay ?? 0), options.direction === 'reverse');
 
             animations.push(animation);
 
@@ -201,5 +231,217 @@ describe('stageDive', () => {
         staged.seek(1);
 
         expect(animations.every((animation) => animation.currentTime === 260 * 0.7)).toBe(true);
+    });
+});
+
+describe('seeking by the clock (swap and through)', () => {
+    it("is a share of the longest animation's end, a delay counted: through ends at inDelay + inMs", () => {
+        const staged = stageDive(toPages(), { ...DEFAULT_SETTINGS, style: 'through', outMs: 110, inDelay: 60, inMs: 240 });
+
+        staged.seek(1);
+
+        expect(animations.map((animation) => animation.id).sort()).toEqual(['dive:through:in', 'dive:through:out']);
+        expect(animations.every((animation) => animation.currentTime === 300 * 0.35)).toBe(true);
+    });
+
+    it('leaves swap on its duration', () => {
+        const staged = stageDive(toPages(), { ...DEFAULT_SETTINGS, duration: 320, followTo: 70 });
+
+        staged.seek(0.5);
+
+        expect(animations.every((animation) => animation.currentTime === 320 * 0.35)).toBe(true);
+    });
+});
+
+describe('seeking zoom by the move it has made (a share of the eased move, not of the time)', () => {
+    const zoom = { ...DEFAULT_SETTINGS, style: 'zoom', duration: 400 };
+
+    it('finds the time at which the lead has covered the share: a curve that starts slowly takes longer to get there', () => {
+        curve = (share) => share * share;
+
+        const staged = stageDive(toPages(), zoom);
+
+        staged.seek(1);
+
+        // 35% of the move is covered when the share of the time squared is .35.
+        for (const animation of animations) expect(animation.currentTime).toBeCloseTo(Math.sqrt(0.35) * 400, 1);
+
+        staged.seek(0.5);
+
+        for (const animation of animations) expect(animation.currentTime).toBeCloseTo(Math.sqrt(0.175) * 400, 1);
+    });
+
+    it('is the time share itself for a linear easing', () => {
+        const staged = stageDive(toPages(), zoom);
+
+        staged.seek(1);
+
+        for (const animation of animations) expect(animation.currentTime).toBeCloseTo(0.35 * 400, 1);
+    });
+
+    it('goes up over the move left of the progress, since the animations play in reverse', () => {
+        curve = (share) => share * share;
+
+        const staged = stageDive({ ...toPages(), way: 'up' }, { ...zoom, returnPct: 50 });
+
+        staged.seek(1);
+
+        // Reversed, the move covered is 1 - curve(1 - time share) = .35, so the time share is 1 - sqrt(.65) of 200 ms.
+        for (const animation of animations) expect(animation.currentTime).toBeCloseTo((1 - Math.sqrt(0.65)) * 200, 1);
+    });
+
+    it('does not go past either end of the move', () => {
+        const staged = stageDive(toPages(), { ...zoom, followTo: 100 });
+
+        staged.seek(5);
+        for (const animation of animations) expect(animation.currentTime).toBeCloseTo(400, 1);
+
+        staged.seek(-1);
+        for (const animation of animations) expect(animation.currentTime).toBeCloseTo(0, 1);
+    });
+});
+
+describe('playback speed', () => {
+    it('scales every animation of the dive, and the run back is 1.5 times that', () => {
+        const staged = stageDive(toPages(), { ...DEFAULT_SETTINGS, rate: 0.1 });
+
+        expect(animations.every((animation) => animation.playbackRate === 0.1)).toBe(true);
+
+        staged.seek(1);
+        staged.runBack();
+
+        expect(animations.every((animation) => animation.playbackRate === -0.15000000000000002)).toBe(true);
+    });
+
+    it('is carried onto the animations a restage builds', () => {
+        const staged = stageDive(toPages(), { ...DEFAULT_SETTINGS, rate: 0.25 });
+
+        staged.restage(document.createElement('div'));
+
+        expect(animations.slice(4).every((animation) => animation.playbackRate === 0.25)).toBe(true);
+    });
+});
+
+describe('which page is drawn in front', () => {
+    const zoom = { ...DEFAULT_SETTINGS, style: 'zoom' };
+
+    it('leaves swap alone: the old page stays over the new one', () => {
+        const pages = toPages();
+
+        stageDive(pages);
+
+        expect(pages.arriving.style.zIndex).toBe('');
+        expect(pages.arriving.style.position).toBe('');
+    });
+
+    it('raises the arriving live page over the copy of the old one going in, and puts it back when the dive ends', () => {
+        const pages = toPages();
+        const staged = stageDive(pages, zoom);
+
+        expect(pages.arriving.style.position).toBe('relative');
+        expect(pages.arriving.style.zIndex).toBe('11');
+
+        staged.end();
+
+        expect(pages.arriving.style.position).toBe('');
+        expect(pages.arriving.style.zIndex).toBe('');
+    });
+
+    it("raises the preview's box instead when the arriving page is a preview", () => {
+        const preview = document.createElement('div');
+        const page = document.createElement('div');
+
+        preview.setAttribute('data-dive-preview', '');
+        preview.append(page);
+
+        const staged = stageDive({ ...toPages(), arriving: page }, zoom);
+
+        expect(preview.style.zIndex).toBe('11');
+        expect(page.style.zIndex).toBe('');
+
+        staged.end();
+
+        expect(preview.style.zIndex).toBe('');
+    });
+
+    it('moves the raise to the live page when a restage swaps it for the preview, and puts the old one back', () => {
+        const preview = document.createElement('div');
+        const page = document.createElement('div');
+        const live = document.createElement('div');
+
+        preview.setAttribute('data-dive-preview', '');
+        preview.append(page);
+
+        const staged = stageDive({ ...toPages(), arriving: page }, zoom);
+
+        staged.restage(live);
+
+        expect(preview.style.zIndex).toBe('');
+        expect(live.style.zIndex).toBe('11');
+        expect(live.style.position).toBe('relative');
+
+        staged.end();
+
+        expect(live.style.zIndex).toBe('');
+    });
+
+    it('does not raise anything going up, where the page leaving is the child and is already the one in front', () => {
+        const pages = { ...toPages(), way: 'up' as const };
+
+        stageDive(pages, zoom);
+
+        expect(pages.arriving.style.zIndex).toBe('');
+        expect(pages.leaving.style.zIndex).toBe('');
+    });
+});
+
+describe('a style that adds elements and styles to the arriving page', () => {
+    const probe = 'probe';
+
+    beforeEach(() => {
+        STYLES[probe] = {
+            build(scene) {
+                const mark = document.createElement('i');
+
+                mark.setAttribute('data-probe', '');
+                scene.add(mark, scene.arriving);
+                scene.style(scene.arriving, { overflow: 'clip' });
+
+                return { animations: [scene.arriving.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 100 })] };
+            },
+        };
+    });
+
+    afterEach(() => {
+        Reflect.deleteProperty(STYLES, probe);
+    });
+
+    it('has them on the new arriving page after a restage, and none left on the one it replaced', () => {
+        const pages = toPages();
+        const live = document.createElement('div');
+        const staged = stageDive(pages, { ...DEFAULT_SETTINGS, style: probe });
+
+        expect(pages.arriving.querySelector('[data-probe]')).not.toBeNull();
+        expect(pages.arriving.style.overflow).toBe('clip');
+
+        staged.restage(live);
+
+        expect(pages.arriving.querySelector('[data-probe]')).toBeNull();
+        expect(pages.arriving.style.overflow).toBe('');
+        expect(live.querySelector('[data-probe]')).not.toBeNull();
+        expect(live.style.overflow).toBe('clip');
+    });
+
+    it('leaves nothing behind when the dive ends', () => {
+        const pages = toPages();
+        const live = document.createElement('div');
+        const staged = stageDive(pages, { ...DEFAULT_SETTINGS, style: probe });
+
+        staged.restage(live);
+        staged.end();
+
+        expect(live.querySelector('[data-probe]')).toBeNull();
+        expect(live.style.overflow).toBe('');
+        expect(live.getAttribute('style') ?? '').toBe('');
     });
 });

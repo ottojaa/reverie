@@ -12,11 +12,13 @@ import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, type MouseEvent } from 'react';
 import { useLatest } from '@/lib/browse/nav/useLatest';
 import { canDive, commitDive, holdDive, isArmed, noteNavigation, releaseDive, seekDive, startDive } from './controller';
+import type { DiveSettings } from './defaults';
 import { findScroller } from './freeze';
 import type { DiveWay } from './play';
 import { toFolderPreview, toParentScroll, toUpPreview } from './preview-target';
 import type { PreviewTarget } from './previewHost';
-import { followsPush } from './settings';
+import { currentSettings, followsPush } from './settings';
+import { stageSwell, type Swell } from './swell';
 
 /** A click on a folder's tile or row waits at most this long for its first page. */
 export const CLICK_WAIT_MS = 100;
@@ -36,11 +38,17 @@ export interface Dive {
     titlePush: PushHandlers | null;
 }
 
-/** A push that has begun: which way, over which folder, and whether the controller holds it yet (it waits for a cold page). */
+/**
+ * A push that has begun: which way, over which folder, the settings it plays (read once, when it began), and whether the
+ * controller holds it yet (it waits for a cold page). A push whose settings do not follow it holds no dive: the folder's
+ * tile swells instead.
+ */
 interface Intent {
     way: DiveWay;
+    settings: DiveSettings;
     folderId?: string;
     isHeld?: boolean;
+    swell?: Swell;
 }
 
 /** The page a push leads to, as a preview, and what to wait for when it is not on hand yet (a folder's first page). */
@@ -119,11 +127,11 @@ export function useDive({ section, kind }: { section: FolderWithChildren | null;
         const go = (way: DiveWay, folderId: string | undefined) => (way === 'in' && folderId ? () => goIn(folderId) : goUp);
 
         const toIntent = (push: Push): Intent | null => {
-            if (push.direction === 'out') return up ? { way: 'up' } : null;
+            if (push.direction === 'out') return up ? { way: 'up', settings: currentSettings() } : null;
 
             const folderId = toFolderUnder(push);
 
-            return folderId ? { way: 'in', folderId } : null;
+            return folderId ? { way: 'in', folderId, settings: currentSettings() } : null;
         };
 
         const toDestination = (next: Intent): Destination => {
@@ -155,16 +163,18 @@ export function useDive({ section, kind }: { section: FolderWithChildren | null;
         };
 
         const hold = (next: Intent, preview: PreviewTarget | null) => {
-            next.isHeld = holdDive(next.way, { folderId: next.folderId, preview: preview ?? undefined });
+            next.isHeld = holdDive(next.way, { settings: next.settings, folderId: next.folderId, preview: preview ?? undefined });
 
             if (!next.isHeld && intent.current === next) intent.current = null;
         };
 
         // A cold page is waited for with the old page at rest (as a click does), then the push begins where the fingers are.
         const begin = (next: Intent) => {
-            const destination = followsPush() ? toDestination(next) : { preview: null };
-
             intent.current = next;
+
+            if (!followsPush(next.settings)) return swell(next);
+
+            const destination = toDestination(next);
 
             if (!destination.fetchFirst) return hold(next, destination.preview);
 
@@ -176,12 +186,34 @@ export function useDive({ section, kind }: { section: FolderWithChildren | null;
             });
         };
 
+        // The dive does not follow the push: the folder's tile swells going in, and going up nothing moves.
+        const swell = (next: Intent) => {
+            const tile = next.way === 'in' && next.folderId ? document.querySelector<HTMLElement>(`[data-folder-id="${CSS.escape(next.folderId)}"]`) : null;
+
+            if (tile) next.swell = stageSwell(tile);
+        };
+
+        // A push whose dive did not follow it ends as a click does: the first page is waited for briefly, then the dive plays from its start.
+        const open = (chosen: Intent) => {
+            const navigateTo = go(chosen.way, chosen.folderId);
+            const ready = toDestination(chosen).fetchFirst?.() ?? Promise.resolve();
+
+            void waitUpTo(ready, CLICK_WAIT_MS).then(() => {
+                if (!startDive(chosen.way, navigateTo, chosen.folderId, chosen.settings)) navigateTo();
+            });
+        };
+
+        const dropIntent = () => {
+            intent.current?.swell?.release();
+            intent.current = null;
+        };
+
         const onProgress: PushHandlers['onProgress'] = (progress, push) => {
             const next = toIntent(push);
 
             if (intent.current && intent.current.way !== next?.way) {
                 releaseDive();
-                intent.current = null;
+                dropIntent();
             }
 
             if (!next) return;
@@ -191,23 +223,28 @@ export function useDive({ section, kind }: { section: FolderWithChildren | null;
             if (!intent.current) begin(next);
 
             if (intent.current?.isHeld) seekDive(progress);
+
+            intent.current?.swell?.to(progress);
         };
 
         const onCommit: PushHandlers['onCommit'] = (push) => {
             const chosen = intent.current ?? toIntent(push);
 
-            intent.current = null;
+            dropIntent();
 
             if (!chosen) return releaseDive();
 
+            // The dive did not follow the push: it plays from its start, as after a click.
+            if (!followsPush(chosen.settings)) return open(chosen);
+
             // Pushed through before a cold page came: nothing was held, so the dive begins at the commit, from rest, on the live page.
-            if (!chosen.isHeld) holdDive(chosen.way, { folderId: chosen.folderId });
+            if (!chosen.isHeld) holdDive(chosen.way, { settings: chosen.settings, folderId: chosen.folderId });
 
             commitDive(go(chosen.way, chosen.folderId));
         };
 
         const onCancel = () => {
-            intent.current = null;
+            dropIntent();
             releaseDive();
         };
 
@@ -224,12 +261,13 @@ export function useDive({ section, kind }: { section: FolderWithChildren | null;
                 isClicking.current = true;
                 selection.current?.clear();
 
+                const settings = currentSettings();
                 const ready = target.locked ? Promise.resolve() : prefetch(target.id, kind);
 
                 void waitUpTo(ready, CLICK_WAIT_MS).then(() => {
                     isClicking.current = false;
 
-                    if (!startDive('in', () => goIn(target.id), target.id)) goIn(target.id);
+                    if (!startDive('in', () => goIn(target.id), target.id, settings)) goIn(target.id);
                 });
             },
         };

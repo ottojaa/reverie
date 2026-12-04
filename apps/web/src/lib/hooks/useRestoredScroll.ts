@@ -14,10 +14,11 @@ import { useEffect } from 'react';
  */
 export function useRestoredScroll(restore: boolean): number | undefined {
     const preview = usePreview();
+    // Always called, so the hooks run in the same order whether or not there is a preview. A preview opens at the offset it
+    // was given and reads nothing of the router's: `restore` is false for it, so the router's effect stays idle.
+    const offset = useRouterRestoredScroll(restore && !preview);
 
-    // A preview opens at the offset it was given and reads nothing of the router's. `preview` never changes for a mounted
-    // component (it is the context of its ancestors), so the hooks below are called in the same order every render.
-    return preview ? preview.scrollTop : useRouterRestoredScroll(restore);
+    return preview ? preview.scrollTop : offset;
 }
 
 function useRouterRestoredScroll(restore: boolean): number | undefined {

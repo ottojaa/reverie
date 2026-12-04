@@ -1,9 +1,11 @@
 import { createCatchUp, type CatchUp } from './catchUp.js';
+import type { DiveSettings } from './defaults.js';
 import { findScroller, freezePage } from './freeze.js';
+import { waitForPage } from './handOver.js';
 import { holdLive, holdWithPreview, toPlaceholder, type HoldTarget, type Session } from './hold.js';
 import { stageDive, type DiveWay } from './play.js';
 import { freezePreview, hidePreview } from './previewHost.js';
-import { followsPush } from './settings.js';
+import { currentSettings } from './settings.js';
 
 export type { HoldTarget } from './hold.js';
 
@@ -70,6 +72,45 @@ function land(current: Session, arriving: HTMLElement): void {
 
     if (scroller && current.way === 'up' && current.scrollTop !== undefined) scroller.scrollTop = current.scrollTop;
 
+    if (!current.hasPreview || !scroller) return takeOver(current, arriving);
+
+    waitForReady(current, arriving, scroller);
+}
+
+/**
+ * The live page takes over from the preview once its pictures are there: until then it is transparent and takes no pointer
+ * (the copy over it takes none either, so a click would land on tiles nobody can see), and the dive goes on on the still
+ * copy. If the dive has finished by then, the copy stays at its last frame, which already looks like the page.
+ */
+function waitForReady(current: Session, arriving: HTMLElement, scroller: HTMLElement): void {
+    const before = { opacity: arriving.style.opacity, pointerEvents: arriving.style.pointerEvents };
+    const wait = waitForPage(arriving, scroller);
+
+    const putBack = () => {
+        current.cancelHandOver = undefined;
+        arriving.style.opacity = before.opacity;
+        arriving.style.pointerEvents = before.pointerEvents;
+    };
+
+    arriving.style.opacity = '0';
+    arriving.style.pointerEvents = 'none';
+
+    current.cancelHandOver = () => {
+        wait.cancel();
+        putBack();
+    };
+
+    void wait.done.then((how) => {
+        if (session !== current || !current.cancelHandOver) return;
+
+        performance.mark(`dive:hand-over:${how}`);
+        putBack();
+        takeOver(current, arriving);
+    });
+}
+
+/** Moves the dive onto the live page and puts the preview away. */
+function takeOver(current: Session, arriving: HTMLElement): void {
     current.ghost?.reclip(arriving);
     current.staged.restage(arriving);
 
@@ -84,6 +125,7 @@ function land(current: Session, arriving: HTMLElement): void {
 function teardown(current: Session): void {
     clearTimeout(current.guard);
     cancelAnimationFrame(current.frame);
+    current.cancelHandOver?.();
     current.unblock?.();
     current.staged.end();
     current.ghost?.remove();
@@ -115,7 +157,7 @@ function finishRunBack(): void {
 }
 
 /** The copy of the old page, with the dive staged on it and a stand-in for the new page, waiting for the navigation. */
-function arm(way: DiveWay, from: HTMLElement, folderId: string | undefined, progress: number): void {
+function arm(way: DiveWay, from: HTMLElement, folderId: string | undefined, progress: number, settings: DiveSettings): void {
     const scroller = findScroller();
 
     if (!scroller) return;
@@ -123,13 +165,14 @@ function arm(way: DiveWay, from: HTMLElement, folderId: string | undefined, prog
     const ghost = freezePage(from, scroller);
     // The copy takes its place at the frame the old page was at, and waits there until the new page has mounted: the
     // router renders in a transition, so frames are painted in between, and they must not show the old page afresh.
-    const staged = stageDive({ way, leaving: ghost.box, arriving: toPlaceholder(), folderId });
+    const staged = stageDive({ way, leaving: ghost.box, arriving: toPlaceholder(), folderId }, settings);
 
     staged.seek(progress);
 
     const next: Session = {
         way,
         folderId,
+        settings,
         from,
         ghost,
         staged,
@@ -148,26 +191,24 @@ function arm(way: DiveWay, from: HTMLElement, folderId: string | undefined, prog
 }
 
 /** A click opens the folder with a dive: freeze the page, then `go` starts the navigation. False when it cannot. */
-export function startDive(way: DiveWay, go: () => void, folderId?: string): boolean {
+export function startDive(way: DiveWay, go: () => void, folderId: string | undefined, settings: DiveSettings): boolean {
     if (!page || !canDive()) return false;
 
     endDive();
-    arm(way, page, folderId, 0);
+    arm(way, page, folderId, 0, settings);
     markOwnNavigation();
     go();
 
     return true;
 }
 
-/** A push begins. With `target.preview` (and settings that follow the push) the new page is under it from the first frame. */
-export function holdDive(way: DiveWay, target: HoldTarget = {}): boolean {
+/** A push begins. With `target.preview` the new page is under it from the first frame. */
+export function holdDive(way: DiveWay, target: HoldTarget): boolean {
     if (session || !page || !canDive()) return false;
 
     finishRunBack();
 
-    const preview = followsPush() ? target.preview : undefined;
-
-    session = (preview && holdWithPreview(way, page, target, preview)) || holdLive(way, page, target);
+    session = (target.preview && holdWithPreview(way, page, target, target.preview)) || holdLive(way, page, target);
 
     return true;
 }
@@ -268,7 +309,7 @@ function freezeLivePage(current: Session): void {
     current.ghost = freezePage(current.from, scroller);
     current.from.style.visibility = 'hidden';
     current.hidden = { element: current.from, property: 'visibility' };
-    current.staged = stageDive({ way: current.way, leaving: current.ghost.box, arriving: toPlaceholder(), folderId: current.folderId });
+    current.staged = stageDive({ way: current.way, leaving: current.ghost.box, arriving: toPlaceholder(), folderId: current.folderId }, current.settings);
     current.staged.seek(current.progress);
 }
 
@@ -289,5 +330,5 @@ export function noteNavigation(isBackToDive: boolean, folderId?: string): void {
 
     if (!isBackToDive || !page || !canDive()) return;
 
-    arm('up', page, folderId, 0);
+    arm('up', page, folderId, 0, currentSettings());
 }
