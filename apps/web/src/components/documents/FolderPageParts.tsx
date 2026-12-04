@@ -22,13 +22,15 @@ import { ZoomSlider } from './ZoomSlider';
 interface HeaderProps {
     data: FolderPageData;
     kind: BrowseKind;
-    titleRef: Ref<HTMLDivElement>;
+    titleRef?: Ref<HTMLDivElement>;
     onFilterChange(next: BrowseKind): void;
     onLayoutChange(next: BrowseLayout): void;
+    /** Drawn only to take its height (a dive's preview): the same controls, so the right-hand side wraps where the live one does. */
+    isMeasure?: boolean;
 }
 
 /** The folder page's header: title, then the filter, zoom, layout switch and the folder's own buttons. */
-export function FolderPageHeader({ data, kind, titleRef, onFilterChange, onLayoutChange }: HeaderProps) {
+export function FolderPageHeader({ data, kind, titleRef, onFilterChange, onLayoutChange, isMeasure }: HeaderProps) {
     const { section, isLibrary, isLocked, summary, zoom, layout, folderId, isLoading } = data;
 
     return (
@@ -37,12 +39,13 @@ export function FolderPageHeader({ data, kind, titleRef, onFilterChange, onLayou
             title={isLibrary ? 'All Documents' : undefined}
             isLocked={isLocked}
             keepControlsBeside
+            isMeasure={isMeasure}
             titleAction={section && <EditFolderButton section={section} />}
             titleRef={titleRef}
             subtitle={toPageSubtitle({ section, isLocked, summary: summary.data })}
         >
-            {/* Leftmost of the right-aligned group, so its coming and going moves nothing. */}
-            {folderId && <FolderProcessingBadge folderId={folderId} visible={!isLoading} />}
+            {/* Leftmost of the right-aligned group, so its coming and going moves nothing. A measure header has none: it would only ask for the processing list. */}
+            {folderId && !isMeasure && <FolderProcessingBadge folderId={folderId} visible={!isLoading} />}
             {!isLocked && (
                 <>
                     <KindFilter kind={kind} summary={summary.data} onChange={onFilterChange} />

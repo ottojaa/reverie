@@ -14,7 +14,7 @@ import { SKELETON_DELAY_MS } from './BrowseFrame';
  * the state derived from it, no behaviour (no gestures, navigation or prompts), so the page and its preview under a
  * push both run it.
  */
-export function useFolderPageData(sectionId: string | undefined, kind: BrowseKind) {
+export function useFolderPageData(sectionId: string | undefined, kind: BrowseKind, { isSummaryWatched = true } = {}) {
     const section = useCurrentSection(sectionId);
     const { data: tree } = useSections();
     const folderId = sectionId ?? null;
@@ -28,7 +28,7 @@ export function useFolderPageData(sectionId: string | undefined, kind: BrowseKin
     });
     const zoom = useZoom(layout);
     const isLocked = isFolderLockedError(error);
-    const summary = useDocumentSummary(folderId, !isLocked);
+    const summary = useDocumentSummary(folderId, !isLocked, isSummaryWatched);
     // Memoized: a new array on every render (each selection click) would rebuild every row below.
     const documents = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data]);
     const showSkeleton = useDelayedFlag(isLoading, SKELETON_DELAY_MS);

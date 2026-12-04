@@ -6,7 +6,6 @@ function toShare(percent: number): number {
     return Math.min(1, Math.max(0, percent / 100));
 }
 
-/** The old page grows a little and fades out, the new page starts a little small and settles to full size. */
 /** One keyframe of the two properties a dive animates (assignable to the DOM's `Keyframe`). */
 type Frame = {
     opacity?: number;
@@ -23,6 +22,7 @@ type Timing = {
     direction: 'normal' | 'reverse';
 };
 
+/** The old page grows a little and fades out, the new page starts a little small and settles to full size. */
 function build(scene: DiveScene, s: DiveSettings): { animations: Animation[]; lead: Animation } {
     const oldBy = toShare(s.oldBy);
     const inFrom = toShare(s.inFrom);

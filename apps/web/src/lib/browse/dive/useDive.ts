@@ -200,8 +200,8 @@ export function useDive({ section, kind }: { section: FolderWithChildren | null;
 
             if (!chosen) return releaseDive();
 
-            // Pushed through before a cold page came: the live page moves for what is left, and the page comes at the commit.
-            if (!chosen.isHeld && holdDive(chosen.way, { folderId: chosen.folderId })) seekDive(latest.current, true);
+            // Pushed through before a cold page came: nothing was held, so the dive begins at the commit, from rest, on the live page.
+            if (!chosen.isHeld) holdDive(chosen.way, { folderId: chosen.folderId });
 
             commitDive(go(chosen.way, chosen.folderId));
         };
