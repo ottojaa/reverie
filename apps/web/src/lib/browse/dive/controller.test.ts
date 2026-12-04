@@ -14,6 +14,9 @@ interface FakeAnimation {
 
 type Controller = typeof import('./controller.js');
 
+/** What the preview host is told to show, and whether it can (a page that is not cached has nothing to show). */
+const host = { canShow: true, shown: 0 };
+
 const ARMED_GUARD_MS = 500;
 
 let animations: FakeAnimation[];
@@ -44,6 +47,10 @@ function addPage(label: string): HTMLElement {
     return page;
 }
 
+function previews(): Element[] {
+    return Array.from(document.querySelectorAll('[data-dive-preview]'));
+}
+
 function ghosts(): Element[] {
     return Array.from(document.querySelectorAll('[data-dive-ghost]'));
 }
@@ -68,8 +75,25 @@ async function setup(): Promise<{ controller: Controller; oldPage: HTMLElement }
     vi.resetModules();
 
     const controller = await import('./controller.js');
+    const { registerPreviewHost } = await import('./previewHost.js');
     const oldPage = addPage('old');
 
+    registerPreviewHost({
+        show() {
+            if (!host.canShow) return null;
+
+            const clip = document.createElement('div');
+            const content = document.createElement('div');
+
+            clip.dataset.divePreview = '';
+            clip.append(content);
+            document.body.append(clip);
+            host.shown += 1;
+
+            return content;
+        },
+        hide: () => previews().forEach((preview) => preview.remove()),
+    });
     controller.registerPage(oldPage);
 
     return { controller, oldPage };
@@ -79,6 +103,8 @@ beforeEach(() => {
     vi.useFakeTimers();
     animations = [];
     animated = [];
+    host.canShow = true;
+    host.shown = 0;
     finishAll = () => undefined;
     scroller = document.createElement('div');
     scroller.id = SCROLLER_ID;
@@ -192,9 +218,127 @@ describe('the dive never touches the page header', () => {
         expect(copy?.textContent).toBe('old');
         expect(animated.length).toBeGreaterThan(0);
 
-        for (const target of animated) {
+        // The stand-in for a page that has not mounted yet is animated too, but it is never in the document.
+        for (const target of animated.filter((element) => element.isConnected)) {
             expect([content, next.content].includes(target as HTMLElement) || copy?.contains(target)).toBe(true);
             expect(header.contains(target) || next.header.contains(target)).toBe(false);
         }
+    });
+});
+
+describe('a push with a preview puts everything away', () => {
+    const push = async () => {
+        const { controller, oldPage } = await setup();
+
+        expect(controller.holdDive('in', { preview: { kind: 'dashboard', scrollTop: 0 } })).toBe(true);
+        controller.seekDive(0.5);
+
+        return { controller, oldPage };
+    };
+
+    it('shows the old page as a copy, the preview under it, and hides the live page while held', async () => {
+        const { oldPage } = await push();
+
+        expect(ghosts()).toHaveLength(1);
+        expect(previews()).toHaveLength(1);
+        expect(oldPage.style.opacity).toBe('0');
+    });
+
+    it('takes no clicks on the hidden live page while held, but clicks elsewhere reach their targets', async () => {
+        const { oldPage } = await push();
+        const inside = vi.fn();
+        const outside = vi.fn();
+        const sidebar = document.createElement('button');
+        const tile = document.createElement('button');
+
+        document.body.append(sidebar);
+        oldPage.append(tile);
+        sidebar.addEventListener('click', outside);
+        tile.addEventListener('click', inside);
+
+        tile.click();
+        sidebar.click();
+
+        expect(inside).not.toHaveBeenCalled();
+        expect(outside).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves nothing behind when let go early: no copy, no preview, no inline style on the page', async () => {
+        const { controller, oldPage } = await push();
+
+        controller.releaseDive();
+        finishAll();
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(ghosts()).toHaveLength(0);
+        expect(previews()).toHaveLength(0);
+        expect(oldPage.style.opacity).toBe('');
+        expect(animations.every((animation) => vi.mocked(animation.cancel).mock.calls.length > 0)).toBe(true);
+
+        oldPage.click();
+        expect(controller.isArmed()).toBe(false);
+    });
+
+    it('hands over to the live page when it mounts: the preview is gone at once, the copy when the dive ends', async () => {
+        const { controller, oldPage } = await push();
+        const go = vi.fn();
+
+        controller.commitDive(go);
+        expect(go).toHaveBeenCalledTimes(1);
+        expect(previews()).toHaveLength(1);
+
+        controller.registerPage(addPage('new'));
+
+        expect(previews()).toHaveLength(0);
+        expect(ghosts()).toHaveLength(1);
+
+        finishAll();
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(ghosts()).toHaveLength(0);
+        expect(oldPage.style.opacity).toBe('');
+        expect(controller.isArmed()).toBe(false);
+    });
+
+    it('leaves nothing behind when something else ends the dive mid-push', async () => {
+        const { controller, oldPage } = await push();
+
+        controller.endDive();
+
+        expect(ghosts()).toHaveLength(0);
+        expect(previews()).toHaveLength(0);
+        expect(oldPage.style.opacity).toBe('');
+    });
+
+    it('ends the dive when a navigation it did not start comes mid-push', async () => {
+        const { controller } = await push();
+
+        controller.noteNavigation(false);
+
+        expect(ghosts()).toHaveLength(0);
+        expect(previews()).toHaveLength(0);
+    });
+
+    it('puts the preview away when a committed push never gets its page', async () => {
+        const { controller } = await push();
+
+        controller.commitDive(vi.fn());
+        await vi.advanceTimersByTimeAsync(ARMED_GUARD_MS);
+
+        expect(previews()).toHaveLength(0);
+        expect(ghosts()).toHaveLength(0);
+    });
+
+    it('moves the live page itself when there is nothing to show: no preview, no copy, the page not hidden', async () => {
+        host.canShow = false;
+
+        const { controller, oldPage } = await setup();
+
+        expect(controller.holdDive('in', { preview: { kind: 'dashboard', scrollTop: 0 } })).toBe(true);
+        expect(host.shown).toBe(0);
+        expect(previews()).toHaveLength(0);
+        expect(ghosts()).toHaveLength(0);
+        expect(oldPage.style.opacity).toBe('');
+        expect(animated).toContain(oldPage);
     });
 });

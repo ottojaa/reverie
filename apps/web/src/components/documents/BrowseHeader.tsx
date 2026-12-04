@@ -20,6 +20,8 @@ interface BrowseHeaderProps {
     back?: ReactNode;
     /** Keeps the right-hand side on the title's row, however long the description: the description wraps instead. */
     keepControlsBeside?: boolean;
+    /** Drawn only to take its height (a dive's preview): the title is not a heading, so the page has just the one. */
+    isMeasure?: boolean;
     /** The title block (name, description, count line), for a gesture over it to act on. */
     titleRef?: Ref<HTMLDivElement>;
     /** The right-hand side: the folder's actions, or the layout switch. */
@@ -27,16 +29,18 @@ interface BrowseHeaderProps {
 }
 
 /** Title and subtitle on the left, whatever the view offers on the right. */
-export function BrowseHeader({ section, title, isLocked, subtitle, back, keepControlsBeside, titleRef, children }: BrowseHeaderProps) {
+export function BrowseHeader({ section, title, isLocked, subtitle, back, keepControlsBeside, isMeasure, titleRef, children }: BrowseHeaderProps) {
+    const Title = isMeasure ? 'div' : 'h1';
+
     return (
         <div className="mb-1 flex flex-wrap items-end justify-between gap-4">
             <div className={cn('flex min-w-0 items-center gap-3', keepControlsBeside && 'flex-1 basis-80')}>
                 {back}
                 <div ref={titleRef} className="min-w-0">
-                    <h1 className="flex items-center gap-2 text-[28px] font-semibold leading-[34px] tracking-tight">
+                    <Title className="flex items-center gap-2 text-[28px] font-semibold leading-[34px] tracking-tight">
                         {!title && section?.emoji && <SectionIcon value={section.emoji} className="size-7" />}
                         {title ?? section?.name ?? (isLocked ? 'Locked folder' : 'My Files')}
-                    </h1>
+                    </Title>
                     {!title && section?.description && <p className="mt-1 text-sm text-muted-foreground">{section.description}</p>}
                     <p className="mt-0.5 min-h-5 text-sm text-primary">{subtitle}</p>
                 </div>

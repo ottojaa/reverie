@@ -30,7 +30,7 @@ interface Box {
  * says, and the dive's origin and its copy need the place the content sits at rest. It is the offset parent's box plus
  * the element's own offset; without an offset parent (a detached or hidden element) it is the plain rect.
  */
-function toRestingBox(element: HTMLElement): Box {
+export function toRestingBox(element: HTMLElement): Box {
     const host = element.offsetParent;
 
     if (!(host instanceof HTMLElement)) return element.getBoundingClientRect();
@@ -41,7 +41,7 @@ function toRestingBox(element: HTMLElement): Box {
 }
 
 /** The scroller's visible area, in viewport pixels. */
-function toVisibleArea(scroller: HTMLElement): { left: number; top: number; width: number; height: number } {
+export function toVisibleArea(scroller: HTMLElement): { left: number; top: number; width: number; height: number } {
     const view = scroller.getBoundingClientRect();
 
     return { left: view.left + scroller.clientLeft, top: view.top + scroller.clientTop, width: scroller.clientWidth, height: scroller.clientHeight };
@@ -59,13 +59,36 @@ function toClipTop(page: HTMLElement, area: { top: number; height: number }): nu
     return Math.min(Math.max(header.getBoundingClientRect().bottom, area.top), area.top + area.height);
 }
 
-/** Puts the clip over the visible area under `page`'s header, and the box where the visible area itself is within it. */
-function place(clip: HTMLElement, box: HTMLElement, page: HTMLElement, scroller: HTMLElement): void {
+/** Where the clip sits (viewport pixels) and where, inside it, the visible area itself is. */
+export interface ClipGeometry {
+    clip: { left: number; top: number; width: number; height: number };
+    box: { top: number; width: number; height: number };
+}
+
+/** The clip over the visible area under `page`'s header, and the box where the visible area itself is within it. */
+export function toClipGeometry(page: HTMLElement, scroller: HTMLElement): ClipGeometry {
     const area = toVisibleArea(scroller);
     const clipTop = toClipTop(page, area);
 
-    Object.assign(clip.style, { left: `${area.left}px`, top: `${clipTop}px`, width: `${area.width}px`, height: `${area.top + area.height - clipTop}px` });
-    Object.assign(box.style, { top: `${area.top - clipTop}px`, width: `${area.width}px`, height: `${area.height}px` });
+    return {
+        clip: { left: area.left, top: clipTop, width: area.width, height: area.top + area.height - clipTop },
+        box: { top: area.top - clipTop, width: area.width, height: area.height },
+    };
+}
+
+/** Puts `clip` and `box` where `toClipGeometry` says. */
+export function placeClip(clip: HTMLElement, box: HTMLElement, geometry: ClipGeometry): void {
+    Object.assign(clip.style, {
+        left: `${geometry.clip.left}px`,
+        top: `${geometry.clip.top}px`,
+        width: `${geometry.clip.width}px`,
+        height: `${geometry.clip.height}px`,
+    });
+    Object.assign(box.style, { top: `${geometry.box.top}px`, width: `${geometry.box.width}px`, height: `${geometry.box.height}px` });
+}
+
+function place(clip: HTMLElement, box: HTMLElement, page: HTMLElement, scroller: HTMLElement): void {
+    placeClip(clip, box, toClipGeometry(page, scroller));
 }
 
 /**

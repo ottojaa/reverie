@@ -10,6 +10,7 @@ import type { Zoom } from '@/lib/browse/zoom/useZoom';
 import { useZoomAnchor } from '@/lib/browse/zoom/useZoomAnchor';
 import { cellWidthOf, GAP_BY_LOOK, rowHeightOf } from '@/lib/browse/zoom/zoom-steps';
 import { useFetchNearEnd } from '@/lib/hooks/useFetchNearEnd';
+import { usePreview } from '@/lib/browse/dive/preview-context';
 import { useRestoredScroll } from '@/lib/hooks/useRestoredScroll';
 import { useScrollContainer } from '@/lib/ScrollContainerContext';
 import { useUpload } from '@/lib/upload';
@@ -38,6 +39,7 @@ interface DocumentGridProps {
 
 export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScroll = true, layout = 'cards', switchOrigins, zoom }: DocumentGridProps) {
     const scrollContainerRef = useScrollContainer();
+    const isPreview = usePreview() !== null;
     const gridRef = useRef<HTMLDivElement>(null);
     const { recentlyCompletedDocumentIds, markPulseComplete } = useUpload();
     const [pulsingIds, setPulsingIds] = useState<Set<string>>(new Set());
@@ -184,7 +186,8 @@ export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScr
         virtualizer.measure();
     }, [virtualizer, gridWidth, layout]);
 
-    useZoomAnchor({ isZoomed: zoom !== undefined, stepKey: `${columns}:${rowGap}:${look}`, rows, virtualizer, scrollerRef: scrollContainerRef });
+    // A preview takes no zoom step's record: that belongs to the live page the gesture is over.
+    useZoomAnchor({ isZoomed: zoom !== undefined && !isPreview, stepKey: `${columns}:${rowGap}:${look}`, rows, virtualizer, scrollerRef: scrollContainerRef });
 
     // --- Infinite scroll trigger ---
 

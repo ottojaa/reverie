@@ -4,12 +4,19 @@ import { usePrefetchFolder } from '@/lib/browse/dive/usePrefetchFolder';
 import { waitUpTo } from '@/lib/browse/dive/wait';
 import type { Push, PushHandlers } from '@/lib/gestures/push';
 import { useSelectionOptional } from '@/lib/selection';
+import { useSections } from '@/lib/sections';
+import { findFolder } from '@/lib/folders/tree';
 import type { FolderWithChildren } from '@reverie/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, type MouseEvent } from 'react';
 import { useLatest } from '@/lib/browse/nav/useLatest';
 import { canDive, commitDive, holdDive, isArmed, noteNavigation, releaseDive, seekDive, startDive } from './controller';
-import type { DiveWay } from './swap';
+import { findScroller } from './freeze';
+import type { DiveWay } from './play';
+import { toFolderPreview, toParentScroll, toUpPreview } from './preview-target';
+import type { PreviewTarget } from './previewHost';
+import { followsPush } from './settings';
 
 /** A click on a folder's tile or row waits at most this long for its first page. */
 export const CLICK_WAIT_MS = 100;
@@ -29,9 +36,17 @@ export interface Dive {
     titlePush: PushHandlers | null;
 }
 
+/** A push that has begun: which way, over which folder, and whether the controller holds it yet (it waits for a cold page). */
 interface Intent {
     way: DiveWay;
     folderId?: string;
+    isHeld?: boolean;
+}
+
+/** The page a push leads to, as a preview, and what to wait for when it is not on hand yet (a folder's first page). */
+interface Destination {
+    preview: PreviewTarget | null;
+    fetchFirst?: () => Promise<unknown>;
 }
 
 function isPlainClick(event: MouseEvent): boolean {
@@ -55,16 +70,19 @@ export function useDive({ section, kind }: { section: FolderWithChildren | null;
     // Read when needed, never a dependency: a selection click must not rebuild every tile's handlers.
     const selection = useLatest(useSelectionOptional());
     const prefetch = usePrefetchFolder();
+    const queryClient = useQueryClient();
+    const { data: tree } = useSections();
     const intent = useRef<Intent | null>(null);
+    const latest = useRef(0);
     const isClicking = useRef(false);
     const up = useMemo(() => toUpTarget(section, kind), [section, kind]);
 
     useEffect(
         () =>
             router.subscribe('onBeforeNavigate', (event) => {
-                noteNavigation(isBackToDivePage(event.fromLocation?.state, event.toLocation.state));
+                noteNavigation(isBackToDivePage(event.fromLocation?.state, event.toLocation.state), section?.id);
             }),
-        [router],
+        [router, section?.id],
     );
 
     return useMemo(() => {
@@ -76,7 +94,15 @@ export function useDive({ section, kind }: { section: FolderWithChildren | null;
 
         const goIn = (folderId: string) => {
             selection.current?.clear();
-            void navigate({ to: '/browse/$sectionId', params: { sectionId: folderId }, search: toKindSearch(kind), state: { diveFrom: { kind } } });
+            // The parent's scroll position goes with the entry: going up shows the parent there, under the push.
+            const parentScroll = findScroller()?.scrollTop ?? 0;
+
+            void navigate({
+                to: '/browse/$sectionId',
+                params: { sectionId: folderId },
+                search: toKindSearch(kind),
+                state: { diveFrom: { kind, parentScroll } },
+            });
         };
 
         const goUp = () => {
@@ -100,6 +126,56 @@ export function useDive({ section, kind }: { section: FolderWithChildren | null;
             return folderId ? { way: 'in', folderId } : null;
         };
 
+        const toDestination = (next: Intent): Destination => {
+            if (next.way === 'up') return toUpDestination();
+
+            const target = findFolder(tree ?? [], next.folderId);
+
+            // A locked folder, or one the tree does not know: no preview, and nothing to wait for.
+            if (!target || target.locked) return { preview: null };
+
+            const preview = toFolderPreview(queryClient, tree, target.id, kind, 0);
+
+            return preview ? { preview } : { preview: null, fetchFirst: () => prefetch(target.id, kind) };
+        };
+
+        const toUpDestination = (): Destination => {
+            const scroll = toParentScroll(router.state.location.state, kind);
+
+            if (!up || scroll === null) return { preview: null };
+
+            const preview = toUpPreview(queryClient, tree, up, kind, scroll);
+
+            const parent = up.folderId;
+
+            // The library itself (the dashboard, or a filtered list) has no first page to fetch ahead.
+            if (preview || parent === null) return { preview };
+
+            return { preview: null, fetchFirst: () => prefetch(parent, kind) };
+        };
+
+        const hold = (next: Intent, preview: PreviewTarget | null) => {
+            next.isHeld = holdDive(next.way, { folderId: next.folderId, preview: preview ?? undefined });
+
+            if (!next.isHeld && intent.current === next) intent.current = null;
+        };
+
+        // A cold page is waited for with the old page at rest (as a click does), then the push begins where the fingers are.
+        const begin = (next: Intent) => {
+            const destination = followsPush() ? toDestination(next) : { preview: null };
+
+            intent.current = next;
+
+            if (!destination.fetchFirst) return hold(next, destination.preview);
+
+            void waitUpTo(destination.fetchFirst(), CLICK_WAIT_MS).then(() => {
+                if (intent.current !== next || next.isHeld) return;
+
+                hold(next, toDestination(next).preview);
+                seekDive(latest.current);
+            });
+        };
+
         const onProgress: PushHandlers['onProgress'] = (progress, push) => {
             const next = toIntent(push);
 
@@ -110,13 +186,11 @@ export function useDive({ section, kind }: { section: FolderWithChildren | null;
 
             if (!next) return;
 
-            if (!intent.current && holdDive(next.way)) {
-                intent.current = next;
+            latest.current = progress;
 
-                if (next.folderId) void prefetch(next.folderId, kind);
-            }
+            if (!intent.current) begin(next);
 
-            seekDive(progress);
+            if (intent.current?.isHeld) seekDive(progress);
         };
 
         const onCommit: PushHandlers['onCommit'] = (push) => {
@@ -125,6 +199,9 @@ export function useDive({ section, kind }: { section: FolderWithChildren | null;
             intent.current = null;
 
             if (!chosen) return releaseDive();
+
+            // Pushed through before a cold page came: the live page moves for what is left, and the page comes at the commit.
+            if (!chosen.isHeld && holdDive(chosen.way, { folderId: chosen.folderId })) seekDive(latest.current);
 
             commitDive(go(chosen.way, chosen.folderId));
         };
@@ -152,12 +229,12 @@ export function useDive({ section, kind }: { section: FolderWithChildren | null;
                 void waitUpTo(ready, CLICK_WAIT_MS).then(() => {
                     isClicking.current = false;
 
-                    if (!startDive('in', () => goIn(target.id))) goIn(target.id);
+                    if (!startDive('in', () => goIn(target.id), target.id)) goIn(target.id);
                 });
             },
         };
         const handlers = { onProgress, onCommit, onCancel };
 
         return { folder, foldersPush: handlers, titlePush: up ? { onProgress, onCommit, onCancel } : null };
-    }, [kind, navigate, prefetch, router, selection, up]);
+    }, [kind, navigate, prefetch, queryClient, router, selection, tree, up]);
 }
