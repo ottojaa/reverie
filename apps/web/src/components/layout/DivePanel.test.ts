@@ -139,6 +139,32 @@ describe('opening and closing', () => {
         expect(panel()).not.toBeNull();
     });
 
+    it('moves focus to its close button when it is opened', async () => {
+        await render();
+        await open();
+
+        expect(document.activeElement).toBe(panel()!.querySelector('button[aria-label="Close folder dive settings"]'));
+    });
+
+    it('leaves focus where it is when it comes back open on a page that has just arrived', async () => {
+        await render();
+        await open();
+
+        // A document page: no panel there. Then the folder page again, with the page's own element focused.
+        route.pathname = '/document/doc-1';
+        await render();
+        route.pathname = '/browse/folder-1';
+
+        const field = document.createElement('input');
+
+        host.append(field);
+        field.focus();
+        await render();
+
+        expect(panel()).not.toBeNull();
+        expect(document.activeElement).toBe(field);
+    });
+
     it('does not trap focus: Tab is left alone', async () => {
         await render();
         await open();

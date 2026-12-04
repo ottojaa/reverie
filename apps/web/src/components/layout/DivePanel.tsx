@@ -73,11 +73,19 @@ function DivePanelView({ isOpen, setIsOpen }: { isOpen: boolean; setIsOpen: (isO
     const panel = useRef<HTMLElement>(null);
     const closeButton = useRef<HTMLButtonElement>(null);
     const isReturningFocus = useRef(false);
+    // What the panel was when this view mounted: a panel that was already open on the way back from a document page must not take focus from the page arriving.
+    const wasOpen = useRef(isOpen);
 
     useKeepPageOut(trigger, panel);
 
     useEffect(() => {
-        if (isOpen) return closeButton.current?.focus();
+        const isOpening = isOpen && !wasOpen.current;
+
+        wasOpen.current = isOpen;
+
+        if (isOpening) return closeButton.current?.focus();
+
+        if (isOpen) return;
 
         if (!isReturningFocus.current) return;
 
