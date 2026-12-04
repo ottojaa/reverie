@@ -36,13 +36,18 @@ const MOVED_MS = 1;
 const PENDING_FRAMES = 12;
 
 /**
- * What a rebuild would change, as text: where the tile and the area are and where each picture flies from and to. A dive
- * is only built again when this differs (the router moves the scroll position after a page has mounted).
+ * What a rebuild would change, as text. A dive is only built again when this differs (the router moves the scroll position
+ * after a page has mounted). The styles that are not anchored are built from nothing the pages move (their origins are
+ * re-placed by `settle`), so for them it is only which style plays; for an anchored one it is also where the tile and the
+ * area are and where each picture flies from and to.
  */
 function toSignature(resolved: Resolved): string {
     const { tile, area, flights } = resolved.facts;
+    const isSwap = resolved.style === swap;
 
-    return JSON.stringify([resolved.style === swap, tile?.box, tile?.picture, area, flights.map((flight) => [flight.from, flight.to])]);
+    if (!resolved.style.anchored) return JSON.stringify([isSwap]);
+
+    return JSON.stringify([isSwap, tile?.box, tile?.picture, area, flights.map((flight) => [flight.from, flight.to])]);
 }
 
 /**

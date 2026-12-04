@@ -705,6 +705,39 @@ describe('where the tile and the cards are looked at', () => {
     });
 });
 
+describe('a style that is not anchored, when the tile moves after the page has mounted', () => {
+    it('keeps the animations it has (the router moving the scroll position only moves the origins), and goes on playing', () => {
+        const frames: FrameCallback[] = [];
+
+        vi.stubGlobal('requestAnimationFrame', (frame: FrameCallback) => frames.push(frame));
+
+        const parent = document.createElement('div');
+        const tile = document.createElement('a');
+
+        tile.setAttribute('data-folder-id', 'f1');
+        parent.append(tile);
+        document.body.append(parent);
+        place(document.documentElement, 0, 0, 1400, 900);
+        place(tile, 100, 200, 160, 220);
+
+        const staged = stageDive({ way: 'in', leaving: parent, arriving: document.createElement('div'), folderId: 'f1' }, { ...DEFAULT_SETTINGS, style: 'swap', origin: 'folder' });
+        const live = document.createElement('div');
+
+        document.body.append(live);
+        staged.play();
+        staged.restage(live);
+
+        const built = animations.length;
+
+        // The scroll position moved the tile.
+        place(tile, 100, 140, 160, 220);
+        frames.splice(0).forEach((frame) => frame(0));
+
+        expect(animations).toHaveLength(built);
+        expect(animations.slice(built - 4).every((animation) => animation.cancel.mock.calls.length === 0)).toBe(true);
+    });
+});
+
 describe('an anchored dive with pictures in the air', () => {
     /** A parent page with the folder's tile (one picture), and a live page with the card that shows the same document. */
     function toPagesWithPictures() {
