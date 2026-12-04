@@ -18,6 +18,8 @@ vi.mock('@/lib/hooks/useLockedFolderPrompt', () => ({ useLockedFolderPrompt: () 
 vi.mock('@/lib/stepping/useStepping', () => ({ useStepping: () => stepping, useStepFrom: () => ({}) }));
 vi.mock('@/lib/stepping/useStepKeys', () => ({ useStepKeys: vi.fn() }));
 vi.mock('@/lib/useDocumentStatus', () => ({ useDocumentStatus: vi.fn() }));
+// The real image viewer loads a crop library on first use; a test that ends before it has loaded leaves that import to fail in a torn-down environment.
+vi.mock('@/components/document-viewer/viewer-registry', () => ({ getViewerLoader: () => async () => ({ default: () => null }) }));
 vi.mock('@/components/document-viewer/insights/InsightPanel', () => ({ InsightPanel: () => null }));
 vi.mock('@/components/document-viewer/ViewerToolbar', () => ({
     ViewerToolbar: ({ onToggleEdit }: { onToggleEdit: () => void }) =>
