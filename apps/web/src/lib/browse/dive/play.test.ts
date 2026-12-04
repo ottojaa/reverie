@@ -720,7 +720,10 @@ describe('a style that is not anchored, when the tile moves after the page has m
         place(document.documentElement, 0, 0, 1400, 900);
         place(tile, 100, 200, 160, 220);
 
-        const staged = stageDive({ way: 'in', leaving: parent, arriving: document.createElement('div'), folderId: 'f1' }, { ...DEFAULT_SETTINGS, style: 'swap', origin: 'folder' });
+        const staged = stageDive(
+            { way: 'in', leaving: parent, arriving: document.createElement('div'), folderId: 'f1' },
+            { ...DEFAULT_SETTINGS, style: 'swap', origin: 'folder' },
+        );
         const live = document.createElement('div');
 
         document.body.append(live);

@@ -135,6 +135,29 @@ describe('grow with the tuner defaults', () => {
     });
 });
 
+describe('grow with another set of settings', () => {
+    const settings: DiveSettings = { ...PRESET_3, style: 'grow', tint: 'yes', ghostOut: 20, inFrom: 10, inTo: 50, oldScale: 100, oldOpacity: 30, oldBy: 60 };
+    const { calls } = buildAnchored(grow, settings);
+    const byId = (id: string) => calls.find((call) => call.id === `dive:grow:${id}`);
+
+    it('starts the page in the card colour with tint on, and ends it in the page colour', () => {
+        const frames = byId('carrier')?.keyframes ?? [];
+
+        expect(frames[0]).toMatchObject({ backgroundColor: 'var(--card)' });
+        expect(frames[1]).toMatchObject({ backgroundColor: 'var(--background)' });
+    });
+
+    it('takes the content, the tile pictures and the old page from their own settings', () => {
+        expect(byId('content')?.keyframes).toEqual([{ opacity: 0 }, { opacity: 0, offset: 0.1 }, { opacity: 1, offset: 0.5 }, { opacity: 1 }]);
+        expect(byId('pictures')?.keyframes).toEqual([{ opacity: 1 }, { opacity: 0, offset: 0.2 }, { opacity: 0 }]);
+        expect(byId('parent')?.keyframes).toEqual([
+            { transform: 'scale(1)', opacity: 1 },
+            { opacity: 0.3, offset: 0.6 },
+            { transform: 'scale(1)', opacity: 0.3 },
+        ]);
+    });
+});
+
 describe('both without a tile', () => {
     it('play swap, with its ids', () => {
         for (const style of [grow, open]) {
