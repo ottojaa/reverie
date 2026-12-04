@@ -15,6 +15,8 @@ const state = vi.hoisted(() => ({ isMobile: false, navigate: vi.fn(), deleted: v
 
 vi.mock('@tanstack/react-router', () => ({
     useNavigate: () => state.navigate,
+    // What opening a document reads of the current history entry: none, so no list is remembered.
+    useRouter: () => ({ state: { location: { state: {} } } }),
     Link: ({ to: _, params: __, preload: ___, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & Record<string, unknown>) =>
         createElement('a', { ...props, href: '#' }),
 }));

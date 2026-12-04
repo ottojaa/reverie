@@ -1,9 +1,12 @@
 import { useDocuments, useDocumentSummary, useInfiniteDocuments } from '@/lib/api';
+import { toInfiniteDocumentsOptions } from '@/lib/api/documents';
 import { useUser } from '@/lib/api/users';
 import { useAuth } from '@/lib/auth';
 import { librarySubtitle, storageUsedText } from '@/lib/browse/library-storage';
 import { toDocumentPaging } from '@/lib/browse/nav/paging';
 import { useDelayedFlag } from '@/lib/hooks/useDelayedFlag';
+import { StepList } from '@/lib/stepping/StepList';
+import type { StepSource } from '@/lib/stepping/sources';
 import { useMemo, type ReactNode } from 'react';
 import { BrowseFrame, LoadFailedBanner, SKELETON_DELAY_MS } from '../BrowseFrame';
 import { BrowseHeader } from '../BrowseHeader';
@@ -34,7 +37,10 @@ function SectionHeading({ children }: { children: ReactNode }) {
 
 /** The Library (All Documents) as a desktop dashboard: kind cards over Recently added, with the latest media and storage beside it. */
 export function LibraryDashboard() {
-    const recent = useInfiniteDocuments({ folderId: null, limit: RECENT_PAGE_SIZE });
+    const recentOptions = { folderId: null, limit: RECENT_PAGE_SIZE };
+    const recent = useInfiniteDocuments(recentOptions);
+    // A document opened from Recently added steps through that list; one opened from Latest photos and videos, through those tiles.
+    const recentSource: StepSource = { kind: 'documents', options: toInfiniteDocumentsOptions(recentOptions) };
     const summary = useDocumentSummary(null);
     const photos = useDocuments({ kind: 'image', limit: COVERS, preview: true });
     const videos = useDocuments({ kind: 'video', limit: COVERS, preview: true });
@@ -70,14 +76,16 @@ export function LibraryDashboard() {
                                     <DocumentRowsSkeleton compact />
                                 </div>
                             ) : (
-                                <RecentTable
-                                    documents={documents}
-                                    scope="library"
-                                    showFolder
-                                    density="compact"
-                                    fetchNextPage={recent.fetchNextPage}
-                                    hasNextPage={recent.hasNextPage && !recent.isFetchingNextPage}
-                                />
+                                <StepList source={recentSource}>
+                                    <RecentTable
+                                        documents={documents}
+                                        scope="library"
+                                        showFolder
+                                        density="compact"
+                                        fetchNextPage={recent.fetchNextPage}
+                                        hasNextPage={recent.hasNextPage && !recent.isFetchingNextPage}
+                                    />
+                                </StepList>
                             )}
                         </section>
                         <aside className={`min-w-0 ${RIGHT_COLUMN}`}>

@@ -8,9 +8,13 @@ import { EmptySearchState, NoQueryState } from '@/components/search/SearchEmptyS
 import { SortMenu } from '@/components/search/SortMenu';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useInfiniteSearch } from '@/lib/api/search';
+import { toInfiniteSearchParams, useInfiniteSearch, type SearchParams } from '@/lib/api/search';
+import { useOpenDocumentFrom } from '@/lib/hooks/useOpenDocument';
 import { useSearchHarder } from '@/lib/hooks/useSearchHarder';
 import { useSearchQuery } from '@/lib/hooks/useSearchQuery';
+import { focusItem } from '@/lib/stepping/focusItem';
+import type { StepSource } from '@/lib/stepping/sources';
+import { StepList } from '@/lib/stepping/StepList';
 import { cn } from '@/lib/utils';
 import type { SearchResultView } from '@/routes/search';
 import { getFreeText, toSearchedTokens } from '@reverie/shared';
@@ -36,10 +40,14 @@ export function SearchPage() {
 
     // Facets for the filter pills come from useSearchFacets (full-corpus, inside
     // FilterBar) — the result query itself skips them entirely
-    const { data, isLoading, isFetching, isFetchingNextPage, hasNextPage, fetchNextPage } = useInfiniteSearch(
-        { q, ...(folderId && { folder_id: folderId }), sort_by: sortBy, sort_order: sortOrder, include_facets: false },
-        hasQuery,
-    );
+    const resultParams: Omit<SearchParams, 'offset'> = {
+        q,
+        ...(folderId && { folder_id: folderId }),
+        sort_by: sortBy,
+        sort_order: sortOrder,
+        include_facets: false,
+    };
+    const { data, isLoading, isFetching, isFetchingNextPage, hasNextPage, fetchNextPage } = useInfiniteSearch(resultParams, hasQuery);
 
     const results = useMemo(() => data?.pages.flatMap((p) => p.results) ?? [], [data]);
     const total = data?.pages[0]?.total ?? 0;
@@ -114,7 +122,11 @@ export function SearchPage() {
         inputRef.current?.focus();
     }, [search.setQuery]);
 
-    const openDocument = useCallback((id: string) => navigate({ to: '/document/$id', params: { id } }), [navigate]);
+    // A document opened from the results steps through them: the search's own list, or the ids a search harder run found.
+    const harderIds = useMemo(() => harder.results?.flatMap((hit) => (hit.result_type === 'document' ? [hit.document_id] : [])), [harder.results]);
+    const stepSource: StepSource = harderIds ? { kind: 'ids', ids: harderIds } : { kind: 'search', params: toInfiniteSearchParams(resultParams) };
+    const openDocument = useOpenDocumentFrom(stepSource);
+    const resultsRef = useRef<HTMLDivElement>(null);
     const openCollection = useCallback((id: string) => navigate({ to: '/browse/$sectionId', params: { sectionId: id } }), [navigate]);
 
     const isEmpty = hasQuery && !isLoading && !isFetching && results.length === 0;
@@ -228,49 +240,51 @@ export function SearchPage() {
             </div>
 
             {/* Results */}
-            <div className="mx-auto w-full max-w-4xl flex-1 px-4 py-4 md:px-6">
-                {harder.results ? (
-                    <SearchHarderResults
-                        results={harder.results}
-                        view={view}
-                        freeText={freeText}
-                        onOpenDocument={openDocument}
-                        onOpenCollection={openCollection}
-                    />
-                ) : (
-                    <>
-                        {hasQuery && (
-                            <SearchResultsList
-                                results={results}
-                                view={view}
-                                sortBy={sortBy}
-                                isLoading={isLoading}
-                                hasNextPage={hasNextPage ?? false}
-                                isFetchingNextPage={isFetchingNextPage}
-                                fetchNextPage={fetchNextPage}
-                                onOpenDocument={openDocument}
-                                onOpenCollection={openCollection}
-                                onFolderClick={openCollection}
-                            />
-                        )}
+            <div ref={resultsRef} className="mx-auto w-full max-w-4xl flex-1 px-4 py-4 md:px-6">
+                <StepList source={stepSource} onReturn={(id, moved) => focusItem(resultsRef.current, id, moved)}>
+                    {harder.results ? (
+                        <SearchHarderResults
+                            results={harder.results}
+                            view={view}
+                            freeText={freeText}
+                            onOpenDocument={openDocument}
+                            onOpenCollection={openCollection}
+                        />
+                    ) : (
+                        <>
+                            {hasQuery && (
+                                <SearchResultsList
+                                    results={results}
+                                    view={view}
+                                    sortBy={sortBy}
+                                    isLoading={isLoading}
+                                    hasNextPage={hasNextPage ?? false}
+                                    isFetchingNextPage={isFetchingNextPage}
+                                    fetchNextPage={fetchNextPage}
+                                    onOpenDocument={openDocument}
+                                    onOpenCollection={openCollection}
+                                    onFolderClick={openCollection}
+                                />
+                            )}
 
-                        {isEmpty && (
-                            <EmptySearchState
-                                freeText={freeText}
-                                tokens={search.tokens}
-                                folderName={folderFilter?.name}
-                                onRemoveFolder={() => search.setFolderId(undefined)}
-                                onRemoveToken={search.removeToken}
-                                onClearFilters={search.clearAllFilters}
-                                onSearch={search.setQuery}
-                            />
-                        )}
+                            {isEmpty && (
+                                <EmptySearchState
+                                    freeText={freeText}
+                                    tokens={search.tokens}
+                                    folderName={folderFilter?.name}
+                                    onRemoveFolder={() => search.setFolderId(undefined)}
+                                    onRemoveToken={search.removeToken}
+                                    onClearFilters={search.clearAllFilters}
+                                    onSearch={search.setQuery}
+                                />
+                            )}
 
-                        {canSearchHarder && <SearchHarderAction harder={harder} isTyping={isTyping} />}
-                    </>
-                )}
+                            {canSearchHarder && <SearchHarderAction harder={harder} isTyping={isTyping} />}
+                        </>
+                    )}
 
-                {!hasQuery && <NoQueryState onSearch={search.submit} />}
+                    {!hasQuery && <NoQueryState onSearch={search.submit} />}
+                </StepList>
             </div>
         </div>
     );

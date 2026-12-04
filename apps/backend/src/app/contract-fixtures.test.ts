@@ -133,15 +133,37 @@ describeDb('contract fixtures', () => {
         const { folderIds } = library;
         const found = await fetchFixture('/search?q=holiday&sort_by=uploaded&folder_id=' + folderIds.photos);
 
-        expect(SearchResponseSchema.parse(found).total).toBe(2);
+        const parsed = SearchResponseSchema.parse(found);
+
+        expect(parsed.total).toBe(2);
+        expect(parsed.document_total).toBe(2);
         expectFixture('folder-search.json', found);
     });
 
     it('search that finds a folder by its name', async () => {
         const found = await fetchFixture('/search?q=norway');
 
-        expect(SearchResponseSchema.parse(found).results.map((hit) => hit.result_type)).toContain('collection');
+        const parsed = SearchResponseSchema.parse(found);
+        const folders = parsed.results.filter((hit) => hit.result_type === 'collection').length;
+
+        expect(folders).toBeGreaterThan(0);
+        // `total` counts the matching folders too; the document count leaves them out.
+        expect(parsed.document_total).toBe(parsed.total - folders);
         expectFixture('folder-hit-search.json', found);
+    });
+
+    it('search that finds a folder and documents: document_total counts the documents only', async () => {
+        const mixed = SearchResponseSchema.parse(await fetchFixture('/search?q=receipts'));
+
+        expect(mixed.results.map((hit) => hit.result_type).sort()).toEqual(['collection', 'document', 'document']);
+        expect(mixed.total).toBe(3);
+        expect(mixed.document_total).toBe(2);
+
+        // Sorted by date the folders drop out of the results, and the two totals agree.
+        const sorted = SearchResponseSchema.parse(await fetchFixture('/search?q=receipts&sort_by=uploaded'));
+
+        expect(sorted.results.every((hit) => hit.result_type === 'document')).toBe(true);
+        expect(sorted.total).toBe(sorted.document_total);
     });
 
     it('folder locks with a PIN set: the unlock installed apps send, the status, and both refusals', async () => {

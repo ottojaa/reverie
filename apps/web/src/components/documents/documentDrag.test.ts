@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({ isMobile: false, selectOnly: vi.fn(), toggle: 
 
 vi.mock('@tanstack/react-router', () => ({
     useNavigate: () => () => {},
+    // What opening a document reads of the current history entry: none, so no list is remembered.
+    useRouter: () => ({ state: { location: { state: {} } } }),
     Link: ({ children, onClick }: { children?: ReactNode; onClick?: MouseEventHandler }) => createElement('a', { href: '#', onClick }, children),
 }));
 vi.mock('@/lib/api/favourites', async () => (await import('../../testing/favourites')).noFavourites);

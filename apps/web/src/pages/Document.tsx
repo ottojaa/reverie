@@ -1,3 +1,4 @@
+import { StepArrows } from '@/components/document-viewer/StepArrows';
 import { InsightPanel } from '@/components/document-viewer/insights/InsightPanel';
 import type { ViewerProps } from '@/components/document-viewer/viewer-registry';
 import { getViewerLoader } from '@/components/document-viewer/viewer-registry';
@@ -6,11 +7,14 @@ import { LockedFolderNotice } from '@/components/folders/LockedFolderNotice';
 import { useDocument } from '@/lib/api';
 import { buildFileUrl } from '@/lib/commonhelpers';
 import { useLockedFolderPrompt } from '@/lib/hooks/useLockedFolderPrompt';
+import { useStepKeys } from '@/lib/stepping/useStepKeys';
+import { useStepFrom, useStepping } from '@/lib/stepping/useStepping';
 import { useDocumentStatus } from '@/lib/useDocumentStatus';
 import { useParams } from '@tanstack/react-router';
 import { FileWarning } from 'lucide-react';
-import { motion } from 'motion/react';
-import { type ComponentType, useCallback, useEffect, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import type { Document } from '@reverie/shared';
+import { type ComponentType, useCallback, useEffect, useRef, useState } from 'react';
 
 /**
  * Dynamically imports the viewer component based on MIME type.
@@ -43,30 +47,95 @@ function useDynamicViewer(mimeType: string | undefined, filename?: string) {
     return Viewer;
 }
 
+/** How far the next document slides in from the side it was stepped to, and how long a step's cross-fade takes. */
+const STEP_SLIDE_PX = 12;
+const STEP_FADE_S = 0.15;
+
+const STEP_VARIANTS = {
+    enter: ({ direction, reduce }: StepMotion) => ({ opacity: 0, x: reduce ? 0 : direction * STEP_SLIDE_PX }),
+    center: { opacity: 1, x: 0 },
+    exit: { opacity: 0 },
+};
+
+interface StepMotion {
+    /** 1 when stepping forward, -1 backward. */
+    direction: 1 | -1;
+    reduce: boolean;
+}
+
+interface DocumentViewProps {
+    document: Document;
+    canEdit: boolean;
+    isEditMode: boolean;
+    onToggleEdit: () => void;
+}
+
+/**
+ * The document itself, in the viewer for its type. Everything it draws comes from its props, so while a step fades it out
+ * it keeps showing the document it had, whatever the page has moved on to.
+ */
+function DocumentView({ document, canEdit, isEditMode, onToggleEdit }: DocumentViewProps) {
+    const ViewerComponent = useDynamicViewer(document.mime_type, document.original_filename);
+    const fileUrl = buildFileUrl(document.file_url);
+
+    if (ViewerComponent && fileUrl) {
+        return (
+            <ViewerComponent
+                document={document}
+                fileUrl={fileUrl}
+                isEditMode={canEdit ? isEditMode : undefined}
+                onToggleEdit={canEdit ? onToggleEdit : undefined}
+            />
+        );
+    }
+
+    // Viewer chunk still loading — show nothing; entrance animation covers this brief gap
+    if (fileUrl) return null;
+
+    return (
+        <div className="flex flex-1 items-center justify-center">
+            <p className="text-sm text-muted-foreground">No preview available</p>
+        </div>
+    );
+}
+
 export function DocumentPage() {
     const { id } = useParams({ from: '/document/$id' });
     const { data: document, isLoading, error } = useDocument(id);
     const [isInsightsOpen, setIsInsightsOpen] = useState(false);
-    const [isEditMode, setIsEditMode] = useState(false);
+    // Edit mode belongs to the document it was turned on for: stepping on leaves it behind.
+    const [editingId, setEditingId] = useState<string | null>(null);
+    const isEditMode = editingId !== null && editingId === document?.id;
     const { isLocked, unlock } = useLockedFolderPrompt(error);
+    const stepping = useStepping(id);
+    const isStepEntry = useStepFrom() !== undefined;
+    const reduceMotion = useReducedMotion() ?? false;
+    useStepKeys(stepping, isEditMode || isInsightsOpen);
+
+    // Which way the last step went, for the side the next document slides in from.
+    const lastPosition = useRef(0);
+    const position = stepping?.position ?? 0;
+    const direction = position >= lastPosition.current ? 1 : -1;
+
+    useEffect(() => {
+        lastPosition.current = position;
+    }, [position]);
 
     // Subscribe to real-time job status updates via websocket
     useDocumentStatus(document?.id);
 
     const toggleInsights = useCallback(() => setIsInsightsOpen((v) => !v), []);
+    const documentId = document?.id ?? null;
     const toggleEdit = useCallback(() => {
-        setIsEditMode((v) => !v);
+        setEditingId((current) => (current === null && documentId !== null ? documentId : null));
         // The editor takes over the viewer — get the insight panel out of the way
         setIsInsightsOpen(false);
-    }, []);
+    }, [documentId]);
 
     const videoExtensions = ['mp4', 'mov', 'avi', 'webm', 'mkv', 'm4v'];
     const ext = document?.original_filename?.split('.').pop()?.toLowerCase() ?? '';
     const canEdit =
         (document?.mime_type?.startsWith('image/') ?? false) || (document?.mime_type?.startsWith('video/') ?? false) || videoExtensions.includes(ext);
-
-    // Resolve the viewer component via dynamic import (no Suspense needed)
-    const ViewerComponent = useDynamicViewer(document?.mime_type, document?.original_filename);
 
     const fileUrl = document ? buildFileUrl(document.file_url) : null;
 
@@ -119,27 +188,33 @@ export function DocumentPage() {
                 canEdit={canEdit}
                 isEditMode={isEditMode}
                 onToggleEdit={toggleEdit}
+                counter={stepping ? { position: stepping.position, total: stepping.total } : null}
             />
 
-            {/* Viewer area */}
+            {/* Viewer area. While stepping, each document is its own keyed child: the one leaving fades out over the one arriving. */}
             <motion.div
                 initial={{ scale: 0.995 }}
                 animate={{ scale: 1 }}
                 transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden pt-14"
+                className="group/step relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden pt-14"
             >
-                {ViewerComponent && fileUrl ? (
-                    <ViewerComponent
-                        document={document}
-                        fileUrl={fileUrl}
-                        isEditMode={canEdit ? isEditMode : undefined}
-                        onToggleEdit={canEdit ? toggleEdit : undefined}
-                    />
-                ) : fileUrl && !ViewerComponent /* Viewer chunk still loading — show nothing; entrance animation covers this brief gap */ ? null : (
-                    <div className="flex flex-1 items-center justify-center">
-                        <p className="text-sm text-muted-foreground">No preview available</p>
-                    </div>
-                )}
+                <AnimatePresence mode="popLayout" initial={false} custom={{ direction, reduce: reduceMotion } satisfies StepMotion}>
+                    <motion.div
+                        key={isStepEntry ? document.id : 'document'}
+                        data-step-doc={document.id}
+                        custom={{ direction, reduce: reduceMotion } satisfies StepMotion}
+                        variants={STEP_VARIANTS}
+                        initial="enter"
+                        animate="center"
+                        exit="exit"
+                        transition={{ duration: reduceMotion ? 0 : STEP_FADE_S, ease: 'easeOut' }}
+                        className="flex min-h-0 min-w-0 flex-1 flex-col"
+                    >
+                        <DocumentView document={document} canEdit={canEdit} isEditMode={isEditMode} onToggleEdit={toggleEdit} />
+                    </motion.div>
+                </AnimatePresence>
+
+                {stepping && <StepArrows stepping={stepping} documentId={document.id} />}
             </motion.div>
 
             {/* Insight panel overlay */}

@@ -41,7 +41,7 @@ const TYPED = 'kuitit viime kuussa';
 const READ = `${TYPED} type:receipt read:"type:receipt kuitit"`;
 
 const answer = {
-    data: { total: 0, results: [], query: { original: TYPED, parsed: { text: TYPED, filters: {} } }, timing_ms: 1 },
+    data: { total: 0, document_total: 0, results: [], query: { original: TYPED, parsed: { text: TYPED, filters: {} } }, timing_ms: 1 },
 } as unknown as AxiosResponse;
 
 let client: QueryClient;
