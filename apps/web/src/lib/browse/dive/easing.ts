@@ -1,4 +1,4 @@
-import type { DiveSettings } from './settings.js';
+import type { DiveSettings } from './defaults.js';
 
 const NAMED: Record<'standard' | 'emphasized' | 'out' | 'inout' | 'linear', string> = {
     standard: 'cubic-bezier(.3,0,.1,1)',
