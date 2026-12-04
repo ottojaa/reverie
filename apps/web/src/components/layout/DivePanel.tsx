@@ -58,14 +58,15 @@ function useKeepPageOut(trigger: RefObject<HTMLElement | null>, panel: RefObject
 export function DivePanel() {
     const { pathname } = useLocation();
     const isMobile = useIsMobile();
+    // Held here, not in the view: the view is gone on a document, search or favourites page, and the panel is still open on the way back.
+    const [isOpen, setIsOpen] = useState(false);
 
     if (isMobile || !isDivePage(pathname)) return null;
 
-    return <DivePanelView />;
+    return <DivePanelView isOpen={isOpen} setIsOpen={setIsOpen} />;
 }
 
-function DivePanelView() {
-    const [isOpen, setIsOpen] = useState(false);
+function DivePanelView({ isOpen, setIsOpen }: { isOpen: boolean; setIsOpen: (isOpen: boolean) => void }) {
     const reduceMotion = useReducedMotion();
     const rig = useDiveRig();
     const trigger = useRef<HTMLButtonElement>(null);

@@ -71,6 +71,8 @@ export function waitForPage(page: HTMLElement, scroller: HTMLElement): PageWait 
 
     return {
         done: Promise.race([ready, timeout]).then((how) => {
+            // Whichever side won, the other stops: a page whose placeholder never clears must not be polled every frame for good.
+            isCancelled = true;
             clearTimeout(timer);
 
             return how;
