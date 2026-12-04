@@ -1,5 +1,5 @@
 import type { GridLayout } from '@/lib/browse/browse-layout';
-import { useColumnCount } from '@/lib/browse/column-count';
+import { CONTENT_PADDING_X, useColumnCount } from '@/lib/browse/column-count';
 import { gridNavLayout, NAV_SCROLL_PADDING_END, NAV_SCROLL_PADDING_START, revealRow } from '@/lib/browse/nav/layouts';
 import { useNavList } from '@/lib/browse/nav/NavContext';
 import { buildGridRows } from '@/lib/browse/grid-rows';
@@ -8,7 +8,7 @@ import { packJustifiedRows, TILE_GAP, tileColumns, tileSize } from '@/lib/browse
 import { useOpenById } from '@/lib/browse/nav/useOpenById';
 import type { Zoom } from '@/lib/browse/zoom/useZoom';
 import { useZoomAnchor } from '@/lib/browse/zoom/useZoomAnchor';
-import { cellWidthOf } from '@/lib/browse/zoom/zoom-steps';
+import { cellWidthOf, GAP_BY_LOOK, rowHeightOf } from '@/lib/browse/zoom/zoom-steps';
 import { useFetchNearEnd } from '@/lib/hooks/useFetchNearEnd';
 import { useRestoredScroll } from '@/lib/hooks/useRestoredScroll';
 import { useScrollContainer } from '@/lib/ScrollContainerContext';
@@ -17,11 +17,6 @@ import type { Document } from '@reverie/shared';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DocumentGridRow } from './DocumentGridRow';
-
-const GAP = 16; // gap-4 = 1rem = 16px
-const CARD_BORDER = 1; // border on each side of a card
-const CARD_FOOTER_HEIGHT = 64; // p-3 around a 20px name line, mt-1 and a 16px size/date line
-const CONTENT_PADDING_X = 24; // Browse wraps the grid in p-6 (24px each side); cold-start width fallback only
 
 // Module-scoped so it survives unmount: on a back-navigation remount it seeds the grid's offset, so the router's scroll
 // restoration isn't clamped by a briefly too short grid.
@@ -88,7 +83,7 @@ export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScr
 
     const isCards = layout === 'cards';
     const columns = zoom ? zoom.columns : layout === 'grid' ? tileColumns(gridWidth) : columnCount;
-    const rowGap = zoom ? zoom.gap : isCards ? GAP : TILE_GAP;
+    const rowGap = zoom ? zoom.gap : isCards ? GAP_BY_LOOK.details : TILE_GAP;
     const tileSide = tileSize(gridWidth, columns, rowGap);
     const look = zoom?.card ?? 'details';
     const justifiedHeight = zoom?.justifiedHeight;
@@ -125,10 +120,7 @@ export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScr
 
         if (zoom) return zoom.rowHeight(containerWidth);
 
-        const colWidth = (containerWidth - (columnCount - 1) * GAP) / columnCount;
-
-        // The 4:3 picture is as wide as the card inside its border, then the footer: the row pitch is card height + GAP.
-        return (colWidth - 2 * CARD_BORDER) * 0.75 + CARD_FOOTER_HEIGHT + 2 * CARD_BORDER;
+        return rowHeightOf(containerWidth, columnCount);
     }, [columnCount, resolveGridWidth, zoom]);
 
     const estimateRowHeight = useCallback(

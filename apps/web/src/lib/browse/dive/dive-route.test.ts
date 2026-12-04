@@ -1,6 +1,6 @@
 import type { FolderWithChildren } from '@reverie/shared';
 import { describe, expect, it } from 'vitest';
-import { isBackToDivePage, isDivedFrom, toKeptSearch, toUpTarget } from './dive-route.js';
+import { isBackToDivePage, isDivedFrom, toUpTarget } from './dive-route.js';
 
 const folder = (parent_id: string | null) => ({ id: 'f', parent_id }) as unknown as FolderWithChildren;
 
@@ -17,13 +17,6 @@ describe('toUpTarget', () => {
 
     it('is nothing at the library', () => {
         expect(toUpTarget(null, 'all')).toBeNull();
-    });
-});
-
-describe('toKeptSearch', () => {
-    it('has no kind for All', () => {
-        expect(toKeptSearch('all')).toEqual({});
-        expect(toKeptSearch('file')).toEqual({ kind: 'file' });
     });
 });
 

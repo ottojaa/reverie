@@ -1,10 +1,5 @@
-import type { BrowseKind, BrowseSearch } from '@/lib/browse/browse-kinds';
+import { toKindSearch, type BrowseKind, type BrowseSearch } from '@/lib/browse/browse-kinds';
 import type { FolderWithChildren } from '@reverie/shared';
-
-/** The search a link to a folder (or the library) carries: the page's filter, none for All. */
-export function toKeptSearch(kind: BrowseKind): BrowseSearch {
-    return kind === 'all' ? {} : { kind };
-}
 
 export type UpTarget = { folderId: string; search: BrowseSearch } | { folderId: null; search: BrowseSearch };
 
@@ -15,7 +10,7 @@ export type UpTarget = { folderId: string; search: BrowseSearch } | { folderId: 
 export function toUpTarget(section: FolderWithChildren | null, kind: BrowseKind): UpTarget | null {
     if (!section) return null;
 
-    return { folderId: section.parent_id ?? null, search: toKeptSearch(kind) };
+    return { folderId: section.parent_id ?? null, search: toKindSearch(kind) };
 }
 
 /** What the history state of a folder entry says about how it was opened. */

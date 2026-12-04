@@ -9,7 +9,7 @@ import { memo, useRef } from 'react';
 
 interface DocumentThumbnailProps {
     document: Document;
-    /** `card` is the 4:3 picture above a footer; `tile` fills whatever box it is in, with no play button or extension badge. */
+    /** `card` is the 4:3 picture above a footer; `tile` fills whatever box it is in, with no play button; a compact tile without a picture names its extension. */
     variant?: 'card' | 'tile';
     /** The rendition to load: small boxes (a table row, a dashboard card) need no more than `sm` or `md`. */
     size?: 'sm' | 'md' | 'lg';

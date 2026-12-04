@@ -1,5 +1,5 @@
-import { toKeptSearch, toUpTarget, isBackToDivePage, isDivedFrom } from '@/lib/browse/dive/dive-route';
-import type { BrowseKind } from '@/lib/browse/browse-kinds';
+import { toUpTarget, isBackToDivePage, isDivedFrom } from '@/lib/browse/dive/dive-route';
+import { toKindSearch, type BrowseKind } from '@/lib/browse/browse-kinds';
 import { usePrefetchFolder } from '@/lib/browse/dive/usePrefetchFolder';
 import { waitUpTo } from '@/lib/browse/dive/wait';
 import type { Push, PushHandlers } from '@/lib/gestures/push';
@@ -76,7 +76,7 @@ export function useDive({ section, kind }: { section: FolderWithChildren | null;
 
         const goIn = (folderId: string) => {
             selection.current?.clear();
-            void navigate({ to: '/browse/$sectionId', params: { sectionId: folderId }, search: toKeptSearch(kind), state: { diveFrom: { kind } } });
+            void navigate({ to: '/browse/$sectionId', params: { sectionId: folderId }, search: toKindSearch(kind), state: { diveFrom: { kind } } });
         };
 
         const goUp = () => {

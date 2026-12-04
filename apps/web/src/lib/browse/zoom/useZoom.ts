@@ -4,7 +4,7 @@ import type { ThumbnailSize } from '@reverie/shared';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
 import type { BrowseLayout } from '../browse-layout';
-import { getColumnCount } from '../column-count';
+import { CONTENT_PADDING_X, getColumnCount } from '../column-count';
 import { TILE_GAP } from '../justified-rows';
 import { holdAnchor, readAnchor } from './zoom-anchor';
 import {
@@ -23,7 +23,6 @@ import {
 
 export const ZOOM_STORAGE_KEY = 'reverie:browse-zoom:v1';
 
-const CONTENT_PADDING_X = 24; // the page wraps its content in p-6; the grid is the scroller minus this on each side
 const RESIZE_DEBOUNCE_MS = 80;
 
 export interface Zoom {

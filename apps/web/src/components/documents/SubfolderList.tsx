@@ -1,7 +1,7 @@
 import { FavouriteStar } from '@/components/favourites/StarBadge';
 import { FolderPadlock } from '@/components/folders/FolderPadlock';
 import { SectionIcon } from '@/components/ui/SectionIcon';
-import type { BrowseKind } from '@/lib/browse/browse-kinds';
+import { toKindSearch, type BrowseKind } from '@/lib/browse/browse-kinds';
 import type { FolderDive } from '@/lib/browse/dive/useDive';
 import { toTotalCount } from '@/lib/folders/tree.js';
 import type { FolderWithChildren } from '@reverie/shared';
@@ -47,7 +47,7 @@ function SubfolderRow({ folder, kind, dive }: { folder: FolderWithChildren; kind
         <Link
             to="/browse/$sectionId"
             params={{ sectionId: folder.id }}
-            search={kind === 'all' ? {} : { kind }}
+            search={toKindSearch(kind)}
             {...(dive && {
                 state: { diveFrom: { kind } },
                 'data-folder-id': folder.id,

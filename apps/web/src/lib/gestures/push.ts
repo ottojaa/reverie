@@ -11,19 +11,14 @@ export interface Push {
 export interface PushHandlers {
     /** 0 to 1 as the fingers move, back towards 0 when they reverse; `push.direction` says which way (it flips after crossing 0). */
     onProgress?(progress: number, push: Push): void;
-    /** The push went through. Once per gesture, unless `repeat` is set. */
+    /** The push went through. Once per gesture. */
     onCommit(push: Push): void;
     /** The fingers let go (or Escape was pressed) before 1. */
     onCancel?(push: Push): void;
-    /** Keep committing from one continued push, after a short lock each time; once per gesture when false or left out. */
-    repeat?: boolean;
 }
 
 /** Quiet time after the last wheel event that ends a gesture: a pinch has no end event, so a rest is the end. */
 export const PUSH_IDLE_MS = 220;
-
-/** With `repeat`, how long after a commit a push that keeps going may commit again. */
-export const PUSH_REPEAT_LOCK_MS = 400;
 
 /** How much of a step one wheel delta px is worth; a pinch sends small deltas, Cmd + scroll larger ones. */
 const PINCH_PER_PX = 0.025;
@@ -57,16 +52,13 @@ export interface PushTracker {
 export interface PushLock {
     lastAt: number;
     isLocked: boolean;
-    /** The tracker whose commit set the lock: only it may lift the lock early (`repeat`), not a successor on a new page. */
-    owner: object | null;
 }
 
 export function createPushLock(): PushLock {
-    return { lastAt: Number.NEGATIVE_INFINITY, isLocked: false, owner: null };
+    return { lastAt: Number.NEGATIVE_INFINITY, isLocked: false };
 }
 
 export interface PushOptions {
-    repeat?: boolean;
     onProgress?: (progress: number, push: Push) => void;
     onCancel?: (push: Push) => void;
     /** Shared with other trackers; each has its own when left out. */
@@ -76,15 +68,12 @@ export interface PushOptions {
 /**
  * The gesture's arithmetic, without a DOM or a clock of its own: wheel events with Ctrl (a pinch) or Cmd held add up,
  * and a push commits once at 1. Then it is locked until the input has rested for PUSH_IDLE_MS, so a flick's momentum tail
- * or a pinch that goes on is still the one gesture. With `repeat`, the lock also ends PUSH_REPEAT_LOCK_MS after the
- * commit, so a push that keeps going commits again. Below 1 it reports progress both ways, and a push that rests (`rest`,
- * or the next event after a rest) before 1 is cancelled.
+ * or a pinch that goes on is still the one gesture. Below 1 it reports progress both ways, and a push that rests
+ * (`rest`, or the next event after a rest) before 1 is cancelled.
  */
 export function createPush(onCommit: (push: Push) => void, options: PushOptions = {}): PushTracker {
     const lock = options.lock ?? createPushLock();
-    const self = {};
     let amount = 0;
-    let committedAt = Number.NEGATIVE_INFINITY;
     let last: Push = { direction: 'in', x: 0, y: 0 };
 
     function cancelPush() {
@@ -105,11 +94,6 @@ export function createPush(onCommit: (push: Push) => void, options: PushOptions 
 
             lock.lastAt = now;
 
-            if (lock.isLocked && options.repeat && lock.owner === self && now - committedAt >= PUSH_REPEAT_LOCK_MS) {
-                amount = 0;
-                lock.isLocked = false;
-            }
-
             if (lock.isLocked) return true;
 
             const deltaPx = event.deltaMode === 0 ? event.deltaY : event.deltaY * LINE_PX;
@@ -126,8 +110,6 @@ export function createPush(onCommit: (push: Push) => void, options: PushOptions 
 
             amount = 0;
             lock.isLocked = true;
-            lock.owner = self;
-            committedAt = now;
             onCommit(last);
 
             return true;
@@ -136,7 +118,6 @@ export function createPush(onCommit: (push: Push) => void, options: PushOptions 
         cancel() {
             cancelPush();
             lock.isLocked = true;
-            lock.owner = null;
         },
         isActive: () => amount !== 0,
     };
@@ -182,9 +163,6 @@ const sharedLock = createPushLock();
 /** Wires a tracker to the element's wheel events, a rest timer and Escape; returns the way back. */
 function attach(element: HTMLElement, latest: RefObject<PushHandlers | null>): () => void {
     const tracker = createPush((push) => latest.current?.onCommit(push), {
-        get repeat() {
-            return latest.current?.repeat;
-        },
         onProgress: (progress, push) => latest.current?.onProgress?.(progress, push),
         onCancel: (push) => latest.current?.onCancel?.(push),
         lock: sharedLock,

@@ -4,7 +4,8 @@ import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
 const COL_DEBOUNCE_MS = 80;
 const HYSTERESIS = 20; // px buffer at breakpoints to prevent bounce
-const CONTENT_PADDING_X = 24; // Browse wraps its grids in p-6 (24px each side); cold-start width fallback only
+/** Browse wraps its grids in p-6 (24px each side): a grid is its scroller minus this twice. */
+export const CONTENT_PADDING_X = 24;
 
 // Module-scoped so it survives unmount: on a back-navigation remount it seeds the exact previous layout, so the grid's
 // total size is correct on the first render and the router's scroll restoration isn't clamped by a briefly too short grid.
