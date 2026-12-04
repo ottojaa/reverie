@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { ProcessingIndicator } from '@/components/ui/ProcessingIndicator';
 import { SectionIcon } from '@/components/ui/SectionIcon';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { useSectionEdit } from '@/lib/SectionEditContext';
 import { useProcessingDocuments } from '@/lib/api';
@@ -22,6 +23,8 @@ interface BrowseHeaderProps {
     keepControlsBeside?: boolean;
     /** Drawn only to take its height (a dive's preview): the title is not a heading, so the page has just the one. */
     isMeasure?: boolean;
+    /** Sits right after the title's name (the folder page's edit button). */
+    titleAction?: ReactNode;
     /** The title block (name, description, count line), for a gesture over it to act on. */
     titleRef?: Ref<HTMLDivElement>;
     /** The right-hand side: the folder's actions, or the layout switch. */
@@ -29,7 +32,7 @@ interface BrowseHeaderProps {
 }
 
 /** Title and subtitle on the left, whatever the view offers on the right. */
-export function BrowseHeader({ section, title, isLocked, subtitle, back, keepControlsBeside, isMeasure, titleRef, children }: BrowseHeaderProps) {
+export function BrowseHeader({ section, title, isLocked, subtitle, back, keepControlsBeside, isMeasure, titleAction, titleRef, children }: BrowseHeaderProps) {
     const Title = isMeasure ? 'div' : 'h1';
 
     return (
@@ -37,10 +40,13 @@ export function BrowseHeader({ section, title, isLocked, subtitle, back, keepCon
             <div className={cn('flex min-w-0 items-center gap-3', keepControlsBeside && 'flex-1 basis-80')}>
                 {back}
                 <div ref={titleRef} className="min-w-0">
-                    <Title className="flex items-center gap-2 text-[28px] font-semibold leading-[34px] tracking-tight">
-                        {!title && section?.emoji && <SectionIcon value={section.emoji} className="size-7" />}
-                        {title ?? section?.name ?? (isLocked ? 'Locked folder' : 'My Files')}
-                    </Title>
+                    <div className="flex items-center gap-2">
+                        <Title className="flex min-w-0 items-center gap-2 text-[28px] font-semibold leading-[34px] tracking-tight">
+                            {!title && section?.emoji && <SectionIcon value={section.emoji} className="size-7" />}
+                            {title ?? section?.name ?? (isLocked ? 'Locked folder' : 'My Files')}
+                        </Title>
+                        {titleAction}
+                    </div>
                     {!title && section?.description && <p className="mt-1 text-sm text-muted-foreground">{section.description}</p>}
                     <p className="mt-0.5 min-h-5 text-sm text-primary">{subtitle}</p>
                 </div>
@@ -50,7 +56,7 @@ export function BrowseHeader({ section, title, isLocked, subtitle, back, keepCon
     );
 }
 
-/** A folder's own buttons: its processing spinner and editing it. */
+/** The touch layout's folder buttons: its processing spinner and a labelled edit button. */
 export function FolderActions({ section, folderId, isLoading }: { section: FolderWithChildren | null; folderId: string; isLoading: boolean }) {
     const { openEdit } = useSectionEdit();
 
@@ -67,11 +73,29 @@ export function FolderActions({ section, folderId, isLoading }: { section: Folde
     );
 }
 
+/** The desktop page's edit button: a small pencil after the folder's name, so nothing on the right-hand side depends on it. */
+export function EditFolderButton({ section }: { section: FolderWithChildren }) {
+    const { openEdit } = useSectionEdit();
+
+    return (
+        <Tooltip>
+            <TooltipTrigger asChild>
+                <Button variant="outline" size="icon-xs" aria-label="Edit folder" className="text-muted-foreground" onClick={() => openEdit(section)}>
+                    <Pencil className="size-4" />
+                </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={4}>
+                Edit folder
+            </TooltipContent>
+        </Tooltip>
+    );
+}
+
 /**
  * The folder's processing spinner. It asks the server for the folder's still-processing documents of every
  * kind; a finished job refreshes the lists and the spinner goes with it.
  */
-function FolderProcessingBadge({ folderId, visible }: { folderId: string; visible: boolean }) {
+export function FolderProcessingBadge({ folderId, visible }: { folderId: string; visible: boolean }) {
     const { data } = useProcessingDocuments(folderId);
 
     return <ProcessingIndicator documents={data?.items ?? []} variant="badge" visible={visible} />;

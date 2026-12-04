@@ -8,7 +8,7 @@ import { usePreview } from '@/lib/browse/dive/preview-context';
 import { toPageSubtitle } from '@/lib/folders/subtitle';
 import type { Ref } from 'react';
 import { LoadFailedBanner } from './BrowseFrame';
-import { BrowseHeader, FolderActions } from './BrowseHeader';
+import { BrowseHeader, EditFolderButton, FolderProcessingBadge } from './BrowseHeader';
 import { BrowseLayoutSwitch } from './BrowseLayoutSwitch';
 import { CrossFade } from './CrossFade';
 import { EmptyDocumentsState } from './EmptyDocumentsState';
@@ -37,9 +37,12 @@ export function FolderPageHeader({ data, kind, titleRef, onFilterChange, onLayou
             title={isLibrary ? 'All Documents' : undefined}
             isLocked={isLocked}
             keepControlsBeside
+            titleAction={section && <EditFolderButton section={section} />}
             titleRef={titleRef}
             subtitle={toPageSubtitle({ section, isLocked, summary: summary.data })}
         >
+            {/* Leftmost of the right-aligned group, so its coming and going moves nothing. */}
+            {folderId && <FolderProcessingBadge folderId={folderId} visible={!isLoading} />}
             {!isLocked && (
                 <>
                     <KindFilter kind={kind} summary={summary.data} onChange={onFilterChange} />
@@ -47,7 +50,6 @@ export function FolderPageHeader({ data, kind, titleRef, onFilterChange, onLayou
                     <BrowseLayoutSwitch layout={layout} layouts={layoutsFor(kind)} onChange={onLayoutChange} />
                 </>
             )}
-            {folderId && <FolderActions section={section} folderId={folderId} isLoading={isLoading} />}
         </BrowseHeader>
     );
 }
