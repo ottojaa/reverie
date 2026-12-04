@@ -16,6 +16,8 @@ export function toUpTarget(section: FolderWithChildren | null, kind: BrowseKind)
 /** What the history state of a folder entry says about how it was opened. */
 export interface DiveFrom {
     kind: BrowseKind;
+    /** The parent page's scroll position when the folder was opened; an entry from before it was recorded has none. */
+    parentScroll?: number | undefined;
 }
 
 /**

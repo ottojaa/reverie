@@ -1,3 +1,4 @@
+import { usePreview } from '@/lib/browse/dive/preview-context';
 import { useScrollContainer } from '@/lib/ScrollContainerContext';
 import { useElementScrollRestoration, useRouter } from '@tanstack/react-router';
 import { useEffect } from 'react';
@@ -12,6 +13,14 @@ import { useEffect } from 'react';
  * back by a later navigation.
  */
 export function useRestoredScroll(restore: boolean): number | undefined {
+    const preview = usePreview();
+
+    // A preview opens at the offset it was given and reads nothing of the router's. `preview` never changes for a mounted
+    // component (it is the context of its ancestors), so the hooks below are called in the same order every render.
+    return preview ? preview.scrollTop : useRouterRestoredScroll(restore);
+}
+
+function useRouterRestoredScroll(restore: boolean): number | undefined {
     const router = useRouter();
     const scrollContainerRef = useScrollContainer();
     const entry = useElementScrollRestoration({ id: 'main-scroll-area' });

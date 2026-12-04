@@ -6,6 +6,7 @@ import { SelectionProvider } from '@/lib/selection';
 import type { Announcements, DragCancelEvent, DragEndEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core';
 import { DndContext, pointerWithin } from '@dnd-kit/core';
 import { ReactNode, useRef, useState } from 'react';
+import { DivePreview } from './DivePreview';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 
@@ -58,6 +59,7 @@ export function Layout({ children }: LayoutProps) {
                                         {children}
                                     </main>
                                 </ScrollContainerProvider>
+                                <DivePreview />
                             </GlobalDropzone>
                         </div>
                         <UploadModal />
