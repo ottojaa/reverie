@@ -3,6 +3,14 @@ const OVERLAYS = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="l
 /** Widgets that own the arrow keys when focused. */
 const OWNS_ARROWS = '[role="radiogroup"], [role="tablist"], [role="toolbar"], [role="slider"], [role="tree"], [role="grid"]';
 
+/** A player or scroller that moves with the arrow keys while it is focused (marked `data-owns-arrows` where it is not a native widget). */
+const PLAYS_WITH_ARROWS = 'video, audio, [data-owns-arrows]';
+
+/** True when ←/→ aimed at `target` belong to what is focused there: a slider, tab list, video or PDF scroller. */
+export function ownsArrowKeys(target: EventTarget | null): boolean {
+    return target instanceof Element && target.closest(`${OWNS_ARROWS}, ${PLAYS_WITH_ARROWS}`) !== null;
+}
+
 /** True when the key was typed into something that takes text. */
 export function isTypingTarget(target: EventTarget | null): boolean {
     return target instanceof Element && target.closest(TYPING) !== null;

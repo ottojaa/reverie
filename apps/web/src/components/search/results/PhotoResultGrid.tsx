@@ -45,7 +45,7 @@ function DocumentTile({ result, onOpen }: { result: DocumentSearchResult; onOpen
 
         return (
             <SearchResultActions result={result}>
-                <Button type="button" variant="ghost" onClick={() => onOpen(result.document_id)} className={tileClass}>
+                <Button type="button" variant="ghost" data-document-id={result.document_id} onClick={() => onOpen(result.document_id)} className={tileClass}>
                     <span className="flex h-full w-full flex-col items-center justify-center gap-2 p-2">
                         <Icon className="size-8 text-muted-foreground/60" />
                     </span>
@@ -60,7 +60,14 @@ function DocumentTile({ result, onOpen }: { result: DocumentSearchResult; onOpen
 
     return (
         <SearchResultActions result={result}>
-            <Button type="button" variant="ghost" onClick={() => onOpen(result.document_id)} className={tileClass} title={result.display_name}>
+            <Button
+                type="button"
+                variant="ghost"
+                data-document-id={result.document_id}
+                onClick={() => onOpen(result.document_id)}
+                className={tileClass}
+                title={result.display_name}
+            >
                 <ImageLoader ref={thumbRef} hash={result.blurhash ?? ''} url={thumbnailUrl} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 {/* Name/date scrim on hover & keyboard focus */}
                 <span className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-start gap-0.5 bg-gradient-to-t from-black/70 to-transparent p-2 pt-6 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">

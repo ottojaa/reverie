@@ -107,7 +107,13 @@ export default function PDFViewer({ fileUrl }: ViewerProps) {
             </motion.div>
 
             {/* PDF document area */}
-            <div ref={containerRef} className={cn('flex flex-1 flex-col items-center overflow-auto p-6', !isLoaded && 'justify-center')}>
+            {/* Focusable by a click so the arrow keys scroll it; `data-owns-arrows` keeps ←/→ from stepping to another document meanwhile. */}
+            <div
+                ref={containerRef}
+                tabIndex={-1}
+                data-owns-arrows
+                className={cn('flex flex-1 flex-col items-center overflow-auto p-6 outline-none', !isLoaded && 'justify-center')}
+            >
                 {!isLoaded && <div className="size-6 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />}
                 <Document
                     file={fileUrl}

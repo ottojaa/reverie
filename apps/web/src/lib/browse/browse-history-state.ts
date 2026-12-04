@@ -1,3 +1,4 @@
+import type { StepFrom } from '../stepping/sources';
 import type { BrowseKind } from './browse-kinds';
 
 declare module '@tanstack/history' {
@@ -7,6 +8,8 @@ declare module '@tanstack/history' {
         fromBrowseDashboard?: boolean;
         /** Set on the entry of a folder opened from its parent's page: the filter it was opened with. Up walks the history back. */
         diveFrom?: { kind: BrowseKind };
+        /** Set on the entry of a document opened from a list: which list, which history entry holds it and the document shown. Stepping reads it. */
+        stepFrom?: StepFrom;
     }
 }
 

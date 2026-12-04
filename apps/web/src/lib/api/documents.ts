@@ -227,7 +227,7 @@ export function useProcessingDocuments(folderId: string | null) {
 const DEFAULT_PAGE_SIZE = 24;
 
 /** What identifies one infinite list: its folder, page size and (when filtered) kind. */
-type InfiniteDocumentsOptions = { folderId: string | null; limit: number; kind?: DocumentKind };
+export type InfiniteDocumentsOptions = { folderId: string | null; limit: number; kind?: DocumentKind };
 
 /** The folder, page size and kind an infinite list is cached under. */
 export function toInfiniteDocumentsOptions(options: Pick<UseDocumentsOptions, 'folderId' | 'limit' | 'kind'>): InfiniteDocumentsOptions {
@@ -250,27 +250,30 @@ export function firstPageTotal(data: InfiniteData<DocumentsResponse> | undefined
 }
 
 /**
+ * The key, fetch and paging of an infinite documents list, defined once: the list, its prefetches and the document page's
+ * stepping all build their query from this, so they share one cache entry and cannot disagree on its order.
+ */
+export function toInfiniteDocumentsQuery(options: InfiniteDocumentsOptions) {
+    return {
+        queryKey: infiniteDocumentsKey(options),
+        queryFn: ({ pageParam }: { pageParam: number }) => documentsApi.list({ ...options, offset: pageParam }),
+        initialPageParam: 0,
+        getNextPageParam: (lastPage: DocumentsResponse) => {
+            const nextOffset = lastPage.offset + lastPage.limit;
+
+            return nextOffset < lastPage.total ? nextOffset : undefined;
+        },
+    };
+}
+
+/**
  * Infinite scroll documents (offset-based pagination, use in Browse)
  */
 export function useInfiniteDocuments(options: UseDocumentsOptions & { enabled?: boolean } = {}) {
     const { isAuthenticated } = useAuth();
 
-    const stableOptions = toInfiniteDocumentsOptions(options);
-
     return useInfiniteQuery({
-        queryKey: infiniteDocumentsKey(stableOptions),
-        queryFn: ({ pageParam }) =>
-            documentsApi.list({
-                ...stableOptions,
-                offset: pageParam as number,
-            }),
-        initialPageParam: 0,
-        getNextPageParam: (lastPage) => {
-            const nextOffset = lastPage.offset + lastPage.limit;
-
-            return nextOffset < lastPage.total ? nextOffset : undefined;
-        },
-
+        ...toInfiniteDocumentsQuery(toInfiniteDocumentsOptions(options)),
         enabled: isAuthenticated && (options.enabled ?? true),
     });
 }
@@ -285,12 +288,9 @@ export function usePrefetchInfiniteDocuments() {
     return useCallback(
         (folderId: string, options: Pick<UseDocumentsOptions, 'kind' | 'limit'> & { staleTime?: number } = {}) => {
             const { staleTime, ...list } = options;
-            const stableOptions = toInfiniteDocumentsOptions({ folderId, ...list });
 
             return queryClient.prefetchInfiniteQuery({
-                queryKey: infiniteDocumentsKey(stableOptions),
-                queryFn: ({ pageParam }) => documentsApi.list({ ...stableOptions, offset: pageParam as number }),
-                initialPageParam: 0,
+                ...toInfiniteDocumentsQuery(toInfiniteDocumentsOptions({ folderId, ...list })),
                 staleTime,
             });
         },

@@ -12,6 +12,7 @@ import { useDomNavList } from '@/lib/browse/nav/useDomNavList';
 import { isStub, toFavouriteKey } from '@/lib/favourites/cache.js';
 import { findFolder } from '@/lib/folders/tree.js';
 import { useSections } from '@/lib/sections';
+import { StepList } from '@/lib/stepping/StepList';
 import type { Document, Favourite } from '@reverie/shared';
 import { useMemo, useRef } from 'react';
 
@@ -107,7 +108,9 @@ export function FavouritesPage() {
             )}
             {isEmpty && <FavouritesEmptyState />}
             <FolderPills folders={folders} />
-            <FileCards files={files} documents={documents} orderedIds={orderedIds} />
+            <StepList source={{ kind: 'ids', ids: orderedIds }}>
+                <FileCards files={files} documents={documents} orderedIds={orderedIds} />
+            </StepList>
         </BrowseFrame>
     );
 }
