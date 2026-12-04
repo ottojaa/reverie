@@ -172,7 +172,7 @@ export function useDive({ section, kind }: { section: FolderWithChildren | null;
                 if (intent.current !== next || next.isHeld) return;
 
                 hold(next, toDestination(next).preview);
-                seekDive(latest.current);
+                seekDive(latest.current, true);
             });
         };
 
@@ -201,7 +201,7 @@ export function useDive({ section, kind }: { section: FolderWithChildren | null;
             if (!chosen) return releaseDive();
 
             // Pushed through before a cold page came: the live page moves for what is left, and the page comes at the commit.
-            if (!chosen.isHeld && holdDive(chosen.way, { folderId: chosen.folderId })) seekDive(latest.current);
+            if (!chosen.isHeld && holdDive(chosen.way, { folderId: chosen.folderId })) seekDive(latest.current, true);
 
             commitDive(go(chosen.way, chosen.folderId));
         };

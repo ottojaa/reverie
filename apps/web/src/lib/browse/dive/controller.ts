@@ -1,3 +1,4 @@
+import { createCatchUp, type CatchUp } from './catchUp.js';
 import { findScroller, freezePage } from './freeze.js';
 import { holdLive, holdWithPreview, toPlaceholder, type HoldTarget, type Session } from './hold.js';
 import { stageDive, type DiveWay } from './play.js';
@@ -12,6 +13,8 @@ const ARMED_GUARD_MS = 500;
 let page: HTMLElement | null = null;
 let session: Session | null = null;
 let runningBack: Session | null = null;
+/** A late-starting push closing its gap to the fingers. */
+let catching: CatchUp | null = null;
 let isOwnNavigation = false;
 let ownGuard: ReturnType<typeof setTimeout> | undefined;
 
@@ -97,6 +100,7 @@ export function endDive(): void {
     const current = session;
 
     session = null;
+    stopCatchingUp();
     finishRunBack();
 
     if (current) teardown(current);
@@ -168,12 +172,34 @@ export function holdDive(way: DiveWay, target: HoldTarget = {}): boolean {
     return true;
 }
 
-/** Moves a held dive to `progress` (0 to 1 of the push). */
-export function seekDive(progress: number): void {
-    if (session?.phase !== 'held') return;
+/**
+ * Moves a held dive to `progress` (0 to 1 of the push). `late`: the dive has only just begun, behind the fingers, so
+ * it catches up over a few frames instead of jumping.
+ */
+export function seekDive(progress: number, late = false): void {
+    const current = session;
 
-    session.progress = progress;
-    session.staged.seek(progress);
+    if (current?.phase !== 'held') return;
+
+    if (late && !catching) {
+        catching = createCatchUp(
+            (shown) => {
+                current.progress = shown;
+                current.staged.seek(shown);
+            },
+            () => (catching = null),
+        );
+    }
+
+    if (catching) return catching.to(progress);
+
+    current.progress = progress;
+    current.staged.seek(progress);
+}
+
+function stopCatchingUp(): void {
+    catching?.cancel();
+    catching = null;
 }
 
 /** Let go early: everything runs back to where it was (1.5 times as fast), and nothing was navigated. */
@@ -182,6 +208,7 @@ export function releaseDive(): void {
 
     if (current?.phase !== 'held') return;
 
+    stopCatchingUp();
     session = null;
     runningBack = current;
     current.unblock?.();
@@ -205,6 +232,7 @@ export function commitDive(go: () => void): void {
         return go();
     }
 
+    stopCatchingUp();
     current.phase = 'armed';
     current.unblock?.();
     current.unblock = undefined;

@@ -167,6 +167,19 @@ describe('createPush progress and cancel', () => {
         expect(log).toEqual(['progress in 0.50', 'cancel in', 'progress in 0.50']);
     });
 
+    it('cancels a push that rests at exactly 0, where a dive may be held under it', () => {
+        const { log, tracker } = track();
+
+        tracker.wheel(wheel(-20, { ctrlKey: true }), 0);
+        tracker.wheel(wheel(20, { ctrlKey: true }), 16);
+        tracker.rest();
+        tracker.wheel(wheel(0, { ctrlKey: true }), 1000);
+        tracker.rest();
+
+        expect(log).toEqual(['progress in 0.50', 'progress in 0.00', 'cancel in', 'progress in 0.00', 'cancel in']);
+        expect(tracker.isActive()).toBe(false);
+    });
+
     it('cancels at the next event after a rest when nobody called rest', () => {
         const { log, tracker } = track();
 
