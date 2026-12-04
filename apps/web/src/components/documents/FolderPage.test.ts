@@ -42,7 +42,11 @@ vi.mock('./BrowseFrame', async () => ({
     LoadFailedBanner: await part('banner'),
     SKELETON_DELAY_MS: 0,
 }));
-vi.mock('./BrowseHeader', () => ({ BrowseHeader: ({ children }: { children?: unknown }) => children, FolderActions: () => null }));
+vi.mock('./BrowseHeader', () => ({
+    BrowseHeader: ({ children }: { children?: unknown }) => children,
+    EditFolderButton: () => null,
+    FolderProcessingBadge: () => null,
+}));
 vi.mock('./BrowseLayoutSwitch', () => ({ BrowseLayoutSwitch: () => null }));
 vi.mock('./KindFilter', () => ({ KindFilter: () => null }));
 vi.mock('./FolderTiles', async () => ({ FolderTiles: await part('tiles') }));
