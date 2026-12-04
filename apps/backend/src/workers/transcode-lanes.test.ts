@@ -70,8 +70,7 @@ describeDb('transcode lanes', () => {
     const jobStatus = async (documentId: string) =>
         (await db.selectFrom('processing_jobs').select('status').where('target_id', '=', documentId).executeTakeFirstOrThrow()).status;
 
-    const waitForStatus = (documentId: string, status: string) =>
-        waitUntil(async () => expect(await jobStatus(documentId)).toBe(status));
+    const waitForStatus = (documentId: string, status: string) => waitUntil(async () => expect(await jobStatus(documentId)).toBe(status));
 
     it('encodes a normal video while a background encode is still running', async () => {
         const background = await seedVideo('camera-roll.mp4', 'background');
