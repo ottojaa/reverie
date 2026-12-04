@@ -22,9 +22,20 @@ interface ViewerToolbarProps {
     isEditMode?: boolean;
     /** Toggle edit mode */
     onToggleEdit?: () => void;
+    /** Where the document sits in the list it was opened from, shown after its type; none when it was not opened from a list. */
+    counter?: { position: number; total: number } | null;
 }
 
-export function ViewerToolbar({ document, fileUrl, isInsightsOpen, onToggleInsights, canEdit = false, isEditMode = false, onToggleEdit }: ViewerToolbarProps) {
+export function ViewerToolbar({
+    document,
+    fileUrl,
+    isInsightsOpen,
+    onToggleInsights,
+    canEdit = false,
+    isEditMode = false,
+    onToggleEdit,
+    counter = null,
+}: ViewerToolbarProps) {
     const router = useRouter();
     const [isSimilarOpen, setIsSimilarOpen] = useState(false);
     const [isTeachOpen, setIsTeachOpen] = useState(false);
@@ -62,7 +73,7 @@ export function ViewerToolbar({ document, fileUrl, isInsightsOpen, onToggleInsig
                     <ArrowLeft className="size-4" />
                 </Button>
 
-                <InsightTitle document={document} isOpen={isInsightsOpen} onToggle={onToggleInsights} />
+                <InsightTitle document={document} isOpen={isInsightsOpen} onToggle={onToggleInsights} counter={counter} />
             </div>
 
             {/* Right: actions */}

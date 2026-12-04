@@ -66,7 +66,7 @@ export async function search(query: SearchQuery, options: SearchServiceOptions):
     const facetsPromise = query.include_facets ? generateFacets(parsed, options.userId, privateFolderIds, semantic.ids) : Promise.resolve(undefined);
 
     // Folders only join the results for plain text relevance searches (see shouldSearchFolders).
-    const { results, total } = shouldSearchFolders(parsed, query)
+    const { results, total, documentTotal } = shouldSearchFolders(parsed, query)
         ? await searchInterleaved(parsed, ctx, queryOptions, semantic)
         : await searchDocumentsPaged(parsed, ctx, queryOptions, semantic);
 
@@ -75,6 +75,7 @@ export async function search(query: SearchQuery, options: SearchServiceOptions):
 
     return {
         total,
+        document_total: documentTotal,
         results,
         facets: facets as SearchFacets | undefined,
         query: parsed,
@@ -132,13 +133,15 @@ function shouldSearchFolders(parsed: ParsedQuery, query: SearchQuery): boolean {
     return !hasDocumentFilters;
 }
 
+/** One page of hits, with how many matches there are in all and how many of those are documents. */
+interface PagedHits {
+    results: SearchHit[];
+    total: number;
+    documentTotal: number;
+}
+
 /** Documents-only path: browse, filters, non-relevance sorts. */
-async function searchDocumentsPaged(
-    parsed: ParsedQuery,
-    ctx: HybridContext,
-    options: SearchQueryOptions,
-    semantic: SemanticMatches,
-): Promise<{ results: SearchHit[]; total: number }> {
+async function searchDocumentsPaged(parsed: ParsedQuery, ctx: HybridContext, options: SearchQueryOptions, semantic: SemanticMatches): Promise<PagedHits> {
     const ranked = await findRankedDocuments(parsed, ctx, options, semantic);
     const detailMap = await fetchDocumentDetails(
         ctx.userId,
@@ -146,7 +149,7 @@ async function searchDocumentsPaged(
         parsed,
     );
 
-    return { results: toDocumentHits(ranked.entries, detailMap), total: ranked.total };
+    return { results: toDocumentHits(ranked.entries, detailMap), total: ranked.total, documentTotal: ranked.total };
 }
 
 /** The hydrated documents for `entries`, in order, each tagged with why it matched. */
@@ -235,12 +238,7 @@ function toCollectionHit(folder: FolderRow, parsed: ParsedQuery, documentCount: 
  * window; the matching folders are merged into that order, the page is sliced, and only then do
  * we hydrate full details for the documents actually on the page.
  */
-async function searchInterleaved(
-    parsed: ParsedQuery,
-    ctx: HybridContext,
-    options: SearchQueryOptions,
-    semantic: SemanticMatches,
-): Promise<{ results: SearchHit[]; total: number }> {
+async function searchInterleaved(parsed: ParsedQuery, ctx: HybridContext, options: SearchQueryOptions, semantic: SemanticMatches): Promise<PagedHits> {
     const tsQuery = buildPrefixTsQuery(parsed.fullText!);
 
     if (!tsQuery) return searchDocumentsPaged(parsed, ctx, options, semantic);
@@ -271,7 +269,7 @@ async function searchInterleaved(
         if (hit) results.push(hit);
     }
 
-    return { results, total: ranked.total + folders.total };
+    return { results, total: ranked.total + folders.total, documentTotal: ranked.total };
 }
 
 /** Count matching documents (same filters, no pagination). */

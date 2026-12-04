@@ -30,6 +30,7 @@ interface SearchResultsListProps {
 function ResultRow({ hit, index, children }: { hit: SearchHit; index: number; children: ReactNode }) {
     const row = (
         <motion.div
+            data-document-id={hit.result_type === 'document' ? hit.document_id : undefined}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: Math.min(index * 0.04, 0.3), duration: 0.2, ease: EASE }}

@@ -1,4 +1,5 @@
 import { useDocuments, useDocumentSummary, useInfiniteDocuments } from '@/lib/api';
+import { toInfiniteDocumentsOptions } from '@/lib/api/documents';
 import { useUser } from '@/lib/api/users';
 import { useAuth } from '@/lib/auth';
 import { LATEST_MEDIA_DOCUMENTS, PHOTO_COVERS, RECENT_DOCUMENTS, VIDEO_COVERS } from '@/lib/browse/library-queries';
@@ -6,6 +7,8 @@ import { librarySubtitle, storageUsedText } from '@/lib/browse/library-storage';
 import { usePreview } from '@/lib/browse/dive/preview-context';
 import { toDocumentPaging } from '@/lib/browse/nav/paging';
 import { useDelayedFlag } from '@/lib/hooks/useDelayedFlag';
+import { StepList } from '@/lib/stepping/StepList';
+import type { StepSource } from '@/lib/stepping/sources';
 import { useMemo, type ReactNode } from 'react';
 import { BrowseFrame, LoadFailedBanner, SKELETON_DELAY_MS } from '../BrowseFrame';
 import { BrowseHeader } from '../BrowseHeader';
@@ -62,6 +65,7 @@ function noop() {}
 export function LibraryDashboardBody({ data }: { data: LibraryDashboardData }) {
     const { recent, summary, photos, videos, latest, user, documents, showSkeleton, isEmpty, hasMedia } = data;
     const isPreview = usePreview() !== null;
+    const recentSource: StepSource = { kind: 'documents', options: toInfiniteDocumentsOptions(RECENT_DOCUMENTS) };
 
     return (
         <>
@@ -82,14 +86,17 @@ export function LibraryDashboardBody({ data }: { data: LibraryDashboardData }) {
                                     <DocumentRowsSkeleton compact />
                                 </div>
                             ) : (
-                                <RecentTable
-                                    documents={documents}
-                                    scope="library"
-                                    showFolder
-                                    density="compact"
-                                    fetchNextPage={isPreview ? noop : recent.fetchNextPage}
-                                    hasNextPage={!isPreview && recent.hasNextPage && !recent.isFetchingNextPage}
-                                />
+                                // A document opened from Recently added steps through that list; one opened from Latest photos and videos, through those tiles.
+                                <StepList source={recentSource}>
+                                    <RecentTable
+                                        documents={documents}
+                                        scope="library"
+                                        showFolder
+                                        density="compact"
+                                        fetchNextPage={isPreview ? noop : recent.fetchNextPage}
+                                        hasNextPage={!isPreview && recent.hasNextPage && !recent.isFetchingNextPage}
+                                    />
+                                </StepList>
                             )}
                         </section>
                         <aside className={`min-w-0 ${RIGHT_COLUMN}`}>

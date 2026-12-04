@@ -115,19 +115,32 @@ export function useSearch(params: SearchParams, enabled = true) {
     });
 }
 
-export function useInfiniteSearch(params: Omit<SearchParams, 'offset'>, enabled = true) {
-    const { isAuthenticated } = useAuth();
-    const limit = params.limit ?? DEFAULT_PAGE_SIZE;
+/** What identifies one infinite search: its params, with the page size filled in. */
+export type InfiniteSearchParams = Omit<SearchParams, 'offset'> & { limit: number };
 
-    return useInfiniteQuery({
-        queryKey: ['search', 'infinite', { ...params, limit }],
-        queryFn: ({ pageParam }) => searchApi.search({ ...params, limit, offset: pageParam }),
+export function toInfiniteSearchParams(params: Omit<SearchParams, 'offset'>): InfiniteSearchParams {
+    return { ...params, limit: params.limit ?? DEFAULT_PAGE_SIZE };
+}
+
+/** The key, fetch and paging of an infinite search, defined once for the results page and the document page's stepping. */
+export function toInfiniteSearchQuery(params: InfiniteSearchParams) {
+    return {
+        queryKey: ['search', 'infinite', params] as const,
+        queryFn: ({ pageParam }: { pageParam: number }) => searchApi.search({ ...params, offset: pageParam }),
         initialPageParam: 0,
-        getNextPageParam: (lastPage, _allPages, lastPageParam) => {
-            const nextOffset = (lastPageParam as number) + limit;
+        getNextPageParam: (lastPage: SearchResponse, _allPages: SearchResponse[], lastPageParam: number) => {
+            const nextOffset = lastPageParam + params.limit;
 
             return nextOffset < lastPage.total ? nextOffset : undefined;
         },
+    };
+}
+
+export function useInfiniteSearch(params: Omit<SearchParams, 'offset'>, enabled = true) {
+    const { isAuthenticated } = useAuth();
+
+    return useInfiniteQuery({
+        ...toInfiniteSearchQuery(toInfiniteSearchParams(params)),
         enabled: isAuthenticated && enabled,
         staleTime: 30_000,
         // Keep previous results/facets visible while a pill click refetches — no flash to empty

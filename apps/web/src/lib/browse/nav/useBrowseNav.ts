@@ -27,10 +27,28 @@ const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() 
 
 /** The frame's store, registry and context, made once: effects depend on this object, so it must not change between renders. */
 export function useNavModel() {
+    const scrollerRef = useScrollContainer();
     const [model] = useState(() => {
         const store = createNavStore();
         const registry = createNavRegistry();
-        const context: NavContextValue = { store, register: registry.register };
+
+        const focus = (key: string, reveal: boolean) => {
+            const scroller = scrollerRef.current;
+
+            if (!scroller) return false;
+
+            const snapshot = registry.snapshot(scroller);
+
+            if (!locate(snapshot.layout, key)) return false;
+
+            store.show(key, null);
+
+            if (reveal) snapshot.reveal(key);
+
+            return true;
+        };
+
+        const context: NavContextValue = { store, register: registry.register, focus };
 
         return { store, registry, context };
     });

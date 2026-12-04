@@ -1,3 +1,4 @@
+import { toInfiniteDocumentsOptions } from '@/lib/api/documents';
 import { toKindSearch, type BrowseKind } from '@/lib/browse/browse-kinds';
 import type { BrowseLayout } from '@/lib/browse/browse-layout';
 import { toDocumentPaging } from '@/lib/browse/nav/paging';
@@ -5,11 +6,13 @@ import { usePageSwitch } from '@/lib/browse/usePageSwitch';
 import { useDive } from '@/lib/browse/dive/useDive';
 import { usePushTarget } from '@/lib/gestures/push';
 import { useLockedFolderPrompt } from '@/lib/hooks/useLockedFolderPrompt';
+import { StepList } from '@/lib/stepping/StepList';
+import type { StepSource } from '@/lib/stepping/sources';
 import { useNavigate } from '@tanstack/react-router';
 import { useRef } from 'react';
 import { BrowseFrame } from './BrowseFrame';
 import { FolderPageBody, FolderPageHeader } from './FolderPageParts';
-import { useFolderPageData } from './useFolderPageData';
+import { toFolderListOptions, useFolderPageData } from './useFolderPageData';
 
 interface FolderPageProps {
     /** The folder; none is the whole library. */
@@ -23,8 +26,10 @@ interface FolderPageProps {
  */
 export function FolderPage({ sectionId, kind }: FolderPageProps) {
     const data = useFolderPageData(sectionId, kind);
-    const { section, isLibrary, layout, setLayout, documents, error, fetchNextPage, hasNextPage } = data;
+    const { section, folderId, isLibrary, layout, setLayout, documents, error, fetchNextPage, hasNextPage } = data;
     const { unlock } = useLockedFolderPrompt(error);
+    // Documents opened from this page step through this very list (same options, so the same cache entry).
+    const stepSource: StepSource = { kind: 'documents', options: toInfiniteDocumentsOptions(toFolderListOptions(folderId, kind)) };
     const navigate = useNavigate();
     const pageSwitch = usePageSwitch();
     const dive = useDive({ section: isLibrary ? null : section, kind });
@@ -56,15 +61,17 @@ export function FolderPage({ sectionId, kind }: FolderPageProps) {
             paging={toDocumentPaging({ hasNextPage, fetchNextPage })}
             header={<FolderPageHeader data={data} kind={kind} titleRef={titleRef} onFilterChange={handleFilterChange} onLayoutChange={handleLayoutChange} />}
         >
-            <FolderPageBody
-                data={data}
-                kind={kind}
-                dive={dive.folder}
-                foldersRef={foldersRef}
-                onUnlock={unlock}
-                switchOrigins={pageSwitch.origins}
-                hasSwitched={pageSwitch.hasSwitched}
-            />
+            <StepList source={stepSource}>
+                <FolderPageBody
+                    data={data}
+                    kind={kind}
+                    dive={dive.folder}
+                    foldersRef={foldersRef}
+                    onUnlock={unlock}
+                    switchOrigins={pageSwitch.origins}
+                    hasSwitched={pageSwitch.hasSwitched}
+                />
+            </StepList>
         </BrowseFrame>
     );
 }

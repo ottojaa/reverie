@@ -18,6 +18,11 @@ export interface NavSpec {
 export interface NavContextValue {
     store: NavStore;
     register: (id: string, spec: NavSpec) => () => void;
+    /**
+     * Puts the keyboard's ring on the item `key`, and with `reveal` scrolls it into view. False (and nothing done) when no
+     * list has laid the item out yet, so the caller can try again a frame later.
+     */
+    focus: (key: string, reveal: boolean) => boolean;
 }
 
 export const NavContext = createContext<NavContextValue | null>(null);

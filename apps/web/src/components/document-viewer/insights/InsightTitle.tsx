@@ -9,6 +9,8 @@ interface InsightTitleProps {
     document: Document;
     isOpen: boolean;
     onToggle: () => void;
+    /** Where the document sits in the list it was opened from; drawn after the subtitle, and changes in place on a step. */
+    counter?: { position: number; total: number } | null;
 }
 
 function ShimmerText({ children }: { children: string }) {
@@ -29,7 +31,7 @@ function ShimmerText({ children }: { children: string }) {
  * control for the insight panel — a persistent chevron makes that obvious
  * without adding a separate button.
  */
-export function InsightTitle({ document, isOpen, onToggle }: InsightTitleProps) {
+export function InsightTitle({ document, isOpen, onToggle, counter = null }: InsightTitleProps) {
     const phase = toInsightPhase(document);
     const fileConfig = getFileTypeConfig(document.mime_type);
 
@@ -59,7 +61,7 @@ export function InsightTitle({ document, isOpen, onToggle }: InsightTitleProps) 
                 {/* Subtitle — narration / teaser / failure / file-type label.
                     Dimmed while the panel is open: the full summary is visible right below,
                     so the teaser shouldn't compete with it. */}
-                <span className={cn('block transition-opacity duration-200', isOpen && 'opacity-50')}>
+                <span className={cn('flex items-center gap-1 transition-opacity duration-200', isOpen && 'opacity-50')}>
                     <AnimatePresence mode="wait" initial={false}>
                         <motion.span
                             key={phase.kind}
@@ -67,7 +69,7 @@ export function InsightTitle({ document, isOpen, onToggle }: InsightTitleProps) 
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
                             transition={{ duration: 0.15 }}
-                            className="flex items-center gap-1.5 text-xs text-muted-foreground"
+                            className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
                         >
                             {phase.kind === 'reading' && (
                                 <>
@@ -96,6 +98,7 @@ export function InsightTitle({ document, isOpen, onToggle }: InsightTitleProps) 
                             {phase.kind === 'idle' && <span>{fileConfig.label}</span>}
                         </motion.span>
                     </AnimatePresence>
+                    {counter && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{`· ${counter.position} of ${counter.total}`}</span>}
                 </span>
             </span>
         </motion.button>
