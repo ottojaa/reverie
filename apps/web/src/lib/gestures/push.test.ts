@@ -224,4 +224,16 @@ describe('createPush progress and cancel', () => {
 
         expect(second.log).toEqual(['progress in 0.50']);
     });
+
+    it('does not let a repeating successor on a shared lock lift the lock of a commit that was not its own', () => {
+        const lock = createPushLock();
+        const first = track({ lock });
+        const successor = createPush(() => successorLog.push('commit'), { repeat: true, lock });
+        const successorLog: string[] = [];
+
+        for (let t = 0; t < 400; t += 16) first.tracker.wheel(wheel(-20, { ctrlKey: true }), t);
+        for (let t = 400; t < 1400; t += 16) successor.wheel(wheel(-20, { ctrlKey: true }), t);
+
+        expect(successorLog).toEqual([]);
+    });
 });

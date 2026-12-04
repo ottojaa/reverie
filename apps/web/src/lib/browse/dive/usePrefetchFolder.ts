@@ -1,5 +1,4 @@
-import { documentsApi } from '@/lib/api';
-import { documentSummaryKey, infiniteDocumentsKey, toInfiniteDocumentsOptions } from '@/lib/api/documents';
+import { toDocumentSummaryQuery, usePrefetchInfiniteDocuments } from '@/lib/api/documents';
 import type { BrowseKind } from '@/lib/browse/browse-kinds';
 import { FOLDER_PAGE_SIZE, toDocumentKind } from '@/lib/browse/folder-layout';
 import { useQueryClient } from '@tanstack/react-query';
@@ -14,21 +13,14 @@ const FRESH_MS = 30_000;
  */
 export function usePrefetchFolder(): (folderId: string, kind: BrowseKind) => Promise<unknown> {
     const queryClient = useQueryClient();
+    const prefetchList = usePrefetchInfiniteDocuments();
 
     return useCallback(
-        (folderId, kind) => {
-            const options = toInfiniteDocumentsOptions({ folderId, kind: toDocumentKind(kind), limit: FOLDER_PAGE_SIZE });
-
-            return Promise.all([
-                queryClient.prefetchInfiniteQuery({
-                    queryKey: infiniteDocumentsKey(options),
-                    queryFn: ({ pageParam }) => documentsApi.list({ ...options, offset: pageParam as number }),
-                    initialPageParam: 0,
-                    staleTime: FRESH_MS,
-                }),
-                queryClient.prefetchQuery({ queryKey: documentSummaryKey(folderId), queryFn: () => documentsApi.summary(folderId), staleTime: FRESH_MS }),
-            ]);
-        },
-        [queryClient],
+        (folderId, kind) =>
+            Promise.all([
+                prefetchList(folderId, { kind: toDocumentKind(kind), limit: FOLDER_PAGE_SIZE, staleTime: FRESH_MS }),
+                queryClient.prefetchQuery({ ...toDocumentSummaryQuery(folderId), staleTime: FRESH_MS }),
+            ]),
+        [queryClient, prefetchList],
     );
 }

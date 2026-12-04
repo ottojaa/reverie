@@ -98,7 +98,17 @@ function arm(way: DiveWay, from: HTMLElement, startAt: number, hidden?: HTMLElem
 
     if (!scroller) return;
 
-    const next: Session = { way, ghost: freezePage(from, scroller), startAt, state: 'armed', from, hidden, animations: [], guard: undefined, frame: 0 };
+    const ghost = freezePage(from, scroller);
+    // The copy takes its place at the frame the old page was at, and waits there until the new page has mounted: the
+    // router renders in a transition, so frames are painted in between, and they must not show the old page afresh.
+    const leaving = animate(ghost.box, toRoles(way).leaving, way);
+
+    for (const animation of leaving) {
+        animation.pause();
+        animation.currentTime = startAt;
+    }
+
+    const next: Session = { way, ghost, startAt, state: 'armed', from, hidden, animations: leaving, guard: undefined, frame: 0 };
 
     next.guard = setTimeout(endDive, ARMED_GUARD_MS);
     session = next;
@@ -107,7 +117,8 @@ function arm(way: DiveWay, from: HTMLElement, startAt: number, hidden?: HTMLElem
 /** The new page has mounted: start both animations in the same commit, before it is painted. */
 function play(current: Session, arriving: HTMLElement): void {
     const scroller = findScroller();
-    const { leaving, arriving: role } = toRoles(current.way);
+    const { arriving: role } = toRoles(current.way);
+    const waiting = current.animations;
 
     clearTimeout(current.guard);
     current.state = 'playing';
@@ -118,9 +129,10 @@ function play(current: Session, arriving: HTMLElement): void {
 
     setOrigin(arriving);
     current.frame = requestAnimationFrame(() => setOrigin(arriving));
-    current.animations = [...animate(arriving, role, current.way), ...animate(current.ghost.box, leaving, current.way)];
+    current.animations = [...animate(arriving, role, current.way), ...waiting];
 
     for (const animation of current.animations) animation.currentTime = current.startAt;
+    for (const animation of waiting) animation.play();
 
     void Promise.all(current.animations.map((animation) => animation.finished)).then(
         () => session === current && endDive(),

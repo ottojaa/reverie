@@ -57,10 +57,12 @@ export interface PushTracker {
 export interface PushLock {
     lastAt: number;
     isLocked: boolean;
+    /** The tracker whose commit set the lock: only it may lift the lock early (`repeat`), not a successor on a new page. */
+    owner: object | null;
 }
 
 export function createPushLock(): PushLock {
-    return { lastAt: Number.NEGATIVE_INFINITY, isLocked: false };
+    return { lastAt: Number.NEGATIVE_INFINITY, isLocked: false, owner: null };
 }
 
 export interface PushOptions {
@@ -80,6 +82,7 @@ export interface PushOptions {
  */
 export function createPush(onCommit: (push: Push) => void, options: PushOptions = {}): PushTracker {
     const lock = options.lock ?? createPushLock();
+    const self = {};
     let amount = 0;
     let committedAt = Number.NEGATIVE_INFINITY;
     let last: Push = { direction: 'in', x: 0, y: 0 };
@@ -102,7 +105,7 @@ export function createPush(onCommit: (push: Push) => void, options: PushOptions 
 
             lock.lastAt = now;
 
-            if (lock.isLocked && options.repeat && now - committedAt >= PUSH_REPEAT_LOCK_MS) {
+            if (lock.isLocked && options.repeat && lock.owner === self && now - committedAt >= PUSH_REPEAT_LOCK_MS) {
                 amount = 0;
                 lock.isLocked = false;
             }
@@ -123,6 +126,7 @@ export function createPush(onCommit: (push: Push) => void, options: PushOptions 
 
             amount = 0;
             lock.isLocked = true;
+            lock.owner = self;
             committedAt = now;
             onCommit(last);
 
@@ -132,6 +136,7 @@ export function createPush(onCommit: (push: Push) => void, options: PushOptions 
         cancel() {
             cancelPush();
             lock.isLocked = true;
+            lock.owner = null;
         },
         isActive: () => amount !== 0,
     };
