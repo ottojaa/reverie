@@ -7,12 +7,14 @@ import { toDocumentPaging } from '@/lib/browse/nav/paging';
 import { useBrowseLayout } from '@/lib/browse/useBrowseLayout';
 import { usePageSwitch } from '@/lib/browse/usePageSwitch';
 import { useZoom } from '@/lib/browse/zoom/useZoom';
+import { useDive } from '@/lib/browse/dive/useDive';
+import { usePushTarget } from '@/lib/gestures/push';
 import { toPageSubtitle } from '@/lib/folders/subtitle';
 import { useDelayedFlag } from '@/lib/hooks/useDelayedFlag';
 import { useLockedFolderPrompt } from '@/lib/hooks/useLockedFolderPrompt';
 import { useCurrentSection, useSections } from '@/lib/sections';
 import { useNavigate } from '@tanstack/react-router';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { BrowseFrame, LoadFailedBanner, SKELETON_DELAY_MS } from './BrowseFrame';
 import { BrowseHeader, FolderActions } from './BrowseHeader';
 import { BrowseLayoutSwitch } from './BrowseLayoutSwitch';
@@ -56,6 +58,12 @@ export function FolderPage({ sectionId, kind }: FolderPageProps) {
     const isEmpty = !isLoading && !error && documents.length === 0 && kind === 'all' && subfolders.length === 0;
     const navigate = useNavigate();
     const pageSwitch = usePageSwitch();
+    const dive = useDive({ section: isLibrary ? null : section, kind });
+    const foldersRef = useRef<HTMLElement>(null);
+    const titleRef = useRef<HTMLDivElement>(null);
+
+    usePushTarget(foldersRef, dive.foldersPush);
+    usePushTarget(titleRef, dive.titlePush);
 
     // Between two picture layouts the pictures glide; any switch with List in it swaps the sections and cross-fades.
     const handleLayoutChange = (next: BrowseLayout) => {
@@ -69,7 +77,8 @@ export function FolderPage({ sectionId, kind }: FolderPageProps) {
         if (next === kind) return;
 
         pageSwitch.begin(false);
-        void navigate({ to: '.', search: toKindSearch(next, isLibrary), replace: true });
+        // `state: true` keeps how the folder was opened (a dive), which up and the back button read.
+        void navigate({ to: '.', search: toKindSearch(next, isLibrary), replace: true, state: true });
     };
 
     return (
@@ -79,6 +88,7 @@ export function FolderPage({ sectionId, kind }: FolderPageProps) {
                 title={isLibrary ? 'All Documents' : undefined}
                 isLocked={isLocked}
                 keepControlsBeside
+                titleRef={titleRef}
                 subtitle={toPageSubtitle({ section, isLocked, summary: summary.data })}
             >
                 {!isLocked && (
@@ -99,7 +109,11 @@ export function FolderPage({ sectionId, kind }: FolderPageProps) {
 
             {!isLocked && !isEmpty && (
                 <CrossFade id={layout === 'list' ? 'list' : 'grid'}>
-                    {layout === 'list' ? <SubfolderList folders={subfolders} kind={kind} /> : <FolderTiles folders={subfolders} kind={kind} />}
+                    {layout === 'list' ? (
+                        <SubfolderList folders={subfolders} kind={kind} dive={dive.folder} sectionRef={foldersRef} />
+                    ) : (
+                        <FolderTiles folders={subfolders} kind={kind} dive={dive.folder} sectionRef={foldersRef} />
+                    )}
                     {!error && (
                         <FolderFiles
                             kind={kind}

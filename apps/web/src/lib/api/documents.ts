@@ -201,13 +201,17 @@ export function documentSummaryKey(folderId: string | null) {
     return ['documents', 'summary', folderId] as const;
 }
 
+/** The key and fetch of a folder's summary, defined once for the hook and the prefetch. */
+export function toDocumentSummaryQuery(folderId: string | null) {
+    return { queryKey: documentSummaryKey(folderId), queryFn: () => documentsApi.summary(folderId) };
+}
+
 /** The per-kind totals of a folder (of the library when null). Held back while `enabled` is false (a locked folder). */
 export function useDocumentSummary(folderId: string | null, enabled = true) {
     const { isAuthenticated } = useAuth();
 
     return useQuery({
-        queryKey: documentSummaryKey(folderId),
-        queryFn: () => documentsApi.summary(folderId),
+        ...toDocumentSummaryQuery(folderId),
         enabled: isAuthenticated && enabled,
     });
 }
@@ -279,12 +283,15 @@ export function usePrefetchInfiniteDocuments() {
     const queryClient = useQueryClient();
 
     return useCallback(
-        (folderId: string) => {
-            const stableOptions = toInfiniteDocumentsOptions({ folderId });
-            queryClient.prefetchInfiniteQuery({
+        (folderId: string, options: Pick<UseDocumentsOptions, 'kind' | 'limit'> & { staleTime?: number } = {}) => {
+            const { staleTime, ...list } = options;
+            const stableOptions = toInfiniteDocumentsOptions({ folderId, ...list });
+
+            return queryClient.prefetchInfiniteQuery({
                 queryKey: infiniteDocumentsKey(stableOptions),
                 queryFn: ({ pageParam }) => documentsApi.list({ ...stableOptions, offset: pageParam as number }),
                 initialPageParam: 0,
+                staleTime,
             });
         },
         [queryClient],

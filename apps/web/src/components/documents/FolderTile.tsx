@@ -6,6 +6,7 @@ import { toTileView, isPreviewable } from '@/lib/folders/tile-view';
 import { toFolderLockState } from '@/lib/folders/privacy.js';
 import { toTotalCount } from '@/lib/folders/tree.js';
 import type { BrowseKind } from '@/lib/browse/browse-kinds';
+import type { FolderDive } from '@/lib/browse/dive/useDive';
 import { cn } from '@/lib/utils';
 import type { FolderPreviewPicture, FolderWithChildren } from '@reverie/shared';
 import { Link } from '@tanstack/react-router';
@@ -23,6 +24,8 @@ interface FolderTileProps {
     pictures: readonly FolderPreviewPicture[] | undefined;
     /** Asks about this folder's pictures once its tile is near the visible area. */
     watch: (element: Element, folderId: string) => () => void;
+    /** Opens the folder with a dive; without it the tile is a plain link. */
+    dive?: FolderDive | undefined;
 }
 
 function toCountText(folder: FolderWithChildren): string {
@@ -97,7 +100,7 @@ function TilePictures({ folder, pictures }: { folder: FolderWithChildren; pictur
 }
 
 /** A subfolder as a tile: its newest pictures in a 2 by 2, its name, and how many files it holds. A link to the folder. */
-export const FolderTile = memo(function FolderTile({ folder, kind, pictures, watch }: FolderTileProps) {
+export const FolderTile = memo(function FolderTile({ folder, kind, pictures, watch, dive }: FolderTileProps) {
     const ref = useRef<HTMLAnchorElement>(null);
     const isLoadable = isPreviewable(folder);
 
@@ -115,6 +118,11 @@ export const FolderTile = memo(function FolderTile({ folder, kind, pictures, wat
             to="/browse/$sectionId"
             params={{ sectionId: folder.id }}
             search={kind === 'all' ? {} : { kind }}
+            state={{ diveFrom: { kind } }}
+            data-folder-id={folder.id}
+            onClick={dive && ((event) => dive.open(folder, event))}
+            onPointerEnter={dive && (() => dive.warm(folder))}
+            onFocus={dive && (() => dive.warm(folder))}
             draggable={false}
             style={{ width: FOLDER_TILE_WIDTH }}
             className={cn(
