@@ -98,8 +98,15 @@ export function DivePreview() {
 
                     if (!still) return null;
 
+                    // A clone starts scrolled to the top, and a box out of the document reads zero: the box is what scrolls, so its place is read first.
+                    const scrolled = drawn.box.scrollTop;
+                    const box = clip.firstElementChild;
+
                     document.body.append(clip);
                     drawn.clip.remove();
+
+                    if (box instanceof HTMLElement) box.scrollTop = scrolled;
+
                     current.current = { ...drawn, clip };
                     content.current = still;
                     // Unmounted now, in this call, not at the next scheduled render: that render is what the navigation would otherwise share its turn with.
