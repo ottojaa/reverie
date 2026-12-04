@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCatchUp } from './catchUp.js';
 
-let frames: FrameRequestCallback[] = [];
+/** What `requestAnimationFrame` is given. */
+type FrameCallback = (time: number) => void;
+
+let frames: FrameCallback[] = [];
 
 function runFrame(): void {
     const due = frames;
@@ -12,7 +15,7 @@ function runFrame(): void {
 
 beforeEach(() => {
     frames = [];
-    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameCallback) => frames.push(callback));
     vi.stubGlobal('cancelAnimationFrame', () => (frames = []));
 });
 
