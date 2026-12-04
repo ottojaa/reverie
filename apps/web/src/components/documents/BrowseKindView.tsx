@@ -45,15 +45,20 @@ export function BrowseKindView({ kind, sectionId }: BrowseKindViewProps) {
     };
 
     return (
-        <BrowseFrame documents={documents} paging={toDocumentPaging({ hasNextPage, fetchNextPage })}>
-            <BrowseHeader
-                section={section}
-                title={kindTitle(kind)}
-                subtitle={total ? kindSubtitle(kind, total, section ? section.name : 'My Files') : null}
-                back={<BackToDashboard />}
-            >
-                {hasLayoutChoice(kind) && <BrowseLayoutSwitch layout={layout} layouts={TOUCH_LAYOUTS} onChange={handleLayoutChange} />}
-            </BrowseHeader>
+        <BrowseFrame
+            documents={documents}
+            paging={toDocumentPaging({ hasNextPage, fetchNextPage })}
+            header={
+                <BrowseHeader
+                    section={section}
+                    title={kindTitle(kind)}
+                    subtitle={total ? kindSubtitle(kind, total, section ? section.name : 'My Files') : null}
+                    back={<BackToDashboard />}
+                >
+                    {hasLayoutChoice(kind) && <BrowseLayoutSwitch layout={layout} layouts={TOUCH_LAYOUTS} onChange={handleLayoutChange} />}
+                </BrowseHeader>
+            }
+        >
             <div className="mt-6">
                 {isLocked && <LockedFolderNotice onUnlock={unlock} />}
 

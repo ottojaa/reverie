@@ -54,9 +54,11 @@ export function LibraryDashboard() {
     const hasMedia = latest.data ? latest.data.items.length > 0 : !latest.isError;
 
     return (
-        <BrowseFrame documents={documents} paging={toDocumentPaging(recent)}>
-            <BrowseHeader section={null} title="All Documents" subtitle={summary.data ? librarySubtitle(summary.data) : null} />
-
+        <BrowseFrame
+            documents={documents}
+            paging={toDocumentPaging(recent)}
+            header={<BrowseHeader section={null} title="All Documents" subtitle={summary.data ? librarySubtitle(summary.data) : null} />}
+        >
             {recent.error && <LoadFailedBanner />}
 
             {isEmpty && <EmptyDocumentsState isFolderView={false} />}

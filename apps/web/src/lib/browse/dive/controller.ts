@@ -5,7 +5,8 @@ import { findScroller, freezePage, visibleCentre, type Ghost } from './freeze.js
 const ARMED_GUARD_MS = 500;
 
 /**
- * One dive at a time, whichever way it started. The old page is a frozen copy in a box (`ghost`); the new page is the
+ * One dive at a time, whichever way it started. A page here is the content under the page header: the header is never
+ * copied or animated, it is simply the new page's. The old page is a frozen copy in a box (`ghost`); the new page is the
  * live one. `armed`: the copy is up and the navigation is under way. `playing`: the new page has mounted and both
  * animate. A push (`held`) moves only the live page until it commits; then it is frozen where it is and the dive goes
  * on from the time the fingers reached.
@@ -42,7 +43,7 @@ export function isReducedMotion(): boolean {
 }
 
 /**
- * The page's content element, as the folder page's frame registers it (a React 19 ref callback: the cleanup it returns
+ * The page's content element (everything under its header), as the browse frame registers it (a React 19 ref callback: the cleanup it returns
  * runs when the page goes away, and `null` is only passed by a React that does not run cleanups).
  */
 export function registerPage(element: HTMLElement | null): (() => void) | undefined {
@@ -114,6 +115,12 @@ function arm(way: DiveWay, from: HTMLElement, startAt: number, hidden?: HTMLElem
     session = next;
 }
 
+/** What the new page being on screen changes: what it grows around, and the header the old content must stay under. */
+function settle(current: Session, arriving: HTMLElement): void {
+    setOrigin(arriving);
+    current.ghost.reclip(arriving);
+}
+
 /** The new page has mounted: start both animations in the same commit, before it is painted. */
 function play(current: Session, arriving: HTMLElement): void {
     const scroller = findScroller();
@@ -127,8 +134,8 @@ function play(current: Session, arriving: HTMLElement): void {
     // parent's offset after the page has mounted, so the origin is looked up again once it has.
     if (current.way === 'in' && scroller) scroller.scrollTop = 0;
 
-    setOrigin(arriving);
-    current.frame = requestAnimationFrame(() => setOrigin(arriving));
+    settle(current, arriving);
+    current.frame = requestAnimationFrame(() => settle(current, arriving));
     current.animations = [...animate(arriving, role, current.way), ...waiting];
 
     for (const animation of current.animations) animation.currentTime = current.startAt;

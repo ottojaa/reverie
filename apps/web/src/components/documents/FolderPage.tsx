@@ -19,7 +19,7 @@ import type { StepSource } from '@/lib/stepping/sources';
 import { useNavigate } from '@tanstack/react-router';
 import { useMemo, useRef } from 'react';
 import { BrowseFrame, LoadFailedBanner, SKELETON_DELAY_MS } from './BrowseFrame';
-import { BrowseHeader, FolderActions } from './BrowseHeader';
+import { BrowseHeader, EditFolderButton, FolderProcessingBadge } from './BrowseHeader';
 import { BrowseLayoutSwitch } from './BrowseLayoutSwitch';
 import { CrossFade } from './CrossFade';
 import { EmptyDocumentsState } from './EmptyDocumentsState';
@@ -84,16 +84,21 @@ export function FolderPage({ sectionId, kind }: FolderPageProps) {
     };
 
     return (
-        <BrowseFrame documents={documents} paging={toDocumentPaging({ hasNextPage, fetchNextPage })}>
-            <StepList source={stepSource}>
+        <BrowseFrame
+            documents={documents}
+            paging={toDocumentPaging({ hasNextPage, fetchNextPage })}
+            header={
                 <BrowseHeader
                     section={section}
                     title={isLibrary ? 'All Documents' : undefined}
                     isLocked={isLocked}
                     keepControlsBeside
+                    titleAction={section && <EditFolderButton section={section} />}
                     titleRef={titleRef}
                     subtitle={toPageSubtitle({ section, isLocked, summary: summary.data })}
                 >
+                    {/* Leftmost of the right-aligned group, so its coming and going moves nothing. */}
+                    {sectionId && <FolderProcessingBadge folderId={sectionId} visible={!isLoading} />}
                     {!isLocked && (
                         <>
                             <KindFilter kind={kind} summary={summary.data} onChange={handleFilterChange} />
@@ -101,9 +106,10 @@ export function FolderPage({ sectionId, kind }: FolderPageProps) {
                             <BrowseLayoutSwitch layout={layout} layouts={layoutsFor(kind)} onChange={handleLayoutChange} />
                         </>
                     )}
-                    {sectionId && <FolderActions section={section} folderId={sectionId} isLoading={isLoading} />}
                 </BrowseHeader>
-
+            }
+        >
+            <StepList source={stepSource}>
                 {isLocked && <LockedFolderNotice onUnlock={unlock} />}
 
                 {error && !isLocked && <LoadFailedBanner />}

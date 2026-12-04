@@ -13,6 +13,13 @@ const part = vi.hoisted(() => async (name: string) => {
     return () => createElement('div', { 'data-part': name });
 });
 
+/** A stand-in frame that draws its header, then its content. */
+const frame = vi.hoisted(() => async () => {
+    const { createElement, Fragment } = await import('react');
+
+    return ({ header, children }: { header?: unknown; children?: unknown }) => createElement(Fragment, null, header as never, children as never);
+});
+
 vi.mock('@tanstack/react-router', () => ({
     useNavigate: () => vi.fn(),
     useRouter: () => ({ subscribe: () => vi.fn(), history: { back: vi.fn() }, state: { location: { state: {} } } }),
@@ -38,11 +45,15 @@ vi.mock('@/lib/browse/useBrowseLayout', () => ({ useBrowseLayout: () => ['cards'
 vi.mock('@/lib/browse/zoom/useZoom', () => ({ useZoom: () => undefined }));
 vi.mock('@/lib/browse/usePageSwitch', () => ({ usePageSwitch: () => ({ begin: vi.fn(), hasSwitched: false, origins: null }) }));
 vi.mock('./BrowseFrame', async () => ({
-    BrowseFrame: ({ children }: { children?: unknown }) => children,
+    BrowseFrame: await frame(),
     LoadFailedBanner: await part('banner'),
     SKELETON_DELAY_MS: 0,
 }));
-vi.mock('./BrowseHeader', () => ({ BrowseHeader: ({ children }: { children?: unknown }) => children, FolderActions: () => null }));
+vi.mock('./BrowseHeader', () => ({
+    BrowseHeader: ({ children }: { children?: unknown }) => children,
+    EditFolderButton: () => null,
+    FolderProcessingBadge: () => null,
+}));
 vi.mock('./BrowseLayoutSwitch', () => ({ BrowseLayoutSwitch: () => null }));
 vi.mock('./KindFilter', () => ({ KindFilter: () => null }));
 vi.mock('./FolderTiles', async () => ({ FolderTiles: await part('tiles') }));
