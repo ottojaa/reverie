@@ -11,6 +11,7 @@ vi.mock('../queues/trim.queue', () => ({ addTrimJob: vi.fn() }));
 import { createApiToken } from '../services/api-token.service.js';
 import { hashPassword } from '../services/auth.service.js';
 import { ACCOUNT_PASSWORD, fetchLockRow, LOCK_PASSWORD, LockSession, PIN, resetLock, setWrongTries, startLockApp, type LockApp } from '../testing/lock-app.js';
+import { useCheapPasswordHashes } from '../testing/seed.js';
 import { describeDb, useWorld } from '../testing/tool-world.js';
 
 const NEW_PIN: LockSecret = { kind: 'pin', value: '7350' };
@@ -48,12 +49,16 @@ describeDb('saving a lock secret', () => {
         }) as never);
     }
 
+    useCheapPasswordHashes();
     beforeAll(async () => {
         lock = await startLockApp();
         accountHash = await hashPassword(ACCOUNT_PASSWORD);
-    }, 60_000);
+    });
     beforeEach(() => resetLock(db(), userId(), accountHash));
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => {
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+    });
     afterAll(() => lock.app.close());
 
     describe.each<{ change: string; from: LockSecret | null; isStopped?: boolean; to: LockSecret | null }>([
@@ -242,13 +247,16 @@ describeDb('saving a lock secret', () => {
         });
 
         it('limits saves from one address', async () => {
+            // The limiter's 15 minute window runs on the clock: frozen, it cannot roll over between the 30 tries and the 31st.
+            vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-01T12:00:00Z') });
+
             const session = newSession();
             const send = () => session.request('PUT', '/vault/secret', { payload: { account_password: 'x', secret: PIN }, address: '192.0.2.2' });
 
             for (let sent = 0; sent < 30; sent += 1) expect((await send()).status).toBe(403);
 
             expect((await send()).status).toBeGreaterThanOrEqual(429);
-        }, 30_000);
+        });
     });
 
     describe('what is typed, the hash and the count', () => {

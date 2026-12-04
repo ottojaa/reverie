@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { ViewerProps } from '@/components/document-viewer/viewer-registry';
 import { documentsApi } from '@/lib/api/documents';
-import { findByText, mount, press, settle } from '@/testing/render';
+import { findByText, mount, press, waitFor } from '@/testing/render';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -71,8 +71,13 @@ function openViewer(document = toDocument('clip', LATER)) {
 const button = () => window.document.querySelector<HTMLButtonElement>('button[aria-label^="Video quality"]');
 const status = () => window.document.querySelector('[role="status"]')?.textContent;
 
+/** Waits for the manifest to be read, which is what puts the quality button on the player. */
+const showsButton = () => waitFor(() => expect(button()).not.toBeNull());
+
 async function pick(label: string) {
+    await showsButton();
     await press(button());
+    await waitFor(() => expect(findByText('[role="menuitemradio"]', label)).toBeDefined());
     await press(findByText('[role="menuitemradio"]', label));
 }
 
@@ -90,7 +95,6 @@ async function emit(video: HTMLVideoElement, event: 'loadedmetadata' | 'error' |
     await act(async () => {
         video.dispatchEvent(new Event(event));
     });
-    await settle();
 }
 
 describe('the video quality choice', () => {
@@ -114,8 +118,9 @@ describe('the video quality choice', () => {
 
     it('starts on Auto and lists Original after Auto and the rungs', async () => {
         view = openViewer();
-        await settle();
+        await showsButton();
         await press(button());
+        await waitFor(() => expect(window.document.querySelectorAll('[role="menuitemradio"]')).toHaveLength(4));
 
         const items = Array.from(window.document.querySelectorAll('[role="menuitemradio"]'));
 
@@ -125,34 +130,35 @@ describe('the video quality choice', () => {
 
     it('plays the file from the same place when Original is picked, and remembers it', async () => {
         view = openViewer();
-        await settle();
+        await showsButton();
         setPosition(view.video, 42, true);
         await pick('Original');
+        await waitFor(() => expect(button()?.textContent).toBe('Original'));
 
         expect(players[0]!.destroyed).toBe(true);
         expect(view.video.getAttribute('src')).toBe(`http://files/files/clip.mp4?e=${LATER}&s=sig`);
-        expect(button()?.textContent).toBe('Original');
         expect(window.localStorage.getItem(QUALITY_PREFERENCE_STORAGE_KEY)).toBe('"original"');
 
         view.video.currentTime = 0;
         await emit(view.video, 'loadedmetadata');
-
-        expect(view.video.currentTime).toBe(42);
-        expect(play).toHaveBeenCalled();
+        await waitFor(() => {
+            expect(view.video.currentTime).toBe(42);
+            expect(play).toHaveBeenCalled();
+        });
     });
 
     it('goes back to the stream from the same place, paused if it was paused', async () => {
         window.localStorage.setItem(QUALITY_PREFERENCE_STORAGE_KEY, '"original"');
         view = openViewer();
-        await settle();
+        await showsButton();
         setPosition(view.video, 17, false);
         await pick('480p');
+        await waitFor(() => expect(button()?.textContent).toBe('480p'));
 
         const stream = players.at(-1)!;
 
         expect(view.video.getAttribute('src')).toBeNull();
         expect([stream.attached, stream.startPosition, stream.currentLevel]).toEqual([true, 17, 0]);
-        expect(button()?.textContent).toBe('480p');
         expect(play).not.toHaveBeenCalled();
         // A rung belongs to the video it was picked on.
         expect(window.localStorage.getItem(QUALITY_PREFERENCE_STORAGE_KEY)).toBe('"original"');
@@ -161,20 +167,19 @@ describe('the video quality choice', () => {
     it('opens the next video on the remembered Original, with its rungs on the menu', async () => {
         window.localStorage.setItem(QUALITY_PREFERENCE_STORAGE_KEY, '"original"');
         view = openViewer(toDocument('another', LATER));
-        await settle();
+        await showsButton();
 
         expect(view.video.getAttribute('src')).toContain('/files/another.mp4');
         expect(players.every((player) => !player.attached)).toBe(true);
         await press(button());
-        expect(window.document.querySelectorAll('[role="menuitemradio"]')).toHaveLength(4);
+        await waitFor(() => expect(window.document.querySelectorAll('[role="menuitemradio"]')).toHaveLength(4));
     });
 
     it('plays the file of a video without renditions, with no menu, even when Original is remembered', async () => {
         window.localStorage.setItem(QUALITY_PREFERENCE_STORAGE_KEY, '"original"');
         view = openViewer({ ...toDocument('clip', LATER), hls_url: null });
-        await settle();
+        await waitFor(() => expect(view.video.getAttribute('src')).toBe(`http://files/files/clip.mp4?e=${LATER}&s=sig`));
 
-        expect(view.video.getAttribute('src')).toBe(`http://files/files/clip.mp4?e=${LATER}&s=sig`);
         expect(button()).toBeNull();
         expect(players).toHaveLength(0);
     });
@@ -185,13 +190,15 @@ describe('the video quality choice', () => {
     ])('switches to Auto on %s, says so, and keeps the remembered choice', async (_name, event, videoWidth) => {
         window.localStorage.setItem(QUALITY_PREFERENCE_STORAGE_KEY, '"original"');
         view = openViewer();
-        await settle();
+        await showsButton();
         setPosition(view.video, 8, true);
         await emit(view.video, event, videoWidth);
+        await waitFor(() => {
+            expect(button()?.textContent).toBe('Auto');
+            expect(status()).toBe(NOTICE);
+            expect(players.at(-1)!.attached).toBe(true);
+        });
 
-        expect(button()?.textContent).toBe('Auto');
-        expect(status()).toBe(NOTICE);
-        expect(players.at(-1)!.attached).toBe(true);
         expect(window.localStorage.getItem(QUALITY_PREFERENCE_STORAGE_KEY)).toBe('"original"');
     });
 
@@ -200,7 +207,7 @@ describe('the video quality choice', () => {
         const fresh = vi.spyOn(documentsApi, 'get').mockResolvedValue(toDocument('clip', LATER));
 
         view = openViewer(toDocument('clip', 100));
-        await settle();
+        await showsButton();
         setPosition(view.video, 30, true);
         await emit(view.video, 'play');
         // As a browser does when a request fails mid-playback: the element pauses itself around the error.
@@ -208,17 +215,19 @@ describe('the video quality choice', () => {
         setPosition(view.video, 30, false);
         await emit(view.video, 'pause');
         await emit(view.video, 'error');
-
-        expect(fresh).toHaveBeenCalledTimes(1);
-        expect(view.video.getAttribute('src')).toContain(`e=${LATER}`);
-        expect(button()?.textContent).toBe('Original');
-        expect(status()).toBe('');
+        await waitFor(() => {
+            expect(fresh).toHaveBeenCalledTimes(1);
+            expect(view.video.getAttribute('src')).toContain(`e=${LATER}`);
+            expect(button()?.textContent).toBe('Original');
+            expect(status()).toBe('');
+        });
 
         view.video.currentTime = 0;
         await emit(view.video, 'loadedmetadata');
-
-        expect(view.video.currentTime).toBe(30);
-        expect(play).toHaveBeenCalled();
+        await waitFor(() => {
+            expect(view.video.currentTime).toBe(30);
+            expect(play).toHaveBeenCalled();
+        });
     });
 
     it('stays paused after signing again if the viewer had paused', async () => {
@@ -226,14 +235,18 @@ describe('the video quality choice', () => {
         vi.spyOn(documentsApi, 'get').mockResolvedValue(toDocument('clip', LATER));
 
         view = openViewer(toDocument('clip', 100));
-        await settle();
+        await showsButton();
         setPosition(view.video, 30, false);
         await emit(view.video, 'play');
         await emit(view.video, 'pause');
         await emit(view.video, 'error');
-        await emit(view.video, 'loadedmetadata');
+        // The file was signed again: only now can a source that plays nothing be told from one still waiting.
+        await waitFor(() => expect(view.video.getAttribute('src')).toContain(`e=${LATER}`));
 
-        expect(view.video.currentTime).toBe(30);
+        view.video.currentTime = 0;
+        await emit(view.video, 'loadedmetadata');
+        await waitFor(() => expect(view.video.currentTime).toBe(30));
+
         expect(play).not.toHaveBeenCalled();
     });
 });

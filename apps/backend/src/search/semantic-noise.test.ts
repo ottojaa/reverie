@@ -219,10 +219,10 @@ describeDb('meaning cutoff against the database', () => {
     async function addChunks(userId: string, name: string, cosines: number[]) {
         const documentId = await seedDocument(db, { userId, name });
 
-        for (const [index, cosine] of cosines.entries()) {
-            await db
-                .insertInto('document_text_embeddings')
-                .values({
+        await db
+            .insertInto('document_text_embeddings')
+            .values(
+                cosines.map((cosine, index) => ({
                     document_id: documentId,
                     chunk_index: index,
                     char_start: 0,
@@ -231,9 +231,9 @@ describeDb('meaning cutoff against the database', () => {
                     model: TEXT_MODEL.name,
                     model_version: TEXT_MODEL.revision,
                     embedding: toVectorLiteral(leaning(TEXT_DIMENSIONS, QUERY_AXIS, cosine)),
-                })
-                .execute();
-        }
+                })),
+            )
+            .execute();
 
         return documentId;
     }
@@ -272,18 +272,21 @@ describeDb('meaning cutoff against the database', () => {
     it('spreads the sample over chunks of every document instead of filling it with a few long ones', async () => {
         const owner = await seedUser(db, 'spread-owner');
 
+        // Which chunks the sample keeps is decided by a hash of the document's (random) id. With 400 chunks of each level and a
+        // sample of 200, the quartiles fall in different levels unless the sample holds fewer than 50 or more than 149 of the
+        // low ones: about 8 standard deviations from the expected 100, so no uuid draw gets there.
         await addChunks(
             owner,
             'low.pdf',
-            Array.from({ length: 60 }, () => 0.1),
+            Array.from({ length: 400 }, () => 0.1),
         );
         await addChunks(
             owner,
             'high.pdf',
-            Array.from({ length: 60 }, () => 0.5),
+            Array.from({ length: 400 }, () => 0.5),
         );
 
-        const stats = await fetchTextNoise({ model: TEXT_MODEL.name, version: TEXT_MODEL.revision }, literal(TEXT_DIMENSIONS), { userId: owner }, 40);
+        const stats = await fetchTextNoise({ model: TEXT_MODEL.name, version: TEXT_MODEL.revision }, literal(TEXT_DIMENSIONS), { userId: owner }, 200);
 
         // Taken from one whole document the spread would be ~0; from both it is about (0.5 - 0.1) / 1.349.
         expect(stats!.sigma).toBeGreaterThan(0.1);

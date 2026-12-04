@@ -61,6 +61,10 @@ describe('admin settings routes', () => {
     let userToken: string;
 
     beforeAll(async () => {
+        // The tokens are signed here and checked by the auth plugin against the clock: freeze it for both.
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+
         app = Fastify();
         app.setValidatorCompiler(validatorCompiler);
         app.setSerializerCompiler(serializerCompiler);
@@ -73,7 +77,10 @@ describe('admin settings routes', () => {
         userToken = app.jwt.sign({ sub: USER_ID, email: 'user@example.com' });
     });
 
-    afterAll(() => app.close());
+    afterAll(async () => {
+        vi.useRealTimers();
+        await app.close();
+    });
 
     beforeEach(() => {
         h.rows.clear();

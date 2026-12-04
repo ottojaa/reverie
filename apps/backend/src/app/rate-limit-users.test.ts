@@ -9,7 +9,7 @@ vi.mock('../config/env', async () => ({ env: (await import('../testing/upload-en
 vi.mock('../queues/ocr.queue', async () => (await import('../testing/upload-env.js')).ocrQueueStub);
 vi.mock('../queues/thumbnail.queue', async () => (await import('../testing/upload-env.js')).thumbnailQueueStub);
 
-import { ALICE, BOB, buildRateLimitedApp, ELSEWHERE, sendCounted, toLoginToken, type Sent } from '../testing/rate-limit-app.js';
+import { ALICE, BOB, buildRateLimitedApp, ELSEWHERE, sendCounted, toLoginToken, type Sent, useFrozenClock } from '../testing/rate-limit-app.js';
 import { testEnv } from '../testing/upload-env.js';
 
 const GENERAL_MAX = 2500;
@@ -19,6 +19,8 @@ const UPLOAD: Sent = { method: 'POST', url: '/upload' };
 const REFUSAL = { statusCode: 429, error: 'TOO_MANY_REQUESTS', message: 'Rate limit exceeded, retry in 15 minutes' };
 
 let app: FastifyInstance;
+
+useFrozenClock();
 
 const send = (sent: Sent) => sendCounted(app, sent);
 

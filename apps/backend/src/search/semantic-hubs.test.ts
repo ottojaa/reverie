@@ -251,19 +251,33 @@ describeDb('image meaning search', () => {
         });
 
         it('answers uncorrected while the bank is slow, and corrected once it is there', async () => {
-            const bank = toMl({});
-            const search = createSemanticSearch(toMl(queries), { ...CONFIG, hubs: { ...CONFIG.hubs, waitMs: 10 } }, Date.now, bank);
+            const real = toMl({});
+            let openBank = () => {};
 
-            bank.setDelay(100);
+            const bankOpen = new Promise<void>((resolve) => (openBank = resolve));
+            // The bank answers only when the test lets it, so the 10 ms deadline always passes first, whatever the machine is doing.
+            const bank: FakeMl = {
+                ...real,
+                embedImageTexts: async (texts) => {
+                    await bankOpen;
+
+                    return real.embedImageTexts(texts);
+                },
+            };
+            const search = createSemanticSearch(toMl(queries), { ...CONFIG, hubs: { ...CONFIG.hubs, waitMs: 10 } }, Date.now, bank);
 
             expect(await find(search, userId, 'harbour')).toEqual([hub]);
 
             // The probe waits as long as it is told to, on the request already under way.
-            const probe = await search.probe(parseQuery('harbour'), { userId, privateFolderIds: [] }, 2_000);
+            const probing = search.probe(parseQuery('harbour'), { userId, privateFolderIds: [] }, 2_000);
+
+            openBank();
+
+            const probe = await probing;
 
             expect(probe!.image.noise!.usualMedian).toBeDefined();
             expect(await find(search, userId, 'harbour')).toEqual([]);
-            expect(bank.imageTextCalls).toHaveLength(1);
+            expect(real.imageTextCalls).toHaveLength(1);
         });
 
         it.each([

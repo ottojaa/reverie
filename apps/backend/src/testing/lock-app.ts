@@ -100,7 +100,10 @@ export class LockSession {
     canOpen = async (folderId: string) => (await this.request('GET', '/folders/' + folderId + '/children')).status === 200;
 }
 
-/** The user as before any lock secret: an account password and no row. */
+/**
+ * The user as before any lock secret: an account password and no row. Pass a hash made once per file when a test
+ * calls this often; with `useCheapPasswordHashes()` (testing/seed.ts) a hash made here is light anyway.
+ */
 export async function resetLock(db: Kysely<Database>, userId: string, accountHash?: string): Promise<void> {
     await db.deleteFrom('folder_lock_secrets').where('user_id', '=', userId).execute();
     await db

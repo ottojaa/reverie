@@ -11,7 +11,7 @@ vi.mock('../queues/ocr.queue', () => ({ addOcrJob: vi.fn() }));
 vi.mock('../queues/trim.queue', () => ({ addTrimJob: vi.fn() }));
 
 import { createAuthService } from '../services/auth.service.js';
-import { seedDocument, seedFolder } from '../testing/seed.js';
+import { seedDocument, seedFolder, useCheapPasswordHashes } from '../testing/seed.js';
 import { describeDb, useWorld, type World } from '../testing/tool-world.js';
 import authPlugin from './plugins/auth.js';
 import errorHandler from './plugins/error-handler.js';
@@ -33,6 +33,7 @@ interface Result {
 
 describeDb('POST /documents/check-content', () => {
     const ctx = useWorld();
+    useCheapPasswordHashes();
     let app: FastifyInstance;
 
     const world = (): World => ctx.world();

@@ -31,7 +31,10 @@ const BACKGROUND_SETTINGS = {
 
 describe('PaddleOCR client', () => {
     beforeAll(startPaddleOcr);
-    afterEach(() => vi.useRealTimers());
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllEnvs();
+    });
     afterAll(shutdownPaddleOcr);
 
     it('gives a request its own answer after an earlier one timed out', async () => {
@@ -60,7 +63,5 @@ describe('PaddleOCR client', () => {
         vi.stubEnv('FAKE_OCR_STARTUP_ERROR', 'no models');
 
         await expect(startPaddleOcr()).rejects.toThrow('PaddleOCR startup failed: no models');
-
-        vi.unstubAllEnvs();
     });
 });

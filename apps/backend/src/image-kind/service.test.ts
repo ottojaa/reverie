@@ -406,19 +406,19 @@ describeDb('image kind', () => {
             await settleImageKind(deps, id);
             await db.updateTable('processing_jobs').set({ status: 'complete' }).where('target_id', '=', id).execute();
 
-            // Nothing new happened: a replay queues nothing, even though the first job is done.
+            // Nothing new happened: a replay queues nothing, even though the first job is done (a marker long before the job).
             await db
                 .updateTable('documents')
-                .set({ ocr_facts_at: new Date(Date.now() - 60_000) })
+                .set({ ocr_facts_at: new Date('2000-01-01') })
                 .where('id', '=', id)
                 .execute();
             await settleImageKind(deps, id);
             expect(queued).toHaveLength(1);
 
-            // A new OCR run stamped a newer marker: the image is summarised again.
+            // A new OCR run stamped a newer marker (one after any job this test creates): the image is summarised again.
             await db
                 .updateTable('documents')
-                .set({ ocr_facts_at: new Date(Date.now() + 1000) })
+                .set({ ocr_facts_at: new Date('2099-01-01') })
                 .where('id', '=', id)
                 .execute();
             await settleImageKind(deps, id);

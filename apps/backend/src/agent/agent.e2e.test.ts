@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AgentEvent } from '@reverie/shared';
@@ -18,6 +18,8 @@ const h = vi.hoisted(() => ({
         AGENT_SECRET_FILE: undefined as string | undefined,
     },
     sent: [] as { userId: string; event: string; data: AgentEvent }[],
+    /** Called after every event the backend sends, so a test waits on the event itself. */
+    onSent: new Set<() => void>(),
 }));
 
 vi.mock('../db/kysely', async () => ({ db: (await import('../testing/db-proxy.js')).dbProxy.db }));
@@ -25,6 +27,8 @@ vi.mock('../config/env.js', () => ({ env: h.env }));
 vi.mock('../websocket/index.js', () => ({
     sendToUser: (userId: string, event: string, data: AgentEvent) => {
         h.sent.push({ userId, event, data });
+
+        for (const listener of [...h.onSent]) listener();
     },
 }));
 
@@ -44,29 +48,33 @@ import { describeDb, useWorld } from '../testing/tool-world.js';
 
 const WRAPPER = join(__dirname, '../../../agent/server.mjs');
 const FAKE_CLAUDE = join(__dirname, '../testing/fake-claude.mjs');
+/** What the fake claude streams before it holds. */
+const HELD_TEXT = 'Looking through your library for anything that matches. ';
 
-async function freePort(): Promise<number> {
+/** Nothing listens on port 1: a connection to it is refused, with no port picked, freed and left to be taken. */
+const UNREACHABLE_URL = 'http://127.0.0.1:1';
+
+/** Resolves with what `read` returns once it is not undefined, checked now and after every event the backend sends. */
+function waitForSent<T>(read: () => T | undefined): Promise<T> {
     return new Promise((resolve) => {
-        const server = createServer();
+        const check = (): boolean => {
+            const value = read();
 
-        server.listen(0, '127.0.0.1', () => {
-            const { port } = server.address() as { port: number };
+            if (value === undefined) return false;
 
-            server.close(() => resolve(port));
-        });
+            h.onSent.delete(check);
+            resolve(value);
+
+            return true;
+        };
+
+        if (!check()) h.onSent.add(check);
     });
 }
 
-async function waitFor<T>(read: () => T | undefined, what: string): Promise<T> {
-    for (let i = 0; i < 200; i++) {
-        const value = read();
-
-        if (value !== undefined) return value;
-
-        await new Promise((resolve) => setTimeout(resolve, 50));
-    }
-
-    throw new Error('Timed out waiting for ' + what);
+/** A run of the fake claude that is holding: it connected to the test's hold server and stays until it is killed. */
+interface Held {
+    exited: Promise<void>;
 }
 
 describeDb('in-app agent, end to end', () => {
@@ -78,6 +86,23 @@ describeDb('in-app agent, end to end', () => {
     let mcpUrl: string;
     let adminJwt: string;
     let userJwt: string;
+    let holdServer: Server;
+    let nextHeld: { promise: Promise<Held>; resolve: (held: Held) => void };
+
+    /** Call before sending a `hold` prompt; the promise resolves when that run's claude is holding. */
+    function expectHold(): Promise<Held> {
+        let resolve!: (held: Held) => void;
+        const promise = new Promise<Held>((done) => (resolve = done));
+
+        nextHeld = { promise, resolve };
+
+        return promise;
+    }
+
+    /** The text the backend has streamed for a chat so far. */
+    const streamedText = (id: string): string =>
+        h.sent.reduce((text, { data }) => (data.chat_id === id && data.type === 'text_delta' ? text + data.text : text), '');
+    const hasFinished = (id: string, before = 0) => h.sent.slice(before).find((e) => e.data.chat_id === id && e.data.type === 'run_finished');
 
     beforeAll(async () => {
         const world = ctx.world();
@@ -99,22 +124,28 @@ describeDb('in-app agent, end to end', () => {
 
         stateDir = mkdtempSync(join(tmpdir(), 'reverie-agent-test-'));
 
-        const port = await freePort();
+        holdServer = createServer((socket) => {
+            const exited = new Promise<void>((resolve) => socket.once('close', resolve));
 
-        wrapperUrl = 'http://127.0.0.1:' + port;
+            socket.on('error', () => undefined);
+            nextHeld.resolve({ exited });
+        });
+        await new Promise<void>((resolve) => holdServer.listen(0, '127.0.0.1', resolve));
+
         wrapper = spawn('node', [WRAPPER], {
             env: {
                 PATH: process.env.PATH,
-                PORT: String(port),
+                PORT: '0',
                 CLAUDE_BIN: FAKE_CLAUDE,
                 FAKE_CLAUDE_DIR: stateDir,
+                FAKE_CLAUDE_HOLD_PORT: String((holdServer.address() as { port: number }).port),
                 AGENT_SECRET_FILE: join(stateDir, 'secret'),
                 REVERIE_MCP_URL: mcpUrl,
                 AGENT_CWD: stateDir,
             },
-            stdio: 'ignore',
+            stdio: ['ignore', 'pipe', 'ignore'],
         });
-        await waitUntilHealthy(wrapperUrl);
+        wrapperUrl = await readWrapperUrl(wrapper);
 
         h.env.AGENT_URL = wrapperUrl;
         h.env.AGENT_SECRET_FILE = join(stateDir, 'secret');
@@ -123,6 +154,7 @@ describeDb('in-app agent, end to end', () => {
     afterAll(async () => {
         wrapper?.kill('SIGKILL');
         await app?.close();
+        await new Promise((resolve) => (holdServer ? holdServer.close(resolve) : resolve(undefined)));
         rmSync(stateDir, { recursive: true, force: true });
     });
 
@@ -143,7 +175,7 @@ describeDb('in-app agent, end to end', () => {
         expect(response.statusCode).toBe(202);
 
         const id = response.json().chat_id as string;
-        const finished = await waitFor(() => h.sent.slice(before).find((e) => e.data.chat_id === id && e.data.type === 'run_finished'), 'run_finished');
+        const finished = await waitForSent(() => hasFinished(id, before));
 
         return {
             id,
@@ -193,7 +225,7 @@ describeDb('in-app agent, end to end', () => {
 
             const url = h.env.AGENT_URL;
 
-            h.env.AGENT_URL = 'http://127.0.0.1:' + (await freePort());
+            h.env.AGENT_URL = UNREACHABLE_URL;
             expect((await as(adminJwt, 'GET', '/agent/status')).json()).toEqual({ state: 'unavailable' });
             h.env.AGENT_URL = url;
         });
@@ -244,6 +276,8 @@ describeDb('in-app agent, end to end', () => {
         });
 
         it('mints a token that lives 20 minutes at most and is revoked when the run ends', async () => {
+            await chat('a run of its own, so that there is a token to look at');
+
             const rows = await dbProxy.db.selectFrom('api_tokens').selectAll().where('kind', '=', 'agent').execute();
 
             expect(rows.length).toBeGreaterThan(0);
@@ -264,51 +298,56 @@ describeDb('in-app agent, end to end', () => {
         });
 
         it('refuses a second message while the chat is still running', async () => {
-            const first = await as(adminJwt, 'POST', '/agent/messages', { prompt: 'one' });
+            // A held run is still running however slowly this test goes on, until it is stopped.
+            const holding = expectHold();
+            const first = await as(adminJwt, 'POST', '/agent/messages', { prompt: 'hold' });
             const id = first.json().chat_id as string;
+
+            await holding;
+
             const second = await as(adminJwt, 'POST', '/agent/messages', { prompt: 'two', chat_id: id });
 
             expect(second.statusCode).toBe(409);
-            await waitFor(() => h.sent.find((e) => e.data.chat_id === id && e.data.type === 'run_finished'), 'run_finished');
+            expect((await as(adminJwt, 'POST', '/agent/chats/' + id + '/stop')).statusCode).toBe(204);
+            await waitForSent(() => hasFinished(id));
         });
     });
 
     describe('stopping', () => {
         it('kills claude when the admin presses Stop, and the chat is free again', async () => {
-            rmSync(join(stateDir, 'release'), { force: true });
-            rmSync(join(stateDir, 'started'), { force: true });
-
             const before = h.sent.length;
+            const holding = expectHold();
             const id = (await as(adminJwt, 'POST', '/agent/messages', { prompt: 'hold' })).json().chat_id as string;
-            const pid = Number(await waitFor(() => readStarted(join(stateDir, 'started')), 'claude to start'));
+            const held = await holding;
 
+            // Both pieces of the partial answer have reached the backend before Stop is pressed.
+            await waitForSent(() => (streamedText(id) === HELD_TEXT ? true : undefined));
             expect((await chatDetail(id)).running).toBe(true);
             expect((await as(adminJwt, 'POST', '/agent/chats/' + id + '/stop')).statusCode).toBe(204);
 
-            const finished = await waitFor(() => h.sent.slice(before).find((e) => e.data.chat_id === id && e.data.type === 'run_finished'), 'run_finished');
+            const finished = await waitForSent(() => hasFinished(id, before));
 
             expect(finished.data).toMatchObject({ error: null });
-            await waitFor(() => (isAlive(pid) ? undefined : true), 'claude to exit');
+            await held.exited;
             expect((await chatDetail(id)).running).toBe(false);
             // The partial answer is kept.
-            expect((await chatDetail(id)).messages[1]!.items).toEqual([{ type: 'text', text: 'Looking through your library for anything that matches. ' }]);
+            expect((await chatDetail(id)).messages[1]!.items).toEqual([{ type: 'text', text: HELD_TEXT }]);
         });
     });
 
     describe('deleting a chat mid-run', () => {
         it('aborts the run and saves nothing, without logging a failed save', async () => {
-            rmSync(join(stateDir, 'release'), { force: true });
-            rmSync(join(stateDir, 'started'), { force: true });
-
             const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
             try {
                 const before = h.sent.length;
+                const holding = expectHold();
                 const id = (await as(adminJwt, 'POST', '/agent/messages', { prompt: 'hold' })).json().chat_id as string;
 
-                await waitFor(() => readStarted(join(stateDir, 'started')), 'claude to start');
+                await holding;
                 expect((await as(adminJwt, 'DELETE', '/agent/chats/' + id)).statusCode).toBe(204);
-                await waitFor(() => h.sent.slice(before).find((e) => e.data.chat_id === id && e.data.type === 'run_finished'), 'run_finished');
+                // run_finished is sent after the run's save step, so the log below is complete once it has arrived.
+                await waitForSent(() => hasFinished(id, before));
 
                 expect(errors).not.toHaveBeenCalled();
                 expect(await dbProxy.db.selectFrom('agent_chats').select('id').where('id', '=', id).execute()).toEqual([]);
@@ -389,7 +428,7 @@ describeDb('in-app agent, end to end', () => {
         it('reports an unreachable agent as unavailable', async () => {
             const url = h.env.AGENT_URL;
 
-            h.env.AGENT_URL = 'http://127.0.0.1:' + (await freePort());
+            h.env.AGENT_URL = UNREACHABLE_URL;
 
             const { finished } = await chat('anyone there');
 
@@ -439,35 +478,18 @@ describeDb('in-app agent, end to end', () => {
     });
 });
 
-function readStarted(path: string): string | undefined {
-    try {
-        return readFileSync(path, 'utf8') || undefined;
-    } catch {
-        return undefined;
-    }
-}
+/** The wrapper's URL, from the line it prints once it is listening on the port the system gave it (PORT=0). */
+function readWrapperUrl(child: ChildProcess): Promise<string> {
+    return new Promise((resolve, reject) => {
+        let output = '';
 
-function isAlive(pid: number): boolean {
-    try {
-        process.kill(pid, 0);
+        child.stdout!.on('data', (chunk: Buffer) => {
+            output += chunk.toString();
 
-        return true;
-    } catch {
-        return false;
-    }
-}
+            const port = /reverie-agent listening on (\d+)/.exec(output)?.[1];
 
-async function waitUntilHealthy(url: string): Promise<void> {
-    for (let i = 0; i < 100; i++) {
-        const ok = await fetch(url + '/health').then(
-            (response) => response.ok,
-            () => false,
-        );
-
-        if (ok) return;
-
-        await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-
-    throw new Error('Wrapper did not start');
+            if (port) resolve('http://127.0.0.1:' + port);
+        });
+        child.once('exit', (code) => reject(new Error('Wrapper exited before it listened: ' + code)));
+    });
 }

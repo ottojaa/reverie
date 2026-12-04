@@ -1,5 +1,5 @@
 import { DelayedError, type Queue } from 'bullmq';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { delayBackfillJob, isQueuesBusy } from './backfill-gate';
 
 const toQueue = (counts: Record<string, number>) => ({ getJobCounts: async () => counts }) as unknown as Queue;
@@ -22,6 +22,17 @@ describe('isQueuesBusy', () => {
 });
 
 describe('delayBackfillJob', () => {
+    const NOW = new Date('2026-01-01T00:00:00Z');
+
+    // Only the clock is frozen: the job is moved to "now + delay", which a real clock would make a guess about the machine's speed.
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(NOW);
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
     const stubJob = () => ({ updateData: vi.fn().mockResolvedValue(undefined), moveToDelayed: vi.fn().mockResolvedValue(undefined) });
 
     it('stores the next data and moves the job to delayed, throwing DelayedError', async () => {
@@ -30,8 +41,7 @@ describe('delayBackfillJob', () => {
         await expect(delayBackfillJob(job, { after: 'doc-9' }, 30_000, 'token')).rejects.toBeInstanceOf(DelayedError);
 
         expect(job.updateData).toHaveBeenCalledWith({ after: 'doc-9' });
-        expect(job.moveToDelayed).toHaveBeenCalledWith(expect.any(Number), 'token');
-        expect(job.moveToDelayed.mock.calls[0]![0]).toBeLessThan(Date.now() + 31_000);
+        expect(job.moveToDelayed).toHaveBeenCalledWith(NOW.getTime() + 30_000, 'token');
     });
 
     it('leaves the data alone when there is no next data', async () => {

@@ -77,6 +77,11 @@ function menu() {
     return document.querySelector('[role="menu"]');
 }
 
+/** Holds for `ms` on the test's clock: the long press is a timer in the code under test. */
+function hold(ms: number) {
+    return act(() => vi.advanceTimersByTimeAsync(ms));
+}
+
 async function fire(target: Element, event: Event) {
     await act(async () => void target.dispatchEvent(event));
 }
@@ -98,7 +103,7 @@ async function touchUp(target: Element) {
 /** A long press as a touch screen delivers it: no click follows the release. */
 async function longPress(target: Element) {
     await touchDown(target);
-    await settle(HOLD_MS);
+    await hold(HOLD_MS);
     await touchUp(target);
 }
 
@@ -122,13 +127,17 @@ async function pressKey(target: Element, key: 'Enter' | ' ', init: ConstructorPa
 }
 
 beforeEach(() => {
+    vi.useFakeTimers();
     state.isMobile = false;
     state.navigate.mockClear();
     state.deleted.mockClear();
     onDragStart.mockClear();
 });
 
-afterEach(() => view.unmount());
+afterEach(() => {
+    view.unmount();
+    vi.useRealTimers();
+});
 
 describe('a document row on a touch screen', () => {
     beforeEach(() => {

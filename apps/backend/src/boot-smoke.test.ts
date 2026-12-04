@@ -1,6 +1,5 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -28,20 +27,6 @@ function listFiles(dir: string): string[] {
     });
 }
 
-function findFreePort(): Promise<number> {
-    return new Promise((resolve, reject) => {
-        const probe = createServer();
-
-        probe.once('error', reject);
-        probe.listen(0, '127.0.0.1', () => {
-            const address = probe.address();
-            const port = typeof address === 'object' && address ? address.port : 0;
-
-            probe.close(() => resolve(port));
-        });
-    });
-}
-
 function assertBuilt(): void {
     if (existsSync(MAIN)) return;
 
@@ -62,7 +47,6 @@ describe('production build', () => {
         async () => {
             assertBuilt();
 
-            const port = await findFreePort();
             const uploads = mkdtempSync(join(tmpdir(), 'boot-smoke-'));
             const child = spawn(process.execPath, [MAIN], {
                 cwd: join(__dirname, '../../..'),
@@ -70,7 +54,8 @@ describe('production build', () => {
                     PATH: process.env.PATH,
                     NODE_ENV: 'production',
                     HOST: '127.0.0.1',
-                    PORT: String(port),
+                    // 0: the system picks a free port and the server logs the one it got, read back below (no port is picked, closed and reused).
+                    PORT: '0',
                     DATABASE_URL: 'postgres://smoke:smoke@127.0.0.1:1/smoke',
                     REDIS_URL: 'redis://127.0.0.1:1',
                     JWT_SECRET: 'smoke-test-jwt-secret-0123456789abcdef',
@@ -81,16 +66,18 @@ describe('production build', () => {
                 stdio: ['ignore', 'pipe', 'pipe'],
             });
             let output = '';
-            const listening = new Promise<void>((resolve, reject) => {
+            const listening = new Promise<number>((resolve, reject) => {
                 const timer = setTimeout(() => reject(new Error('Server did not start in time: ' + output.slice(-2000))), BOOT_TIMEOUT_MS);
 
                 const onData = (chunk: Buffer) => {
                     output += chunk.toString();
 
-                    if (!output.includes('Server listening')) return;
+                    const port = /Server listening at http:\/\/[^\s:]+:(\d+)/.exec(output)?.[1];
+
+                    if (!port) return;
 
                     clearTimeout(timer);
-                    resolve();
+                    resolve(Number(port));
                 };
 
                 child.stdout.on('data', onData);
@@ -102,7 +89,7 @@ describe('production build', () => {
             });
 
             try {
-                await listening;
+                const port = await listening;
 
                 const health = await fetch(`http://127.0.0.1:${port}/health`);
                 const protectedRoute = await fetch(`http://127.0.0.1:${port}/documents`);

@@ -5,7 +5,7 @@ import type { Document } from '@reverie/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, createElement, type MouseEventHandler, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mount, settle } from '../../testing/render';
+import { mount } from '../../testing/render';
 import { DocumentCard } from './DocumentCard/DocumentCard';
 import { DocumentRow } from './DocumentRow';
 import { DocumentTile } from './DocumentTile';
@@ -49,6 +49,11 @@ async function fire(target: Element | Document, event: Event) {
     await act(async () => void target.dispatchEvent(event));
 }
 
+/** Holds for `ms` on the test's clock: the long press and the drag's clean-up are timers in the code under test. */
+function hold(ms: number) {
+    return act(() => vi.advanceTimersByTimeAsync(ms));
+}
+
 function toMouse(type: string, clientX = 0) {
     return new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX });
 }
@@ -61,6 +66,7 @@ function mountItem(item: ReactNode) {
 }
 
 beforeEach(() => {
+    vi.useFakeTimers();
     state.isMobile = false;
     state.selectOnly.mockClear();
     state.toggle.mockClear();
@@ -69,8 +75,10 @@ beforeEach(() => {
 
 afterEach(async () => {
     await fire(document, toMouse('mouseup'));
-    await settle(60);
+    // The sensors take their listeners off a moment after the release.
+    await hold(60);
     view.unmount();
+    vi.useRealTimers();
 });
 
 describe.each(items)('a single document %s', (_name, item) => {
@@ -88,7 +96,7 @@ describe.each(items)('a single document %s', (_name, item) => {
         const link = mountItem(item);
 
         await fire(link, toMouse('mousedown'));
-        await settle(500);
+        await hold(500);
         await fire(link, toMouse('mouseup'));
         await fire(link, toMouse('click'));
 
@@ -101,7 +109,7 @@ describe.each(items)('a single document %s', (_name, item) => {
         const link = mountItem(item);
 
         await fire(link, new TouchEvent('touchstart', { bubbles: true, touches: [{ clientX: 0, clientY: 0 } as Touch] }));
-        await settle(500);
+        await hold(500);
 
         expect(state.toggle).toHaveBeenCalledWith('doc-1');
         expect(onDragStart).not.toHaveBeenCalled();

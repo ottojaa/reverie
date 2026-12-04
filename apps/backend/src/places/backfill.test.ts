@@ -1,5 +1,5 @@
 import { sql, type Kysely } from 'kysely';
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 
 vi.mock('../db/kysely', async () => ({ db: (await import('../testing/db-proxy.js')).dbProxy.db }));
 
@@ -25,6 +25,13 @@ describeDb('the place backfill', () => {
     let nowhere: string;
     let unlocated: string;
     const cursors: string[] = [];
+
+    // Undone here, not at the end of a test body: a failed assertion must not leave the stub or the spy for the next test.
+    afterEach(() => {
+        vi.unstubAllEnvs();
+        vi.restoreAllMocks();
+    });
+
     const backfill = (after: string | null = null) => backfillPlaces(db, after, async (cursor) => void cursors.push(cursor));
 
     /** A photo as the old geocoder left it. */
@@ -127,7 +134,5 @@ describeDb('the place backfill', () => {
 
         expect(await fresh.backfillPlaces(db, null, async () => {})).toBe(0);
         expect(await placeOf(oulunkyla)).toMatchObject({ city: 'Helsinki', place_version: 'older' });
-        warn.mockRestore();
-        vi.unstubAllEnvs();
     });
 });

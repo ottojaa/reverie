@@ -201,6 +201,15 @@ describeDb('favourites', () => {
         await star('document', ids.loose!);
         await star('folder', ids.rome!);
 
+        // The stars are stamped by the database clock a moment apart; pin the stamps so the order cannot hang on it.
+        for (const [index, id] of [ids.trips!, ids.loose!, ids.rome!].entries()) {
+            await world()
+                .db.updateTable('favourites')
+                .set({ starred_at: new Date(Date.UTC(2026, 0, 1 + index)) } as never)
+                .where((eb) => eb.or([eb('folder_id', '=', id), eb('document_id', '=', id)]))
+                .execute();
+        }
+
         const { items } = await fetchList();
 
         expect(items.map((item) => item.id)).toEqual([ids.rome, ids.loose, ids.trips]);

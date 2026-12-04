@@ -21,6 +21,7 @@ vi.mock('../services/storage.service', async (importOriginal) => ({
 
 import { hashPassword } from '../services/auth.service.js';
 import { seedContractLibrary, type ContractLibrary } from '../testing/contract-library.js';
+import { useCheapPasswordHashes } from '../testing/seed.js';
 import { describeDb, useWorld } from '../testing/tool-world.js';
 import authPlugin from './plugins/auth.js';
 import errorHandler from './plugins/error-handler.js';
@@ -71,6 +72,7 @@ function toFixture(body: string, library: ContractLibrary): unknown {
 
 describeDb('contract fixtures', () => {
     const ctx = useWorld();
+    useCheapPasswordHashes();
     let app: FastifyInstance;
     let library: ContractLibrary;
 

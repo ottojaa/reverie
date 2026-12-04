@@ -13,7 +13,7 @@ import { createAuthService } from '../services/auth.service.js';
 import { trashFolder } from '../services/folders/trash.js';
 import { lockFolders } from '../services/folders/transaction.js';
 import { countAdvisoryLockWaiters } from '../testing/advisory-locks.js';
-import { seedDocument, seedFolder } from '../testing/seed.js';
+import { seedDocument, seedFolder, useCheapPasswordHashes } from '../testing/seed.js';
 import { describeDb, useWorld, type World } from '../testing/tool-world.js';
 import authPlugin from './plugins/auth.js';
 import errorHandler from './plugins/error-handler.js';
@@ -76,6 +76,7 @@ function safeParse(text: string): any {
 
 describeDb('folder locks over HTTP', () => {
     const ctx = useWorld();
+    useCheapPasswordHashes();
     let app: FastifyInstance;
 
     const world = (): World => ctx.world();

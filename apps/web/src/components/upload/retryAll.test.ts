@@ -5,7 +5,7 @@ import { uploadFile } from '@/lib/upload/uploadApi';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement, useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { findByText, mount, press, settle } from '../../testing/render';
+import { findByText, mount, press, waitFor } from '../../testing/render';
 import { UploadModal } from './UploadModal';
 
 vi.mock('@tanstack/react-router', () => ({ useParams: () => ({}) }));
@@ -52,11 +52,10 @@ async function mountFailedUpload() {
         ),
     );
 
-    await settle();
+    await waitFor(() => expect(findByText('button', 'Upload 1 file')).toBeDefined());
     upload.mockRejectedValueOnce(new Error('Disk is full'));
     await press(findByText('button', 'Upload 1 file'));
-    await settle(10);
-    expect(document.body.textContent).toContain('Disk is full');
+    await waitFor(() => expect(document.body.textContent).toContain('Disk is full'));
 
     return view;
 }
@@ -77,11 +76,11 @@ describe('Retry all', () => {
         upload.mockResolvedValueOnce(stored);
 
         await press(findByText('button', 'Retry all'));
-        await settle(10);
-
-        expect(upload).toHaveBeenCalledTimes(2);
-        expect(document.body.textContent).not.toContain('Disk is full');
-        expect(findByText('button', 'Retry all')).toBeUndefined();
+        await waitFor(() => {
+            expect(upload).toHaveBeenCalledTimes(2);
+            expect(document.body.textContent).not.toContain('Disk is full');
+            expect(findByText('button', 'Retry all')).toBeUndefined();
+        });
     });
 
     it('shows the new reason when a file fails again', async () => {
@@ -89,11 +88,11 @@ describe('Retry all', () => {
         upload.mockRejectedValueOnce(new Error('Connection lost'));
 
         await press(findByText('button', 'Retry all'));
-        await settle(10);
-
-        expect(upload).toHaveBeenCalledTimes(2);
-        expect(document.body.textContent).toContain('Connection lost');
-        expect(findByText('button', 'Retry all')).toBeDefined();
+        await waitFor(() => {
+            expect(upload).toHaveBeenCalledTimes(2);
+            expect(document.body.textContent).toContain('Connection lost');
+            expect(findByText('button', 'Retry all')).toBeDefined();
+        });
     });
 
     it('asks first when the folder has since got a file of that name, then uploads as answered', async () => {
@@ -102,13 +101,13 @@ describe('Retry all', () => {
         upload.mockResolvedValueOnce(stored);
 
         await press(findByText('button', 'Retry all'));
-        await settle(10);
+        // The question is on screen, so the retry has been looked at and held back: only now can "not uploaded yet" be asserted.
+        await waitFor(() => expect(findByText('button', 'Upload 1 file')).toBeDefined());
 
         expect(upload).toHaveBeenCalledTimes(1);
         await press(findByText('button', 'Upload 1 file'));
-        await settle(10);
+        await waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
 
-        expect(upload).toHaveBeenCalledTimes(2);
         expect(upload.mock.calls[1]?.[1].conflictStrategy).toBeDefined();
     });
 });

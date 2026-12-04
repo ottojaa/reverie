@@ -3,9 +3,9 @@ import { apiClient } from '@/lib/api/client';
 import { ScrollContainerProvider } from '@/lib/ScrollContainerContext';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError, AxiosHeaders, type AxiosResponse } from 'axios';
-import { createElement } from 'react';
+import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mount, settle } from '../../testing/render';
+import { mount, waitFor } from '../../testing/render';
 import { useSearchHarder, type SearchHarderState, type SearchHarderTarget } from './useSearchHarder';
 
 const target: SearchHarderTarget = { q: 'receipt for the car', folderId: undefined, sortBy: 'relevance', sortOrder: 'desc' };
@@ -37,8 +37,7 @@ function open(next: SearchHarderTarget = target) {
 }
 
 async function show(next: SearchHarderTarget) {
-    view!.render(toPage(next));
-    await finish();
+    await view!.render(toPage(next));
 }
 
 function leave() {
@@ -56,14 +55,13 @@ function holdAnswer() {
     return { post, release: () => release(answer) };
 }
 
-/** The query library reports on a timer of its own, which a zero wait can end ahead of on a busy machine. */
-function finish() {
-    return settle(10);
+function run() {
+    return act(async () => state.run());
 }
 
-async function run() {
-    state.run();
-    await finish();
+/** The runs the cache holds; a run of a search that is no longer on screen is dropped from it. */
+function heldRuns() {
+    return client.getMutationCache().findAll({ mutationKey: ['search-harder'] });
 }
 
 beforeEach(() => {
@@ -81,42 +79,43 @@ describe('search harder', () => {
     it('asks only on run, with the query, the folder and today', async () => {
         const post = vi.spyOn(apiClient, 'post').mockResolvedValue(answer);
         open({ ...target, folderId: 'folder-1' });
-        await finish();
+        // Only `run` asks, so nothing can be on its way after the mount.
         expect(post).not.toHaveBeenCalled();
 
         await run();
+        await waitFor(() => expect(state.results).toEqual([]));
 
         expect(post.mock.calls).toEqual([['/search/harder', { q: target.q, folder_id: 'folder-1', today: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) }]]);
-        expect(state.results).toEqual([]);
     });
 
     it('shows the working state, then brings the answer into view', async () => {
         const held = holdAnswer();
         open();
         await run();
-        expect(state.isRunning).toBe(true);
+        await waitFor(() => expect(state.isRunning).toBe(true));
+
         expect(state.results).toBeUndefined();
         expect(scrollTo).not.toHaveBeenCalled();
 
         held.release();
-        await finish();
+        await waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ top: 0 }));
 
         expect(state.isRunning).toBe(false);
         expect(state.results).toEqual([]);
-        expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
     });
 
     it('keeps the answer while the page is left and opened again, without asking twice', async () => {
         const post = vi.spyOn(apiClient, 'post').mockResolvedValue(answer);
         open();
         await run();
+        await waitFor(() => expect(state.results).toEqual([]));
         leave();
         scrollTo.mockClear();
 
         open();
-        await finish();
+        await waitFor(() => expect(state.results).toEqual([]));
 
-        expect(state.results).toEqual([]);
+        // The page asks for nothing when it opens, and only a run going from pending to done scrolls.
         expect(post).toHaveBeenCalledTimes(1);
         expect(scrollTo).not.toHaveBeenCalled();
     });
@@ -130,11 +129,15 @@ describe('search harder', () => {
         vi.spyOn(apiClient, 'post').mockResolvedValue(answer);
         open();
         await run();
+        await waitFor(() => expect(state.results).toEqual([]));
 
         await show({ ...target, ...change });
+        await waitFor(() => expect(heldRuns()).toHaveLength(0));
+
         expect(state.results).toBeUndefined();
 
         await show(target);
+
         expect(state.results).toBeUndefined();
     });
 
@@ -145,26 +148,27 @@ describe('search harder', () => {
         const post = vi.spyOn(apiClient, 'post').mockResolvedValue(answer);
         open();
         await run();
+        await waitFor(() => expect(state.results).toEqual([]));
 
         await client.invalidateQueries({ queryKey });
-        await finish();
+        await waitFor(() => expect(state.results).toBeUndefined());
 
-        expect(state.results).toBeUndefined();
         expect(post).toHaveBeenCalledTimes(1);
 
         await run();
-        expect(state.results).toEqual([]);
+        await waitFor(() => expect(state.results).toEqual([]));
     });
 
     it('drops the answer when the library changes while the page is closed, however long ago it was read', async () => {
         vi.spyOn(apiClient, 'post').mockResolvedValue(answer);
         open();
         await run();
+        await waitFor(() => expect(state.results).toEqual([]));
         leave();
 
         await client.invalidateQueries({ queryKey: ['search'] });
         open();
-        await finish();
+        await waitFor(() => expect(heldRuns()).toHaveLength(0));
 
         expect(state.results).toBeUndefined();
     });
@@ -173,9 +177,14 @@ describe('search harder', () => {
         const held = holdAnswer();
         open();
         await run();
+        await waitFor(() => expect(state.isRunning).toBe(true));
+
+        const [late] = heldRuns();
+
         await show({ ...target, q: 'something else' });
         held.release();
-        await finish();
+        // The answer has arrived when the run it belongs to is done, though the cache no longer holds it.
+        await waitFor(() => expect(late?.state.status).toBe('success'));
         await show(target);
 
         expect(state.results).toBeUndefined();
@@ -190,6 +199,7 @@ describe('search harder', () => {
         vi.spyOn(apiClient, 'post').mockRejectedValue(new AxiosError('failed', undefined, undefined, undefined, response));
         open();
         await run();
+        await waitFor(() => expect(state.errorMessage).toBe('No luck: ' + code));
 
         expect(state.errorMessage).toBe('No luck: ' + code);
         expect(state.isUnavailable).toBe(isUnavailable);

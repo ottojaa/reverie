@@ -1,5 +1,5 @@
 import { DelayedError, type Job } from 'bullmq';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type CountedQueue = 'ocr' | 'backgroundOcr' | 'thumbnail' | 'backgroundThumbnail' | 'llm' | 'transcode' | 'backgroundTranscode';
 
@@ -61,6 +61,16 @@ describe('isTranscodePipelineBusy', () => {
 
 describe('backfill rescheduling', () => {
     const DELAYS = { pageMs: 30_000, reconcileMs: 3_600_000 };
+    const NOW = new Date('2026-01-01T00:00:00Z');
+
+    // Only the clock is frozen: the job is moved to "now + delay", which a real clock would make a guess about the machine's speed.
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(NOW);
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+    });
     const stubJob = () => ({ updateData: vi.fn().mockResolvedValue(undefined), moveToDelayed: vi.fn().mockResolvedValue(undefined) });
 
     it('stores the cursor and moves the same job to delayed instead of completing it', async () => {
@@ -69,8 +79,7 @@ describe('backfill rescheduling', () => {
         await expect(rescheduleTranscodeBackfill(job, { kind: 'next', after: 'doc-9' }, DELAYS, 'token')).rejects.toBeInstanceOf(DelayedError);
 
         expect(job.updateData).toHaveBeenCalledWith({ after: 'doc-9' });
-        expect(job.moveToDelayed).toHaveBeenCalledWith(expect.any(Number), 'token');
-        expect(job.moveToDelayed.mock.calls[0]![0]).toBeLessThan(Date.now() + 31_000);
+        expect(job.moveToDelayed).toHaveBeenCalledWith(NOW.getTime() + DELAYS.pageMs, 'token');
     });
 
     it('starts over after the reconcile interval when the library is done', async () => {
@@ -79,7 +88,7 @@ describe('backfill rescheduling', () => {
         await expect(rescheduleTranscodeBackfill(job, { kind: 'done' }, DELAYS, 'token')).rejects.toBeInstanceOf(DelayedError);
 
         expect(job.updateData).toHaveBeenCalledWith({ after: null });
-        expect(job.moveToDelayed.mock.calls[0]![0]).toBeGreaterThan(Date.now() + 3_500_000);
+        expect(job.moveToDelayed).toHaveBeenCalledWith(NOW.getTime() + DELAYS.reconcileMs, 'token');
     });
 });
 
@@ -97,6 +106,9 @@ describe('isLastAttempt', () => {
 });
 
 describe('markFailedWhenFinal', () => {
+    /** Any time at all: BullMQ sets `finishedOn` on a job it gave up on, and only its being set is read. */
+    const FINISHED_ON = Date.UTC(2026, 0, 1);
+
     beforeEach(() => {
         setStatus.mockReset().mockResolvedValue(undefined);
         markJobFailed.mockReset().mockResolvedValue(undefined);
@@ -122,7 +134,7 @@ describe('markFailedWhenFinal', () => {
 
     it('marks the video failed when BullMQ gives up on a stalled job with attempts to spare', async () => {
         // A job stalled more than once is failed by BullMQ with only 1 of 3 attempts counted, and `finishedOn` set.
-        await markFailedWhenFinal(transcodeJob(1, 3, Date.now()), new Error('job stalled more than allowable limit'));
+        await markFailedWhenFinal(transcodeJob(1, 3, FINISHED_ON), new Error('job stalled more than allowable limit'));
 
         expect(setStatus).toHaveBeenCalledWith(expect.anything(), 'doc-1', 'failed');
         // Its tracking row never saw the failure, so it would otherwise stay live and block a re-queue.
@@ -132,13 +144,13 @@ describe('markFailedWhenFinal', () => {
     it('still marks the video failed when its tracking row cannot be written', async () => {
         markJobFailed.mockRejectedValue(new Error('db down'));
 
-        await markFailedWhenFinal(transcodeJob(1, 3, Date.now()), new Error('job stalled more than allowable limit'));
+        await markFailedWhenFinal(transcodeJob(1, 3, FINISHED_ON), new Error('job stalled more than allowable limit'));
 
         expect(setStatus).toHaveBeenCalledWith(expect.anything(), 'doc-1', 'failed');
     });
 
     it('leaves the tracking row alone when the last attempt was used up: the tracking wrapper already failed it', async () => {
-        await markFailedWhenFinal(transcodeJob(3, 3, Date.now()), new Error('ffmpeg failed: boom'));
+        await markFailedWhenFinal(transcodeJob(3, 3, FINISHED_ON), new Error('ffmpeg failed: boom'));
 
         expect(setStatus).toHaveBeenCalledWith(expect.anything(), 'doc-1', 'failed');
         expect(markJobFailed).not.toHaveBeenCalled();

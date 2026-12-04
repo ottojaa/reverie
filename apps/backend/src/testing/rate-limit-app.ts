@@ -1,6 +1,7 @@
 import sensible from '@fastify/sensible';
 import Fastify, { type FastifyInstance, type FastifyServerOptions, type InjectOptions } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
+import { afterEach, beforeEach, vi } from 'vitest';
 import apiTokenAuthPlugin from '../app/plugins/api-token-auth.js';
 import authPlugin from '../app/plugins/auth.js';
 import errorHandler from '../app/plugins/error-handler.js';
@@ -34,6 +35,20 @@ export async function buildRateLimitedApp(trustProxy?: FastifyServerOptions['tru
     await app.ready();
 
     return app;
+}
+
+/**
+ * The limiter counts inside a window (15 minutes, or 60 seconds for the agent and MCP) read from `Date.now()`, and it
+ * reports the time left in the window. Frozen, no window can roll over, or run down a second, while a busy machine
+ * stalls the test. Only `Date` is frozen: timers and the event loop run as usual. Call it at the top of the file.
+ */
+export function useFrozenClock(): void {
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-01T12:00:00Z') });
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+    });
 }
 
 export const ALICE = '11111111-1111-4111-8111-111111111111';

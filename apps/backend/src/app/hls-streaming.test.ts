@@ -29,7 +29,7 @@ vi.mock('../config/env.js', () => ({
 
 import { createAuthService } from '../services/auth.service.js';
 import { toHlsUrl } from '../storage/hls-token.js';
-import { seedDocument } from '../testing/seed.js';
+import { seedDocument, useCheapPasswordHashes } from '../testing/seed.js';
 import { describeDb, useWorld, type World } from '../testing/tool-world.js';
 import authPlugin from './plugins/auth.js';
 import errorHandler from './plugins/error-handler.js';
@@ -46,6 +46,7 @@ const SEGMENT = Buffer.from('0123456789abcdef');
 
 describeDb('HLS streaming', () => {
     const ctx = useWorld();
+    useCheapPasswordHashes();
     let app: FastifyInstance;
     let cookie = '';
 
