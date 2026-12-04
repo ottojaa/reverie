@@ -150,14 +150,32 @@ describeDb('GET /folders/tree covers', () => {
     });
 
     it('covers and counts everything beneath a folder', async () => {
-        const trips = find(await tree(), ids.trips as string);
-        const rome = find(await tree(), ids.rome as string);
+        const { db } = world();
+        const journey = await seedFolder(db, carol, 'Journey');
+        const lisbon = await seedFolder(db, carol, 'Lisbon', { parent: journey });
+        const porto = await seedFolder(db, carol, 'Porto', { parent: journey });
+        const photo = { userId: carol, mime: 'image/jpeg', blurhash: 'LKO2?U%2Tw=w' };
 
-        expect(trips?.kind_counts).toEqual({ image: expect.any(Number), video: 0, file: expect.any(Number) });
-        expect(trips!.kind_counts.image).toBeGreaterThanOrEqual(rome!.kind_counts.image);
-        // Merged from Rome and Lonely, which both hold a thumbnailed photo of day two.
-        expect(trips?.cover?.tiles.map((tile) => tile.original_filename).slice(0, 2)).toEqual(['d.jpg', 'c.jpg']);
-        expect(trips?.cover?.tiles.map((tile) => tile.original_filename).slice(2)).toEqual(expect.arrayContaining(['b.jpg', 'shot.jpg']));
+        for (const [name, createdAt] of [
+            ['b.jpg', day(2)],
+            ['c.jpg', day(3)],
+            ['d.jpg', day(4)],
+        ] as const) {
+            await seedDocument(db, { ...photo, name, folderId: lisbon.id, createdAt });
+        }
+
+        await seedDocument(db, { userId: carol, name: 'e.pdf', folderId: lisbon.id, createdAt: day(5) });
+        await seedDocument(db, { ...photo, name: 'shot.jpg', folderId: porto.id, createdAt: day(2) });
+
+        const nodes = await tree();
+        const journeyNode = find(nodes, journey.id);
+        const lisbonNode = find(nodes, lisbon.id);
+
+        expect(journeyNode?.kind_counts).toEqual({ image: 4, video: 0, file: 1 });
+        expect(journeyNode!.kind_counts.image).toBeGreaterThanOrEqual(lisbonNode!.kind_counts.image);
+        // Merged from Lisbon and Porto, which both hold a thumbnailed photo of day two.
+        expect(journeyNode?.cover?.tiles.map((tile) => tile.original_filename).slice(0, 2)).toEqual(['d.jpg', 'c.jpg']);
+        expect(journeyNode?.cover?.tiles.map((tile) => tile.original_filename).slice(2)).toEqual(expect.arrayContaining(['b.jpg', 'shot.jpg']));
     });
 
     it('puts screenshots and screen recordings after everything else, however new', async () => {

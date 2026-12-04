@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 const h = vi.hoisted(() => ({ env: { LLM_MAX_OUTPUT_TOKENS: 2000, LOCAL_LLM_API_KEY: 'sk-local-secret-123', LOCAL_LLM_TIMEOUT_MS: 5000 } }));
 
@@ -70,18 +70,27 @@ function readBody(req: IncomingMessage): Promise<string> {
     });
 }
 
-beforeAll(async () => {
-    server = createServer(async (req, res) => {
+/** A server on a port of its own that records into `seen` and answers through the current `handler`. */
+async function startServer(): Promise<{ server: Server; url: string }> {
+    const instance = createServer(async (req, res) => {
         const entry: Seen = { url: req.url ?? '', authorization: req.headers.authorization, body: JSON.parse(await readBody(req)) };
 
         seen.push(entry);
         handler(entry, res, seen.length);
     });
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-    baseUrl = 'http://127.0.0.1:' + (server.address() as AddressInfo).port + '/v1';
+
+    await new Promise<void>((resolve) => instance.listen(0, '127.0.0.1', resolve));
+
+    return { server: instance, url: 'http://127.0.0.1:' + (instance.address() as AddressInfo).port + '/v1' };
+}
+
+const stopServer = (instance: Server) => new Promise<void>((resolve) => instance.close(() => resolve()));
+
+beforeAll(async () => {
+    ({ server, url: baseUrl } = await startServer());
 });
 
-afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
+afterAll(() => stopServer(server));
 
 beforeEach(() => {
     seen = [];
@@ -290,35 +299,55 @@ describe('one call at a time', () => {
     const IMAGE_PROMPT = { system: 's', user: 'u', maxTokens: 500 };
     /** Replies the test sends one by one, so it sees which calls reached the server meanwhile. */
     let held: (() => void)[];
+    let onHeld: (() => void) | undefined;
+    let fetchSpy: MockInstance<typeof fetch>;
+    let otherServer: Server;
+    let otherUrl: string;
+
+    beforeAll(async () => {
+        ({ server: otherServer, url: otherUrl } = await startServer());
+    });
+    afterAll(() => stopServer(otherServer));
 
     beforeEach(() => {
         held = [];
+        onHeld = undefined;
+        // Passes through to the real fetch. A call that is not waiting its turn reaches fetch within microtasks of being made,
+        // so once a request has arrived at the server (a real I/O event) the spy count says exactly how many calls are not waiting.
+        fetchSpy = vi.spyOn(globalThis, 'fetch');
 
         handler = (entry, res) => {
             const kind = typeof entry.body.messages[1]?.content === 'string' ? 'text' : 'image';
 
             held.push(() => reply(res, 200, chat(JSON.stringify(REPLIES[kind]))));
+            onHeld?.();
         };
     });
 
-    /** Long enough for a call that is not waiting to reach the local server. */
-    const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
+    /** Resolves once a request is at the server waiting for its reply. */
+    function nextHeld(): Promise<void> {
+        if (held.length > 0) return Promise.resolve();
 
-    async function answerNext(): Promise<void> {
-        await vi.waitFor(() => expect(held.length).toBeGreaterThan(0));
+        return new Promise((resolve) => (onHeld = resolve));
+    }
+
+    function answerHeld(): void {
         held.shift()!();
-        await settle();
     }
 
     it('holds an image call back while a summary runs, even for another address', async () => {
         const summary = makeProvider().summarize(PROMPT);
-        const image = makeProvider({ baseUrl: baseUrl.replace('127.0.0.1', 'localhost') }).understand(IMAGE, IMAGE_PROMPT);
-        await settle();
+        const image = makeProvider({ baseUrl: otherUrl }).understand(IMAGE, IMAGE_PROMPT);
 
+        await nextHeld();
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
         expect(seen).toHaveLength(1);
-        await answerNext();
+        answerHeld();
+
+        await nextHeld();
+        expect(fetchSpy).toHaveBeenCalledTimes(2);
         expect(seen).toHaveLength(2);
-        await answerNext();
+        answerHeld();
 
         await expect(Promise.all([summary, image])).resolves.toHaveLength(2);
     });
@@ -326,11 +355,16 @@ describe('one call at a time', () => {
     it('takes a normal call before a background one that has waited longer', async () => {
         const call = (model: string, lane: 'normal' | 'background') => makeProvider().summarize(PROMPT, { model, lane });
         const calls = [call('running', 'background'), call('background', 'background'), call('normal', 'normal')];
-        await settle();
 
-        await answerNext();
-        await answerNext();
-        await answerNext();
+        await nextHeld();
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+        answerHeld();
+
+        await nextHeld();
+        answerHeld();
+
+        await nextHeld();
+        answerHeld();
         await Promise.all(calls);
 
         expect(seen.map((entry) => entry.body.model)).toEqual(['running', 'normal', 'background']);
@@ -349,13 +383,15 @@ describe('one call at a time', () => {
             if (entry.body.max_tokens === 64) return reply(res, 200, chat('pong'));
 
             held.push(() => reply(res, 200, chat(JSON.stringify(ANALYSIS))));
+            onHeld?.();
         };
 
         const summary = makeProvider().summarize(PROMPT);
-        await settle();
+
+        await nextHeld();
 
         expect(await makeProvider().ping({ text: 'ping' })).toBe('pong');
-        await answerNext();
+        answerHeld();
         await summary;
     });
 });
@@ -374,17 +410,16 @@ describe('errors end as the failed or retry state', () => {
     });
 
     it('names the cause when the server is not there', async () => {
-        const dead = createServer();
+        // Port 2 is below the range the system hands out for `listen(0)`, so no test server is ever given it, and no test binds it
+        // by number: nothing listens there, and the connection is refused by the real network stack.
+        // (Port 1 is out: fetch refuses it as a "bad port" before connecting; port 0 gives EADDRNOTAVAIL on macOS.)
+        const error = await makeProvider({ baseUrl: 'http://127.0.0.1:2/v1' })
+            .summarize(PROMPT)
+            .catch((e: unknown) => e);
 
-        await new Promise<void>((resolve) => dead.listen(0, '127.0.0.1', resolve));
-
-        const port = (dead.address() as AddressInfo).port;
-
-        await new Promise<void>((resolve) => dead.close(() => resolve()));
-
-        await expect(makeProvider({ baseUrl: 'http://127.0.0.1:' + port + '/v1' }).summarize(PROMPT)).rejects.toThrow(
-            /Local LLM request failed: .*ECONNREFUSED/,
-        );
+        expect(error).toBeInstanceOf(Error);
+        expect(error).not.toBeInstanceOf(NonRetryableJobError);
+        expect((error as Error).message).toMatch(/^Local LLM request failed: .*ECONNREFUSED/);
     });
 
     it('fails an image call on a server error with the same plain error, so the queue retries it as today', async () => {

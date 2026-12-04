@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { FolderWithChildren } from '@reverie/shared';
 import { act, createElement } from 'react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { toTestFolder } from '../../testing/folders';
 import { mount } from '../../testing/render';
 import { useOpenFolders } from './useOpenFolders';
@@ -10,6 +10,13 @@ const norway = toTestFolder('norway', { parent_id: 'trips' });
 const trips = toTestFolder('trips', { parent_id: 'photos', children: [norway] });
 const photos = toTestFolder('photos', { children: [trips] });
 const receipts = toTestFolder('receipts');
+
+let mounted: ReturnType<typeof mount>[] = [];
+
+afterEach(() => {
+    mounted.forEach((view) => view.unmount());
+    mounted = [];
+});
 
 function render(tree: FolderWithChildren[], currentId?: string) {
     const result = {} as ReturnType<typeof useOpenFolders>;
@@ -22,7 +29,9 @@ function render(tree: FolderWithChildren[], currentId?: string) {
 
     const view = mount(createElement(Probe, { tree }));
 
-    return { result, load: (next: FolderWithChildren[]) => view.render(createElement(Probe, { tree: next })), unmount: view.unmount };
+    mounted.push(view);
+
+    return { result, load: (next: FolderWithChildren[]) => view.render(createElement(Probe, { tree: next })) };
 }
 
 describe('useOpenFolders', () => {
@@ -33,7 +42,6 @@ describe('useOpenFolders', () => {
 
         expect(view.result.isOpen(photos)).toBe(true);
         expect(view.result.isOpen(trips)).toBe(false);
-        view.unmount();
     });
 
     it('keeps a folder the way it was left, across a refetch', () => {
@@ -45,7 +53,6 @@ describe('useOpenFolders', () => {
 
         expect(view.result.isOpen(photos)).toBe(false);
         expect(view.result.isOpen(trips)).toBe(true);
-        view.unmount();
     });
 
     it('opens the way to the current folder, and a folder asked for', () => {
@@ -57,6 +64,5 @@ describe('useOpenFolders', () => {
         act(() => view.result.open(['norway']));
 
         expect(view.result.isOpen(norway)).toBe(true);
-        view.unmount();
     });
 });

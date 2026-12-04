@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mount, settle } from '../testing/render';
+import { mount, waitFor } from '../testing/render';
 import { AuthProvider, useAuth } from './auth';
+
+const VERIFIED_USER = { id: 'verified' };
 
 let session: ReturnType<typeof useAuth>;
 
@@ -16,7 +18,7 @@ beforeEach(() => {
     localStorage.clear();
     vi.stubGlobal(
         'fetch',
-        vi.fn(() => Promise.resolve(new Response('{}'))),
+        vi.fn(() => Promise.resolve(Response.json({ user: VERIFIED_USER }))),
     );
 });
 
@@ -33,7 +35,8 @@ describe('AuthProvider outside the router', () => {
         localStorage.setItem('reverie_access_token', 'token');
         localStorage.setItem('reverie_user', '{}');
         const view = mount(createElement(AuthProvider, null, createElement(ReadSession)));
-        await settle();
+        // The stored session has been checked: the user it came back with is stored.
+        await waitFor(() => expect(localStorage.getItem('reverie_user')).toBe(JSON.stringify(VERIFIED_USER)));
 
         await act(() => session.logout());
 

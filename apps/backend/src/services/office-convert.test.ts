@@ -4,11 +4,12 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { promisify } from 'node:util';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NonRetryableJobError } from '../jobs/job.types';
 import { extractPdfTextLayer } from '../ocr/pdf-text-layer';
 import { HAS_LIBREOFFICE, OFFICE_FIXTURES, readOfficeFixture } from '../testing/libreoffice';
 import { toPdf } from '../testing/pdf-fixture';
+import { waitUntil } from '../testing/wait-until';
 import { convertOfficeToPdf } from './office-convert';
 
 /** The file saved by LibreOffice in another format. */
@@ -66,15 +67,19 @@ describe('extractPdfTextLayer', () => {
 
 describe('convertOfficeToPdf', () => {
     let dir: string;
-    const realBinary = process.env['LIBREOFFICE_BIN'];
 
     beforeAll(async () => {
         dir = await mkdtemp(join(tmpdir(), 'reverie-office-test-'));
-        vi.stubEnv('LIBREOFFICE_BIN', join(__dirname, '../testing/fake-soffice.mjs'));
     });
     afterAll(async () => {
-        vi.stubEnv('LIBREOFFICE_BIN', realBinary);
         await rm(dir, { recursive: true, force: true });
+    });
+    // Each test starts from the fake converter and puts the real environment back, whatever order the tests run in.
+    beforeEach(() => {
+        vi.stubEnv('LIBREOFFICE_BIN', join(__dirname, '../testing/fake-soffice.mjs'));
+    });
+    afterEach(() => {
+        vi.unstubAllEnvs();
     });
 
     it('returns the PDF the converter wrote', async () => {
@@ -105,7 +110,7 @@ describe('convertOfficeToPdf', () => {
 
         const pid = Number(readFileSync(pidFile, 'utf8'));
 
-        await vi.waitFor(() => expect(isRunning(pid)).toBe(false));
+        await waitUntil(() => expect(isRunning(pid)).toBe(false));
     }, 15_000);
 
     it('says so when the converter is not there', async () => {

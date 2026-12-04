@@ -1,0 +1,71 @@
+import { createPrivateKey, createPublicKey } from 'node:crypto';
+
+/**
+ * Two RSA keys made once and kept here, only for the mock OpenID Connect provider: they guard nothing. Generating a pair
+ * takes a random time (a few hundred milliseconds on a quiet machine, many seconds on a busy one), which is too long to
+ * spend in every test file that starts a provider.
+ */
+const SIGNING_PEM = `-----BEGIN PRIVATE KEY-----
+MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQDuK0aIMrIRIMLs
+TgfF3RnVCKjRczqgDUIP18UZP7w3wHWHKGyTHqNLYp8rT2ZJ9ZDxTQ7WBzDyDF0g
+5ncpnn3KE7gj2MucBKoJpODD3HsFAR7BdCShWFYfdpLCkUHCMt+7kaI7q+jL+1ek
+OnEYfqeEdVxRchm7cExr38joC+klDzn84UqRe87jrJZUXxE2t3i7nh+LJNE8CiqM
+X/dVQXNaa3k/nvcu7MfdrG3ThHSopyZpVOdbfk4XebU2Wqn/21WBBd6cP1pByQud
+z3qk7NKV6OHzD4rbUSfq264t9HAntGuNVTwIcH8/WL4FYezvw9E8ZTpTtCZLyFg6
+dlZbtCP/AgMBAAECggEAESga55rHSwaSJBWm57D6uGbsSlJDqd3qoVuIvj3iIB4E
+GV1nHN37I2YSUztgAfnnnApSBEb2VqlfWAxiDyR0qUbsX+CxIicP3Kv86P8L+ZtQ
+DN2B+gF0CsYu4kc2dnfVuBxQlH3YwkDz2ke/d+U/ygHuSYuvoNoBF1BCl7yr6dhg
+WzLb9ba38ywVCLZ5bU2QDTiMDp7tm0XPliUfkqnNS0MU7wa6dB7cRJNfhfOmEPKS
+IztTC5RTNQwjGMzr8+HQkcPuzzuA+1HVmmkyohMcsrl1wbdGxX8eV/SmqZAFyODT
+WJL86XjjeAiNTV4wMInp/GeFsAz3fexh/jIzSE5VEQKBgQD/tQoJLJE/utVTCXSn
+JjfvIiiQHiOZyDEIq3BX7Vw4BZMRQkX41QuZkbAeHH9txrRLRNe24OoabH2GOsdo
+gviFZRoxdRsbsIJrb7Nxz5sMJS/oMxKDfB3wF1cAhgsxPjoSWRSwdgj0GCB1IVRX
+Rvpa4OI3gKSL9UfG5RqxahOfGQKBgQDucRhRXBhKMLOt90WdUeUjLbv8B+28uok2
+DZRgPo4X3UHPgDZ63JnaVOXpKARSK3+fIBJZeo8P29Lo7SZwIfZBaNb8NISzU0Bk
+2AJ95FqSclc8Dv5bpqz2snDaN8oMDbjN7jp/8U94cxSj4tVgXsNcT9NeYXoEygKN
+Lk4P2YR21wKBgQD7sDunmgmB3Cl7aTQ8Dh9CLrIUYMYT6PtymCSlN0ntDneapkvv
+R+v6BW9/w/cdm1b9O07EgA+NYLoQ9Cwwz7FEw6YLhkPfdlZ432KWJI1tX/EOsa6I
+YxOoraCCMG410xUf2DTIF/ZqJJFWGS9GFOP5rZ6cmO/dntk+iWVDubCEiQKBgQCV
+y48PbeAEm9wFqpadYtmk5BJ5HzIHotiYkKdqX2I9M88oYM/ZF8XAGB3oAC/Wv2UJ
+vshIVmqR9/PkSTggsfVW2lpVT1ken2qQ7/OAy3jrD9Il9PVu9qMqyKeFMA9Ky0QS
+e1tdDWhzrziETPjn9iCdWbjcTjit0YsQzspTwr8pOQKBgHFNfTg5685yDB+rLjKw
+4aD51dkVZl7MmcuGsgVdVg24olbn9QTF5GhiHLk9VN9XHitSJoT5Vv/O1UHrDXz5
+BtO9Qk65fQ3/7AEtpgHi84rT8liHCkz4PgyUg29kfG4uffiCuHnwqbnRRQhRCVCx
+RLc987qYeVMQiNpChvz2Rqtl
+-----END PRIVATE KEY-----
+`;
+
+const STRANGER_PEM = `-----BEGIN PRIVATE KEY-----
+MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQCy9zqlBtJ6DZuR
+y2bcpbQCV25wnsC77iGv/jEBH85xcStbDREGzR5AgTp/DplFHkkJ3M7cf/46DhXd
+04ewdGkD0gFPzfesDXk1v9jUCXcMi6aQbd8hfnh0hPUp8oZHjONWbJ2PRsdHDHYg
+vcB2mqnpAea1aomq3YLwNl3NqM36nqJLD9HllIk/gH0AEr30CelFRPplaaA5aovA
+tZlxBKSDSrwkM10G3jtyWMNPDL6aDqPmlitmJwr+4YbJOY4LXggBTV5QApV2pia+
+JUwMCseqSAy0hyqxPG9Dl1W3tEon05TtmA0jfNlbMrRR6tog718laQrq8NmLAEf3
++pIK12yPAgMBAAECggEAQT6hqi1JCYcxep8JYpKkhCAE2tj9keX4cRV+HxdN54yn
+Djw+w1h/WWvjfBPB6/FlFkviPIALGnYtIaBu/PULngFvSf1geGC3GlHVRkQnGzNE
+Z64upSLa3jvkt0S8EJS8ArN5Y5UdrHjODhSveG3dWN3BEs2C4AB+rn1biFEsutuD
+TMJvJhDwrlu1+CLO0o8iRifZe9voH24HHdZb706oCOdLnbuTM4/UNLyWisKZ/xzj
+yD36kZv52d8qUdxMYcEfYXI57RX1C6zot2zGIR3Lz8zEkMiJwHXqLsA6dMo6lsV7
+1g5qgJARnMb8XfzY7KWvASG2v6vgKICBFmsTlQ5K7QKBgQDdlCcOkF1i2x+7JyrY
+87nBP0qn+6Y0b/Eks9iX0HFIBsLa7SQa1BHo+7Rp63Ugpx8tJLJ/awfDHRqYL7CP
+TQIiT86M2ABClokfkSn5ELSLLbkv5J5c7U+dK/XoaUz+BtBO0Sxq1cj3IuIZrAir
+gKuZqiokfBRyJl6MY1bGJFXmewKBgQDOxGxbKNsU5FFIIAK9lVq/48v2pSwF6e1k
+wj3HOwbGoszNNISniqRWZn9IwDPvjgwh0MTq2ocYdeK5S0Yky8+pjnvtOMW8fQkR
+Wd7zfnE2EUQWHRSjFr9jlFxihZJA9XvUJkO3RbgwaBBNysF3QsG52OfSyJmqAee4
+TYJBFdFf/QKBgB+Dl755h96sfanXmz96ApxajRqxLuVcWna24YJOEh6FX6dVfQIX
+0WhKjFFYPLNlMYjxJDX9GgCFHigw+DKZaElLAnyDqB3QXTZRJiAXYSY+XY1TPbbH
+xb/75aClgV7Lx0q+c0vKlieYHYI7Nox143Iagp3ny9ykWmQrKMdLmbALAoGBALz6
+xDpxVgN7RlsQftC+AEqgLlxIzLq++q175zD/3wqP43WuiYwD6H3bgnyAxzcs8iO6
+BzDL+Gu/2zAV/49EBJHpW5UOrZPACBimtmKAb4LGNx+rBqCk+tpN0D5v7KOYeswF
+CSEqBNWhVz1ykm6pQhzVhdSeaev7f8lwdht8kHgVAoGAWgB0Qd2JHDZRShlOMxXb
+pB96CihUI06FdYk+3xwH1y4qDbGTFZ48UURt/P84kLFmRkQAIbuIsK1AwTsev/CX
+w9KgnqD1VtXsKuQdIarUFzcrlk1c1A+KluHUUoxsb0FnNon5aF/3X4adrqA6SnWB
+wg7Ma08QkYkI8wplXCml+ik=
+-----END PRIVATE KEY-----
+`;
+
+/** The key the provider signs with, and the one a token "from a stranger" is signed with. */
+export const MOCK_SIGNING_KEY = createPrivateKey(SIGNING_PEM);
+export const MOCK_STRANGER_KEY = createPrivateKey(STRANGER_PEM);
+export const MOCK_SIGNING_PUBLIC_JWK = createPublicKey(MOCK_SIGNING_KEY).export({ format: 'jwk' });

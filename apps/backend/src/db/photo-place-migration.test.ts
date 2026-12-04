@@ -36,6 +36,17 @@ describeDb('migration 033 (photo place)', () => {
     const updatedAt = async (id: string) =>
         (await database.db.selectFrom('documents').select('updated_at').where('id', '=', id).executeTakeFirstOrThrow()).updated_at;
 
+    /** A moment long before any test runs, so a later `updated_at` is certain to differ from it. */
+    const LONG_AGO = new Date('2020-01-01T00:00:00.000Z');
+
+    /** Writes `updated_at` itself: the trigger that sets it to now stays quiet inside a transaction that asks for that. */
+    async function backdate(id: string): Promise<void> {
+        await database.db.transaction().execute(async (trx) => {
+            await sql`SELECT set_config('reverie.keep_updated_at', 'on', true)`.execute(trx);
+            await trx.updateTable('documents').set({ updated_at: LONG_AGO }).where('id', '=', id).execute();
+        });
+    }
+
     it.each([
         ['Oulunkylä', 'Helsinki', 'Finland', 'Oulunkylä, Helsinki'],
         [null, 'Helsinki', 'Finland', 'Helsinki, Finland'],
@@ -66,7 +77,12 @@ describeDb('migration 033 (photo place)', () => {
 
     it('keeps updated_at only inside a transaction that asks for it', async () => {
         const id = await seedPhoto('Helsinki', 'Finland');
+
+        await backdate(id);
+
         const before = await updatedAt(id);
+
+        expect(before).toEqual(LONG_AGO);
 
         await database.db.transaction().execute(async (trx) => {
             await sql`SELECT set_config('reverie.keep_updated_at', 'on', true)`.execute(trx);
@@ -83,8 +99,11 @@ describeDb('migration 033 (photo place)', () => {
 
         await database.db.updateTable('photo_metadata').set({ district: 'Oulunkylä' }).where('document_id', '=', id).execute();
         await rebuild(id);
+        await backdate(id);
 
         const before = await updatedAt(id);
+
+        expect(before).toEqual(LONG_AGO);
 
         // The migrator runs a migration in a transaction.
         await untyped()

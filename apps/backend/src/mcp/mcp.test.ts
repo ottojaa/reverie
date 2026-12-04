@@ -2,7 +2,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import fastifyRateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../db/kysely', async () => ({ db: (await import('../testing/db-proxy.js')).dbProxy.db }));
 vi.mock('../config/env.js', () => ({ env: { JWT_SECRET: 's'.repeat(32), JWT_ACCESS_EXPIRES: '15m', NODE_ENV: 'test' } }));
@@ -41,6 +41,7 @@ describeDb('/mcp', () => {
         url = new URL('http://127.0.0.1:' + (typeof address === 'object' && address ? address.port : 0) + '/mcp');
     });
     afterAll(() => app.close());
+    afterEach(() => vi.useRealTimers());
 
     async function connect(secret: string): Promise<Client> {
         const client = new Client({ name: 'test-client', version: '1.0.0' });
@@ -95,8 +96,8 @@ describeDb('/mcp', () => {
 
         it('refuses an expired token and a token of a deactivated user', async () => {
             const { db, alice, bob } = ctx.world();
-            const expired = await createApiToken(alice, 'old', { kind: 'agent', expiresAt: new Date(Date.now() - 1000) });
-            const fresh = await createApiToken(alice, 'fresh', { kind: 'agent', expiresAt: new Date(Date.now() + 60_000) });
+            const expired = await createApiToken(alice, 'old', { kind: 'agent', expiresAt: new Date('2000-01-01T00:00:00Z') });
+            const fresh = await createApiToken(alice, 'fresh', { kind: 'agent', expiresAt: new Date('2999-01-01T00:00:00Z') });
             const bobs = await createApiToken(bob, 'bobs');
 
             expect((await rawPost({ authorization: 'Bearer ' + expired.secret })).statusCode).toBe(401);
@@ -214,6 +215,10 @@ describeDb('/mcp', () => {
     });
 
     it('limits each token on its own, so one noisy client does not starve the others', async () => {
+        // The limit counts per minute of the clock: frozen, the 300 calls cannot straddle two windows.
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+
         const limited = Fastify();
 
         await limited.register(fastifyRateLimit, { max: 2500, timeWindow: '15 minutes' });

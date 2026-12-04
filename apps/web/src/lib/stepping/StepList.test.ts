@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { PreviewProvider } from '@/lib/browse/dive/preview-context';
-import { createElement } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { mount, settle } from '../../testing/render';
+import { act, createElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mount } from '../../testing/render';
 import { noteShown, noteStepped, takeShown } from './memory.js';
 import type { StepSource } from './sources.js';
 import { StepList } from './StepList';
@@ -21,9 +21,21 @@ function listOf(source: StepSource, onReturn: (id: string, moved: boolean) => bo
     return createElement(StepList, { source, onReturn }, null);
 }
 
+// The list waits for the router, then a frame: both are timers, so the clock is moved by hand instead of waited on.
+async function runClock() {
+    await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+    });
+}
+
 beforeEach(() => {
+    vi.useFakeTimers();
     takeShown('entry-1', JSON.stringify(sourceA));
     takeShown('entry-1', JSON.stringify(sourceB));
+});
+
+afterEach(() => {
+    vi.useRealTimers();
 });
 
 describe('StepList return', () => {
@@ -36,13 +48,13 @@ describe('StepList return', () => {
         const view = mount(listOf(sourceA, onReturn));
 
         // The router never says it rendered in the test; the list goes on by itself after its wait.
-        await settle(600);
+        await runClock();
 
         expect(onReturn).toHaveBeenCalledTimes(1);
         expect(onReturn).toHaveBeenCalledWith('b', true);
 
         await view.render(listOf(sourceB, onReturn));
-        await settle(600);
+        await runClock();
 
         expect(onReturn).toHaveBeenCalledTimes(1);
 
@@ -56,7 +68,7 @@ describe('StepList return', () => {
 
         const view = mount(listOf(sourceA, onReturn));
 
-        await settle(600);
+        await runClock();
 
         expect(onReturn).not.toHaveBeenCalled();
 
@@ -71,14 +83,14 @@ describe('StepList return', () => {
 
         const preview = mount(createElement(PreviewProvider, { value: { scrollTop: 0, setContent: () => {} } }, listOf(sourceA, onReturn)));
 
-        await settle(600);
+        await runClock();
         preview.unmount();
 
         expect(onReturn).not.toHaveBeenCalled();
 
         const live = mount(listOf(sourceA, onReturn));
 
-        await settle(600);
+        await runClock();
 
         expect(onReturn).toHaveBeenCalledWith('b', true);
 

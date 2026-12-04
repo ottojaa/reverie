@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { Migrator, sql, type Kysely, type Migration, type MigrationProvider } from 'kysely';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { createTestDatabase, type TestDatabase } from '../testing/test-database';
 import { describeDb } from '../testing/tool-world';
 
@@ -32,7 +32,7 @@ describeDb('migration 028 (folder type no longer required)', () => {
     let database: TestDatabase;
     let migrator: Migrator;
     let userId: string;
-    const ids: Record<string, string> = {};
+    let ids: Record<string, string> = {};
 
     async function folder(name: string, seed: SeedFolder = {}): Promise<void> {
         const parentId = seed.parent ? ids[seed.parent]! : null;
@@ -69,6 +69,14 @@ describeDb('migration 028 (folder type no longer required)', () => {
     const RELAXED = { is_nullable: 'YES', column_default: null };
     const REQUIRED = { is_nullable: 'NO', column_default: "'section'::character varying" };
 
+    /** What a server that writes the type does: creates, and moves with a stated type. */
+    async function writeWithType(): Promise<void> {
+        await folder('old top', { type: 'collection' });
+        await folder('old nested', { parent: 'middle', type: 'folder' });
+        await sql`UPDATE folders SET parent_id = NULL, path = '/bottom', type = 'collection' WHERE id = ${ids['bottom']!}`.execute(database.db);
+        await sql`UPDATE folders SET parent_id = ${ids['top']!}, path = '/top/old top', type = 'folder' WHERE id = ${ids['old top']!}`.execute(database.db);
+    }
+
     beforeAll(async () => {
         database = await createTestDatabase();
         migrator = new Migrator({ db: database.db as unknown as Kysely<unknown>, provider });
@@ -80,10 +88,17 @@ describeDb('migration 028 (folder type no longer required)', () => {
         `.execute(database.db);
 
         userId = rows[0]!.id;
+    }, 60_000);
+    // Every test starts just before 028 with the same three folders, whatever ran before it.
+    beforeEach(async () => {
+        await sql`DELETE FROM folders`.execute(database.db);
+        await migrateTo(BEFORE);
+
+        ids = {};
         await folder('top', { type: 'collection' });
         await folder('middle', { parent: 'top', type: 'folder', isPrivate: true });
         await folder('bottom', { parent: 'middle', type: 'folder' });
-    }, 60_000);
+    });
     afterAll(async () => {
         await database.close();
     });
@@ -95,6 +110,8 @@ describeDb('migration 028 (folder type no longer required)', () => {
     });
 
     it('drops the requirement and the default, leaving the rows as they are', async () => {
+        await folder('early', { parent: 'bottom' });
+
         const before = await fetchTypes();
 
         await migrateTo(AFTER);
@@ -104,15 +121,16 @@ describeDb('migration 028 (folder type no longer required)', () => {
     });
 
     it('still takes the creates and moves of a server that writes the type', async () => {
-        await folder('old top', { type: 'collection' });
-        await folder('old nested', { parent: 'middle', type: 'folder' });
-        await sql`UPDATE folders SET parent_id = NULL, path = '/bottom', type = 'collection' WHERE id = ${ids['bottom']!}`.execute(database.db);
-        await sql`UPDATE folders SET parent_id = ${ids['top']!}, path = '/top/old top', type = 'folder' WHERE id = ${ids['old top']!}`.execute(database.db);
+        await migrateTo(AFTER);
+        await writeWithType();
 
         expect(await fetchTypes()).toMatchObject({ bottom: 'collection', 'old top': 'folder', 'old nested': 'folder' });
     });
 
     it('goes down, giving every folder the type its place implies, and up again', async () => {
+        await folder('early', { parent: 'bottom' });
+        await migrateTo(AFTER);
+        await writeWithType();
         await folder('new top');
         await folder('new nested', { parent: 'new top' });
         expect((await fetchTypes())['new top']).toBeNull();

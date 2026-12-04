@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../config/env', () => ({ env: { FILE_URL_SECRET: 's'.repeat(40) } }));
 
@@ -13,6 +13,13 @@ function parse(url: string) {
     return { exp, sig, key, rest: rest.join('/') };
 }
 
+const NOW = new Date('2026-01-01T00:00:00Z');
+
+// Only the clock is frozen: a token's expiry is a time of day, and no timer is involved.
+beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+});
 afterEach(() => vi.useRealTimers());
 
 describe('HLS tokens', () => {
@@ -21,7 +28,7 @@ describe('HLS tokens', () => {
 
         expect(key).toBe(HASH);
         expect(rest).toBe('master.m3u8');
-        expect(Number(exp)).toBeGreaterThan(Date.now() / 1000);
+        expect(Number(exp)).toBe(NOW.getTime() / 1000 + 3600);
         expect(verifyHlsToken(exp, sig, key)).toBe('ok');
     });
 
@@ -49,9 +56,6 @@ describe('HLS tokens', () => {
     });
 
     it('reports a correctly signed token as expired once its time has passed', () => {
-        vi.useFakeTimers();
-        vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
-
         const { exp, sig, key } = parse(toHlsUrl(HASH, 'master.m3u8', 60));
 
         vi.setSystemTime(new Date('2026-01-01T00:01:00Z'));

@@ -1,5 +1,5 @@
 import { sql, type Kysely } from 'kysely';
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('../db/kysely', async () => ({ db: (await import('../testing/db-proxy.js')).dbProxy.db }));
 
@@ -21,15 +21,35 @@ describeDb('the place backfill', () => {
     let db: Kysely<Database>;
     let userId: string;
     let remove: () => void;
-    let oulunkyla: string;
-    let nowhere: string;
-    let unlocated: string;
-    const cursors: string[] = [];
+    let cursors: string[];
+
+    // Undone here, not at the end of a test body: a failed assertion must not leave the stub or the spy for the next test.
+    afterEach(() => {
+        vi.unstubAllEnvs();
+        vi.restoreAllMocks();
+    });
+
+    // The backfill walks every photo in the database, so each test starts from an empty one.
+    beforeEach(async () => {
+        await sql`TRUNCATE users, documents CASCADE`.execute(db);
+        cursors = [];
+        userId = await seedUser(db, 'owner');
+    });
+
     const backfill = (after: string | null = null) => backfillPlaces(db, after, async (cursor) => void cursors.push(cursor));
 
     /** A photo as the old geocoder left it. */
     const seedPhoto = (name: string, latitude: number | null, longitude: number | null) =>
         seedDocument(db, { userId, name, mime: 'image/jpeg', photo: { latitude, longitude, city: 'Kallio', country: 'Finland' } });
+
+    /** A photo in Oulunkylä, one in the middle of the Atlantic and one without coordinates. */
+    async function seedPhotos() {
+        return {
+            oulunkyla: await seedPhoto('IMG_1.jpg', 60.2295, 24.9655),
+            nowhere: await seedPhoto('IMG_2.jpg', 35, -40),
+            unlocated: await seedPhoto('IMG_3.jpg', null, null),
+        };
+    }
 
     const placeOf = (id: string) =>
         db
@@ -51,10 +71,6 @@ describeDb('the place backfill', () => {
         setSelectionPort(createFakeSelectionPort());
         // Words and filters only: no model service.
         setSemanticSearch({ load: async () => ({ active: false, text: [], image: [], ids: [], fullTextDepth: 70 }), probe: async () => null });
-        userId = await seedUser(db, 'owner');
-        oulunkyla = await seedPhoto('IMG_1.jpg', 60.2295, 24.9655);
-        nowhere = await seedPhoto('IMG_2.jpg', 35, -40);
-        unlocated = await seedPhoto('IMG_3.jpg', null, null);
     }, 60_000);
     afterAll(async () => {
         await database?.close();
@@ -62,6 +78,7 @@ describeDb('the place backfill', () => {
     });
 
     it('rewrites each stored coordinate once, without marking the document modified', async () => {
+        const { oulunkyla, nowhere, unlocated } = await seedPhotos();
         const before = await updatedAt(oulunkyla);
 
         expect(await backfill()).toBe(2);
@@ -82,6 +99,10 @@ describeDb('the place backfill', () => {
     });
 
     it('is found by location filter, district text and suggestion', async () => {
+        const { oulunkyla } = await seedPhotos();
+
+        await backfill();
+
         expect(await found('location:Helsinki')).toEqual([oulunkyla]);
         expect(await found('location:Oulunkylä')).toEqual([oulunkyla]);
         expect(await found('Oulunkylä')).toEqual([oulunkyla]);
@@ -118,16 +139,17 @@ describeDb('the place backfill', () => {
     });
 
     it('changes nothing without a dataset', async () => {
+        const { oulunkyla } = await seedPhotos();
+
+        await backfill();
         await db.updateTable('photo_metadata').set({ place_version: 'older' }).where('document_id', '=', oulunkyla).execute();
         vi.resetModules();
         vi.stubEnv('PLACES_DATA_PATH', '');
 
-        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         const fresh = await import('./backfill.js');
 
         expect(await fresh.backfillPlaces(db, null, async () => {})).toBe(0);
         expect(await placeOf(oulunkyla)).toMatchObject({ city: 'Helsinki', place_version: 'older' });
-        warn.mockRestore();
-        vi.unstubAllEnvs();
     });
 });

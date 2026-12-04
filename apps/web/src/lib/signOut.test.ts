@@ -2,7 +2,7 @@
 import { act, createElement, type ComponentType } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route } from '../routes/__root';
-import { mount, settle } from '../testing/render';
+import { mount, waitFor } from '../testing/render';
 import { apiClient } from './api/client';
 import { AuthProvider, useAuth } from './auth';
 
@@ -20,6 +20,7 @@ vi.mock('../components/layout/Layout', () => ({ Layout: () => null }));
 vi.mock('../lib/hooks/useNavigationDirection', () => ({ usePathnameTracker: () => {} }));
 vi.mock('../lib/upload', () => ({ UploadProvider: () => null }));
 
+const VERIFIED_USER = { id: 'verified' };
 const LOGIN_WITH_REASON = { to: '/login', search: { error: 'unauthorized_access' }, replace: true };
 
 const server = { isSessionValid: true, isRefreshValid: true, releaseLogout: Promise.resolve() };
@@ -44,7 +45,7 @@ async function respond(url: string): Promise<Response> {
         return new Response('{}');
     }
 
-    return server.isSessionValid ? Response.json({ user: {} }) : new Response('{}', { status: 401 });
+    return server.isSessionValid ? Response.json({ user: VERIFIED_USER }) : new Response('{}', { status: 401 });
 }
 
 /** A request of the app's own, answered the way the server answers it once the session is gone. */
@@ -56,13 +57,17 @@ function requestWithDeadSession() {
         .catch(() => {});
 }
 
-/** The app's root around a signed-in session. */
+function fetchedUrls() {
+    return vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+}
+
+/** The app's root around a signed-in session, once the stored session has been checked: the user is stored again, or the session is gone. */
 async function mountSignedIn() {
     localStorage.setItem('reverie_access_token', 'token');
     localStorage.setItem('reverie_user', '{}');
     const Root = Route.options.component as ComponentType;
     view = mount(createElement(AuthProvider, null, createElement(ReadSession), createElement(Root)));
-    await settle(10);
+    await waitFor(() => expect(localStorage.getItem('reverie_user')).not.toBe('{}'));
 }
 
 function lastRedirect() {
@@ -89,9 +94,8 @@ describe('where a session that ends lands', () => {
         await mountSignedIn();
 
         await act(() => session.logout());
-        await settle(10);
+        await waitFor(() => expect(lastRedirect()?.to).toBe('/login'));
 
-        expect(lastRedirect()?.to).toBe('/login');
         expect(lastRedirect()?.search?.error).toBeUndefined();
     });
 
@@ -106,13 +110,13 @@ describe('where a session that ends lands', () => {
         server.isRefreshValid = false;
         let rejected = Promise.resolve<unknown>(undefined);
         await act(async () => void (rejected = requestWithDeadSession()));
-        await settle(10);
+        // Both sign-outs, the user's and the rejected request's, are now waiting on the server.
+        await waitFor(() => expect(fetchedUrls().filter((url) => url.endsWith('/auth/logout'))).toHaveLength(2));
 
         await act(async () => release());
         await act(() => Promise.all([signingOut, rejected]).then(() => {}));
-        await settle(10);
+        await waitFor(() => expect(lastRedirect()?.to).toBe('/login'));
 
-        expect(lastRedirect()?.to).toBe('/login');
         expect(navigate.mock.calls.filter(([to]) => (to as { search?: { error?: string } }).search?.error)).toEqual([]);
     });
 
@@ -121,9 +125,7 @@ describe('where a session that ends lands', () => {
         server.isRefreshValid = false;
 
         await act(() => requestWithDeadSession().then(() => {}));
-        await settle(10);
-
-        expect(lastRedirect()).toEqual(LOGIN_WITH_REASON);
+        await waitFor(() => expect(lastRedirect()).toEqual(LOGIN_WITH_REASON));
     });
 
     it('says why when the stored session has expired on load', async () => {
@@ -131,8 +133,7 @@ describe('where a session that ends lands', () => {
         server.isRefreshValid = false;
 
         await mountSignedIn();
-
-        expect(lastRedirect()).toEqual(LOGIN_WITH_REASON);
+        await waitFor(() => expect(lastRedirect()).toEqual(LOGIN_WITH_REASON));
     });
 
     it('says why when a session begun after a sign-out expires', async () => {
@@ -141,9 +142,8 @@ describe('where a session that ends lands', () => {
         await act(() => session.login('check@example.test', 'password'));
         server.isRefreshValid = false;
 
+        navigate.mockClear();
         await act(() => requestWithDeadSession().then(() => {}));
-        await settle(10);
-
-        expect(lastRedirect()).toEqual(LOGIN_WITH_REASON);
+        await waitFor(() => expect(lastRedirect()).toEqual(LOGIN_WITH_REASON));
     });
 });

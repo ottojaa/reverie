@@ -81,10 +81,12 @@ export async function seedPrivateBranches(db: Kysely<Database>, library: PublicL
     const secretC = await seedFolder(db, userId, 'SECRETC', { parent: secretB });
     const secretD = await seedFolder(db, userId, 'SECRETD', { parent: folders.shelf, isPrivate: true });
     const secretE = await seedFolder(db, userId, 'SECRETE', { parent: secretD });
-    // Newer than every public document, so a cover or a recent list that included them would lead with them.
+    // Newer than every public document, so a cover or a recent list that included them would lead with them. Each has its
+    // own minute, so no two share an upload time and no list has to break a tie.
+    let minute = 0;
     const seed = (name: string, folderId: string, hash: string) =>
         seedDocument(db, {
-            ...toShared(userId, name, folderId, '2026-03-01T10:00:00Z'),
+            ...toShared(userId, name, folderId, `2026-03-01T10:0${minute++}:00Z`),
             hash,
             ocrText: SHARED_WORD + ' SECRETWORD',
             entities: ['SharedEntity', 'SecretEntity'],

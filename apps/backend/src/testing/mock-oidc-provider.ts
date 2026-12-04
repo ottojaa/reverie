@@ -1,6 +1,7 @@
-import { createHash, createSign, generateKeyPairSync, randomBytes, type KeyObject } from 'node:crypto';
+import { createHash, createSign, randomBytes, type KeyObject } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { MOCK_SIGNING_KEY, MOCK_SIGNING_PUBLIC_JWK, MOCK_STRANGER_KEY } from './mock-oidc-keys.js';
 
 /**
  * A local OpenID Connect provider for tests: discovery, JWKS, authorize, token and userinfo endpoints, signing its own
@@ -71,10 +72,8 @@ async function readBody(request: IncomingMessage): Promise<URLSearchParams> {
 export async function startMockOidc(options: { clientId?: string; publicUrl?: string } = {}): Promise<MockOidc> {
     const clientId = options.clientId ?? 'reverie-test-client';
     const clientSecret = MOCK_CLIENT_SECRET;
-    const signing = generateKeyPairSync('rsa', { modulusLength: 2048 });
-    const stranger = generateKeyPairSync('rsa', { modulusLength: 2048 });
     const kid = 'mock-key-1';
-    const publicJwk = { ...signing.publicKey.export({ format: 'jwk' }), kid, alg: 'RS256', use: 'sig' };
+    const publicJwk = { ...MOCK_SIGNING_PUBLIC_JWK, kid, alg: 'RS256', use: 'sig' };
     const codes = new Map<string, { challenge: string; nonce: string; redirectUri: string; person: MockPerson; bends: TokenBends }>();
     let authMethods = ['client_secret_basic', 'client_secret_post'];
 
@@ -157,7 +156,7 @@ export async function startMockOidc(options: { clientId?: string; publicUrl?: st
             nonce: bends.nonce ?? grant.nonce,
             ...emailFacts,
         };
-        const idToken = bends.signWithStrangerKey ? signJwt(claims, stranger.privateKey, kid) : signJwt(claims, signing.privateKey, kid);
+        const idToken = bends.signWithStrangerKey ? signJwt(claims, MOCK_STRANGER_KEY, kid) : signJwt(claims, MOCK_SIGNING_KEY, kid);
         const accessToken = 'access-' + person.sub;
 
         userinfo.set(accessToken, person);

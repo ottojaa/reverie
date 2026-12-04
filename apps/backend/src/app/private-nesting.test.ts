@@ -21,6 +21,7 @@ vi.mock('../services/storage.service', async (importOriginal) => ({
 
 import { createAuthService } from '../services/auth.service.js';
 import { seedPrivateBranches, seedPublicLibrary, SHARED_HASH, type PrivateBranches, type PublicLibrary } from '../testing/private-branches.js';
+import { useCheapPasswordHashes } from '../testing/seed.js';
 import { describeDb, useWorld } from '../testing/tool-world.js';
 import authPlugin from './plugins/auth.js';
 import errorHandler from './plugins/error-handler.js';
@@ -61,6 +62,7 @@ const NOTHING = { image: 0, video: 0, file: 0 };
 
 describeDb('private folders at any depth, over HTTP', () => {
     const ctx = useWorld();
+    useCheapPasswordHashes();
     let app: FastifyInstance;
     let library: PublicLibrary;
     let branches: PrivateBranches;

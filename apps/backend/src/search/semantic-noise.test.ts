@@ -2,12 +2,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../db/kysely', async () => ({ db: (await import('../testing/db-proxy.js')).dbProxy.db }));
 
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 import type { Database } from '../db/schema';
 import { toVectorLiteral } from '../embeddings/embedding.repository';
 import { dbProxy } from '../testing/db-proxy.js';
 import { createFakeMl, IMAGE_DIMENSIONS, IMAGE_MODEL, leaning, TEXT_DIMENSIONS, TEXT_MODEL, unit } from '../testing/fake-ml.js';
-import { seedDocument, seedUser } from '../testing/seed.js';
+import { seedUser } from '../testing/seed.js';
 import { createTestDatabase, type TestDatabase } from '../testing/test-database.js';
 import { describeDb } from '../testing/tool-world.js';
 import { parseQuery } from './query-parser';
@@ -51,13 +51,17 @@ function noiseLibrary(size: number, median: number, spread: number, seed: number
     const df = 20;
     const normal = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
 
-    const student = () => {
-        let chi = 0;
+    // A chi-square with an even number of degrees of freedom is twice a sum of df / 2 exponentials, i.e. -2 ln of the product of
+    // df / 2 uniforms: the same distribution as df squared normals at a tenth of the work.
+    const chiSquare = () => {
+        let product = 1;
 
-        for (let i = 0; i < df; i++) chi += normal() ** 2;
+        for (let i = 0; i < df / 2; i++) product *= 1 - random();
 
-        return normal() / Math.sqrt(chi / df) / Math.sqrt(df / (df - 2));
+        return -2 * Math.log(product);
     };
+
+    const student = () => normal() / Math.sqrt(chiSquare() / df) / Math.sqrt(df / (df - 2));
 
     return Array.from({ length: size }, () => median + spread * student());
 }
@@ -141,9 +145,8 @@ describe('meaning cutoff on synthetic libraries', () => {
 
     it('asks for more sigmas of a bigger library, because the best of more noise draws sits higher', () => {
         expect(toRequiredZ(1.5, 100_000)).toBeGreaterThan(toRequiredZ(1.5, 1_000));
-        expect(toCutoff(IMAGE_RULE, statsOf(noiseLibrary(100_000, 0.03, 0.015, 3))).similarity).toBeGreaterThan(
-            toCutoff(IMAGE_RULE, statsOf(noiseLibrary(1_000, 0.03, 0.015, 3))).similarity,
-        );
+        // The same noise, once as a library of a thousand and once as one of ten thousand.
+        expect(toCutoff(IMAGE_RULE, statsOf(images)).similarity).toBeGreaterThan(toCutoff(IMAGE_RULE, statsOf(images.slice(0, 1_000))).similarity);
     });
 
     it('follows the model: the same similarity is a match in one scale and noise in another', () => {
@@ -192,6 +195,11 @@ describeDb('meaning cutoff against the database', () => {
         database = await createTestDatabase();
         db = database.db;
         dbProxy.use(db);
+
+        // The nearest-neighbour indexes only speed searches up, and the cutoff here is the same with or without them (the
+        // queries then scan exactly). Keeping them would make every embedding insert cost a graph insertion, which on a busy
+        // machine is tens of milliseconds a row and dominates these tests.
+        await sql`DROP INDEX document_image_embeddings_hnsw, document_text_embeddings_hnsw`.execute(db);
     }, 60_000);
     afterAll(async () => {
         await database?.close();
@@ -199,31 +207,86 @@ describeDb('meaning cutoff against the database', () => {
 
     const literal = (dimensions: number) => toVectorLiteral(unit(dimensions, QUERY_AXIS));
 
-    async function addImage(userId: string, name: string, cosine: number, options: { deleted?: boolean; model?: string } = {}) {
-        const documentId = await seedDocument(db, { userId, name, deleted: options.deleted });
+    /** Plain documents of `userId`, one insert for all of them (a per-document round trip adds up under load). */
+    async function addDocuments(userId: string, documents: { name: string; deleted?: boolean }[]): Promise<string[]> {
+        const rows = await db
+            .insertInto('documents')
+            .values(
+                documents.map(({ name, deleted }) => ({
+                    user_id: userId,
+                    folder_id: null,
+                    file_path: '/files/' + name,
+                    file_hash: crypto.randomUUID(),
+                    original_filename: name,
+                    mime_type: 'application/pdf',
+                    size_bytes: 100,
+                    width: null,
+                    height: null,
+                    duration_seconds: null,
+                    thumbnail_blurhash: null,
+                    thumbnail_paths: null,
+                    document_category: null,
+                    extracted_date: null,
+                    ocr_status: 'complete' as const,
+                    thumbnail_status: 'complete' as const,
+                    llm_status: 'complete' as const,
+                    has_meaningful_text: false,
+                    search_vector: null,
+                    deleted_at: deleted ? new Date() : null,
+                })),
+            )
+            .returning('id')
+            .execute();
+
+        return rows.map((row) => row.id);
+    }
+
+    interface ImageSeed {
+        name: string;
+        cosine: number;
+        deleted?: boolean;
+        model?: string;
+    }
+
+    /** One image document with one embedding per entry, in the order given. */
+    async function addImages(userId: string, images: ImageSeed[]): Promise<string[]> {
+        const ids = await addDocuments(
+            userId,
+            images.map(({ name, deleted }) => ({ name, deleted })),
+        );
 
         await db
             .insertInto('document_image_embeddings')
-            .values({
-                document_id: documentId,
-                content_hash: 'h',
-                model: options.model ?? IMAGE_MODEL.name,
-                model_version: IMAGE_MODEL.revision,
-                embedding: toVectorLiteral(leaning(IMAGE_DIMENSIONS, QUERY_AXIS, cosine)),
-            })
+            .values(
+                images.map((image, index) => ({
+                    document_id: ids[index]!,
+                    content_hash: 'h',
+                    model: image.model ?? IMAGE_MODEL.name,
+                    model_version: IMAGE_MODEL.revision,
+                    embedding: toVectorLiteral(leaning(IMAGE_DIMENSIONS, QUERY_AXIS, image.cosine)),
+                })),
+            )
             .execute();
 
-        return documentId;
+        return ids;
+    }
+
+    const noiseImages = (cosines: number[]): ImageSeed[] => cosines.map((cosine, index) => ({ name: `noise-${index}.jpg`, cosine }));
+
+    async function addImage(userId: string, name: string, cosine: number, options: { deleted?: boolean; model?: string } = {}) {
+        const [id] = await addImages(userId, [{ name, cosine, ...options }]);
+
+        return id!;
     }
 
     async function addChunks(userId: string, name: string, cosines: number[]) {
-        const documentId = await seedDocument(db, { userId, name });
+        const [documentId] = await addDocuments(userId, [{ name }]);
 
-        for (const [index, cosine] of cosines.entries()) {
-            await db
-                .insertInto('document_text_embeddings')
-                .values({
-                    document_id: documentId,
+        await db
+            .insertInto('document_text_embeddings')
+            .values(
+                cosines.map((cosine, index) => ({
+                    document_id: documentId!,
                     chunk_index: index,
                     char_start: 0,
                     char_end: 1,
@@ -231,11 +294,11 @@ describeDb('meaning cutoff against the database', () => {
                     model: TEXT_MODEL.name,
                     model_version: TEXT_MODEL.revision,
                     embedding: toVectorLiteral(leaning(TEXT_DIMENSIONS, QUERY_AXIS, cosine)),
-                })
-                .execute();
-        }
+                })),
+            )
+            .execute();
 
-        return documentId;
+        return documentId!;
     }
 
     it('takes the statistics over the user’s own vectors of the model, never trashed ones or other users’', async () => {
@@ -243,10 +306,11 @@ describeDb('meaning cutoff against the database', () => {
         const other = await seedUser(db, 'stats-other');
         const cosines = noiseCosines(60, 0.1, 0.02);
 
-        for (const [index, cosine] of cosines.entries()) await addImage(owner, `own-${index}.jpg`, cosine);
-
-        await addImage(owner, 'trashed.jpg', 0.9, { deleted: true });
-        await addImage(owner, 'old-model.jpg', 0.9, { model: 'other-model' });
+        await addImages(owner, [
+            ...cosines.map((cosine, index) => ({ name: `own-${index}.jpg`, cosine })),
+            { name: 'trashed.jpg', cosine: 0.9, deleted: true },
+            { name: 'old-model.jpg', cosine: 0.9, model: 'other-model' },
+        ]);
         await addImage(other, 'theirs.jpg', 0.9);
 
         const stats = await fetchImageNoise({ model: IMAGE_MODEL.name, version: IMAGE_MODEL.revision }, literal(IMAGE_DIMENSIONS), { userId: owner });
@@ -272,18 +336,21 @@ describeDb('meaning cutoff against the database', () => {
     it('spreads the sample over chunks of every document instead of filling it with a few long ones', async () => {
         const owner = await seedUser(db, 'spread-owner');
 
+        // Which chunks the sample keeps is decided by a hash of the document's (random) id. With 400 chunks of each level and a
+        // sample of 200, the quartiles fall in different levels unless the sample holds fewer than 50 or more than 149 of the
+        // low ones: about 8 standard deviations from the expected 100, so no uuid draw gets there.
         await addChunks(
             owner,
             'low.pdf',
-            Array.from({ length: 60 }, () => 0.1),
+            Array.from({ length: 400 }, () => 0.1),
         );
         await addChunks(
             owner,
             'high.pdf',
-            Array.from({ length: 60 }, () => 0.5),
+            Array.from({ length: 400 }, () => 0.5),
         );
 
-        const stats = await fetchTextNoise({ model: TEXT_MODEL.name, version: TEXT_MODEL.revision }, literal(TEXT_DIMENSIONS), { userId: owner }, 40);
+        const stats = await fetchTextNoise({ model: TEXT_MODEL.name, version: TEXT_MODEL.revision }, literal(TEXT_DIMENSIONS), { userId: owner }, 200);
 
         // Taken from one whole document the spread would be ~0; from both it is about (0.5 - 0.1) / 1.349.
         expect(stats!.sigma).toBeGreaterThan(0.1);
@@ -312,11 +379,11 @@ describeDb('meaning cutoff against the database', () => {
             const { userId, load } = await setUp('sunset');
             const noise = noiseCosines(100, 0.03, 0.015);
             const strongestNoise = Math.max(...noise);
-
-            for (const [index, cosine] of noise.entries()) await addImage(userId, `noise-${index}.jpg`, cosine);
-
-            const match = await addImage(userId, 'beach.jpg', 0.2);
-            const noiseDoc = await addImage(userId, 'grain.jpg', strongestNoise + 0.01);
+            const [match, noiseDoc] = await addImages(userId, [
+                ...noiseImages(noise),
+                { name: 'beach.jpg', cosine: 0.2 },
+                { name: 'grain.jpg', cosine: strongestNoise + 0.01 },
+            ]).then((ids) => ids.slice(-2));
             const textMatch = await addChunks(userId, 'statement.pdf', [0.6, ...noiseCosines(99, 0.27, 0.03)]);
 
             // The absolute floor (0.06) alone would let the noisiest images in.
@@ -332,7 +399,7 @@ describeDb('meaning cutoff against the database', () => {
         it('returns no meaning matches for a query nothing in the library is about', async () => {
             const { userId, load } = await setUp('lumi talvi');
 
-            for (const [index, cosine] of noiseCosines(100, 0.03, 0.015).entries()) await addImage(userId, `noise-${index}.jpg`, cosine);
+            await addImages(userId, noiseImages(noiseCosines(100, 0.03, 0.015)));
 
             await addChunks(userId, 'noise.pdf', noiseCosines(100, 0.27, 0.03));
 

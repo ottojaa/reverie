@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { Migrator, sql, type Kysely, type Migration, type MigrationProvider } from 'kysely';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { createTestDatabase, type TestDatabase } from '../testing/test-database';
 import { describeDb } from '../testing/tool-world';
 
@@ -30,9 +30,14 @@ describeDb('migration 016 (folder locks)', () => {
     beforeAll(async () => {
         database = await createTestDatabase();
         migrator = new Migrator({ db: untyped(), provider });
-        // The harness ran every migration; step back to the state just before 016.
-        await migrator.migrateTo('015_agent_chats').catch(() => undefined);
     }, 60_000);
+    // Every test starts at the state just before 016, whatever ran before it. (The harness ran every migration, so the
+    // first one steps back; later ones step back from where the previous test left the database.)
+    beforeEach(async () => {
+        const { error } = await migrator.migrateTo('015_agent_chats');
+
+        if (error) throw error;
+    });
     afterAll(async () => {
         await database.close();
     });
@@ -128,8 +133,13 @@ describeDb('migration 016 (folder locks)', () => {
     });
 
     it('does nothing but drop the column when no document is flagged (production today)', async () => {
-        await migrator.migrateTo('015_agent_chats');
         expect(await hasColumn()).toBe(true);
+
+        const erin = await user('mig-erin');
+        const erinsFolder = await folder(erin, 'Plain', 'collection', false);
+
+        await document(erin, 'unflagged.pdf', erinsFolder, false);
+        await document(erin, 'loose.pdf', null, false);
 
         const before = Number((await sql<{ n: string }>`SELECT count(*) AS n FROM folders`.execute(database.db)).rows[0]!.n);
 
@@ -141,8 +151,6 @@ describeDb('migration 016 (folder locks)', () => {
     });
 
     it('picks a free name when the user already has a "Private" collection', async () => {
-        await migrator.migrateTo('015_agent_chats');
-
         const carol = await user('mig-carol');
 
         await folder(carol, 'Private', 'collection', false);
@@ -162,9 +170,6 @@ describeDb('migration 016 (folder locks)', () => {
 
     it('goes down and up again: the column returns empty, moved documents stay private in their folder', async () => {
         const dave = await user('mig-dave');
-
-        await migrator.migrateTo('015_agent_chats');
-
         const doc = await document(dave, 'd.pdf', null, true);
 
         await migrator.migrateToLatest();

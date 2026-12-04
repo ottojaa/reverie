@@ -57,8 +57,8 @@ const trim = (start_ms: number, end_ms: number): VideoTrimRecipe => ({ kind: 'vi
 const clipDir = mkdtempSync(join(tmpdir(), 'reverie-video-edit-'));
 let clipCount = 0;
 
-/** Five seconds of red, then five of blue, a keyframe every second; the tone differs per call so each clip hashes differently. */
-function makeClip(creationTime?: string): Buffer {
+/** Five seconds of red, then five of blue, a keyframe every second. */
+function encodeClip(creationTime?: string): Buffer {
     const path = join(clipDir, `clip-${++clipCount}.mp4`);
     const half = (color: string) => ['-f', 'lavfi', '-i', `color=c=${color}:s=160x96:r=25:d=5`];
 
@@ -88,6 +88,21 @@ function makeClip(creationTime?: string): Buffer {
     ]);
 
     return readFileSync(path);
+}
+
+/** Clips encoded before the tests, one per upload: a cut of the same pictures is the same file, and these tests count on telling videos apart. */
+const CLIP_POOL_SIZE = 24;
+const clipPool: Buffer[] = [];
+
+/** A clip no other call returned, taken from the pool so that a test pays for no encoder run of its own. */
+function makeClip(creationTime?: string): Buffer {
+    if (creationTime) return encodeClip(creationTime);
+
+    const clip = clipPool.pop();
+
+    if (!clip) throw new Error('Out of prepared clips: raise CLIP_POOL_SIZE');
+
+    return clip;
 }
 
 /** The same video with another creation time in its container, as a camera app or a re-encode would leave it. */
@@ -120,6 +135,7 @@ describeDb('trimming a video keeps its original', () => {
     let alice: string;
 
     beforeAll(async () => {
+        for (let index = 0; index < CLIP_POOL_SIZE; index++) clipPool.push(encodeClip());
         app = Fastify();
         app.setValidatorCompiler(validatorCompiler);
         app.setSerializerCompiler(serializerCompiler);

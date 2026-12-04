@@ -87,7 +87,8 @@ describe('favourites cache', () => {
         const results = await runLimited([1, 2, 3, 4, 5, 6, 7], 3, async (n) => {
             running++;
             peak = Math.max(peak, running);
-            await new Promise((resolve) => setTimeout(resolve, 5));
+            // Yielding one turn is enough for every started task to be running at the same moment; no time is involved.
+            await Promise.resolve();
             running--;
 
             if (n === 4) throw new Error('boom');

@@ -4,11 +4,13 @@
 //   "call {json}"   makes one real /mcp tools/call ({name, input}) with the token from --mcp-config, then answers
 //   "signed-out"    ends the way a signed-out claude does
 //   "crash"         exits non-zero with nothing on stdout
-//   "hold"          streams a little text, then waits until the file `release` appears (or it is killed)
+//   "hold"          streams a little text, then connects to 127.0.0.1:FAKE_CLAUDE_HOLD_PORT and stays up until it is
+//                   killed: the open connection tells the test that it is holding, and closing tells it that it is gone
 //   "long"          answers with a long markdown reply
 //   anything else   answers with plain text
 // FAKE_CLAUDE_DIR holds its state: runs.jsonl (one record per run) and a `signed-out` marker file.
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { connect } from 'node:net';
 import { join } from 'node:path';
 
 const dir = process.env.FAKE_CLAUDE_DIR;
@@ -63,11 +65,14 @@ function textDelta(text) {
 }
 
 if (prompt === 'hold') {
-    writeFileSync(join(dir, 'started'), String(process.pid));
     textDelta('Looking through your library ');
     textDelta('for anything that matches. ');
 
-    while (!existsSync(join(dir, 'release'))) await new Promise((resolve) => setTimeout(resolve, 100));
+    // The open socket keeps this process alive until the wrapper kills it, and its closing is the test's signal that it is gone.
+    const holding = connect(Number(process.env.FAKE_CLAUDE_HOLD_PORT), '127.0.0.1');
+
+    await new Promise((resolve) => holding.once('connect', resolve));
+    await new Promise(() => undefined);
 }
 
 if (prompt === 'long') {

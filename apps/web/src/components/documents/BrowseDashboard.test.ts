@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createElement } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '../../testing/render';
 import { BrowseDashboard } from './BrowseDashboard';
 
@@ -27,11 +27,14 @@ vi.mock('./BrowseFrame', async () => {
 vi.mock('./BrowseHeader', async (importOriginal) => ({ ...(await importOriginal<typeof import('./BrowseHeader')>()), FolderActions: () => null }));
 vi.mock('@/components/folders/LockedFolderNotice', () => ({ LockedFolderNotice: () => null }));
 
+let view: ReturnType<typeof mount> | undefined;
+
+afterEach(() => view?.unmount());
+
 describe('BrowseDashboard of a folder under a closed lock', () => {
     it('says the folder is locked instead of passing for the whole library', () => {
-        const view = mount(createElement(BrowseDashboard, { sectionId: 'under-lock' }));
+        view = mount(createElement(BrowseDashboard, { sectionId: 'under-lock' }));
 
         expect(document.querySelector('h1')?.textContent).toBe('Locked folder');
-        view.unmount();
     });
 });

@@ -79,7 +79,7 @@ export function BrowseFrame({ documents, paging, header, children }: BrowseFrame
                 <UploadFAB />
                 <SelectionBox boxRef={boxRef} />
                 <SelectAllProgress loaded={selectingLoaded} />
-                <SelectionBanner documents={documents} />
+                <SelectionBanner documents={documents} frameRef={frameRef} />
             </div>
         </NavContext.Provider>
     );

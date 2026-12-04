@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { toTestFolder } from '../../testing/folders';
-import { findByText, mount, press, settle } from '../../testing/render';
+import { findByText, mount, press, waitFor } from '../../testing/render';
 import { UploadModal } from './UploadModal';
 
 const state = vi.hoisted(() => ({ tree: [] as unknown[] }));
@@ -29,22 +29,28 @@ vi.mock('./UploadDestinationMenu', () => ({
         createElement('button', { onClick: () => onPick('trips') }, 'To: ' + folderId),
 }));
 
+let view: ReturnType<typeof mount> | undefined;
+
+afterEach(() => {
+    view?.unmount();
+    view = undefined;
+});
+
 describe('UploadModal destination', () => {
     it('goes back to the page folder when the picked one is trashed', async () => {
         const client = new QueryClient();
         const element = () => createElement(QueryClientProvider, { client }, createElement(UploadModal));
 
         state.tree = [toTestFolder('photos'), toTestFolder('trips')];
-        const view = mount(element());
+        view = mount(element());
 
         await press(findByText('button', 'To: photos'));
         expect(findByText('button', 'To: trips')).toBeDefined();
 
         state.tree = [toTestFolder('photos')];
         view.render(element());
-        await settle(10);
 
-        expect(findByText('button', 'To: photos')).toBeDefined();
-        view.unmount();
+        await waitFor(() => expect(findByText('button', 'To: photos')).toBeDefined());
+        expect(findByText('button', 'To: trips')).toBeUndefined();
     });
 });

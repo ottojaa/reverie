@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { useFixturePlaces } from '../testing/places-fixture';
 import { lookupPlace } from './lookup-place';
 
@@ -43,6 +43,12 @@ describe('lookupPlace', () => {
 });
 
 describe('lookupPlace without a dataset', () => {
+    // Undone here, not at the end of the test body: a failed assertion must not leave the stub or the spy for the next test.
+    afterEach(() => {
+        vi.unstubAllEnvs();
+        vi.restoreAllMocks();
+    });
+
     it.each([
         ['an unset path', undefined],
         ['a missing file', '/nonexistent/places.bin'],
@@ -58,7 +64,5 @@ describe('lookupPlace without a dataset', () => {
         }
 
         expect(warn).toHaveBeenCalledTimes(1);
-        warn.mockRestore();
-        vi.unstubAllEnvs();
     });
 });

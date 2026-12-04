@@ -15,26 +15,59 @@ export interface QueueEnv {
     stop: () => Promise<void>;
 }
 
+/** How many ports one start tries: each failure is another process (a copy of the suite) holding the port first. */
+const PORT_ATTEMPTS = 10;
+
+class PortInUseError extends Error {}
+
 function waitUntilReady(server: ChildProcess): Promise<void> {
     return new Promise((resolve, reject) => {
+        let output = '';
+
         server.once('error', (error) => reject(new Error('No redis-server for the queue tests: install Redis, or set SKIP_DB_TESTS=1: ' + error.message)));
-        server.once('exit', (code) => reject(new Error('The test redis-server stopped while starting: ' + code)));
+        // 'close', not 'exit': it comes after the last of the output, which says why it stopped.
+        server.once('close', (code) => {
+            const inUse = /address already in use/i.test(output);
+
+            reject(
+                inUse
+                    ? new PortInUseError('The port was taken before the test redis-server bound it')
+                    : new Error('The test redis-server stopped while starting: ' + code),
+            );
+        });
         server.stdout!.on('data', (chunk: Buffer) => {
-            if (chunk.toString().includes('Ready to accept connections')) resolve();
+            output += chunk.toString();
+
+            if (output.includes('Ready to accept connections')) resolve();
         });
     });
 }
 
-async function startRedis(port: number, dir: string): Promise<ChildProcess> {
-    const server = spawn('redis-server', ['--port', String(port), '--bind', '127.0.0.1', '--save', '', '--appendonly', 'no', '--dir', dir]);
+/**
+ * Starts a redis-server on a free port and returns it with the port it got. A port found free is free only until
+ * something else binds it, and another copy of the suite starts its own redis at the same moment: when redis reports
+ * the port taken it is started again on another one. Anything else that stops it is an error. This retries a server
+ * start, never a test.
+ */
+async function startRedis(dir: string): Promise<{ server: ChildProcess; port: number }> {
+    for (let attempt = 1; ; attempt++) {
+        const port = await findFreePort();
+        const server = spawn('redis-server', ['--port', String(port), '--bind', '127.0.0.1', '--save', '', '--appendonly', 'no', '--dir', dir]);
 
-    await waitUntilReady(server);
+        try {
+            await waitUntilReady(server);
 
-    return server;
+            return { server, port };
+        } catch (error) {
+            if (!(error instanceof PortInUseError) || attempt === PORT_ATTEMPTS) throw error;
+        }
+    }
 }
 
 function stopServer(server: ChildProcess): Promise<void> {
     return new Promise((resolve) => {
+        if (server.exitCode !== null || server.signalCode !== null) return resolve();
+
         server.once('exit', () => resolve());
         server.kill();
     });
@@ -45,8 +78,9 @@ export async function startQueueEnv(): Promise<QueueEnv> {
 
     // `SKIP_DB_TESTS=1` turns the suites that use this off, so there is no server to start. The config still loads.
     const skipped = process.env['SKIP_DB_TESTS'] === '1';
-    const port = await findFreePort();
-    const server = skipped ? null : await startRedis(port, dir);
+    const started = skipped ? null : await startRedis(dir);
+    const server = started?.server ?? null;
+    const port = started?.port ?? 1;
 
     Object.assign(process.env, {
         // No env file: the developer's own settings must not reach the test.

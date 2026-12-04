@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mount, press, settle } from '../testing/render';
+import { mount, press, waitFor } from '../testing/render';
 import { DocumentPage } from './Document';
 
 const stepping = vi.hoisted(() => ({ position: 2, total: 5, hasPrevious: true, hasNext: true, step: vi.fn() }));
@@ -18,6 +18,8 @@ vi.mock('@/lib/hooks/useLockedFolderPrompt', () => ({ useLockedFolderPrompt: () 
 vi.mock('@/lib/stepping/useStepping', () => ({ useStepping: () => stepping, useStepFrom: () => ({}) }));
 vi.mock('@/lib/stepping/useStepKeys', () => ({ useStepKeys: vi.fn() }));
 vi.mock('@/lib/useDocumentStatus', () => ({ useDocumentStatus: vi.fn() }));
+// The real image viewer loads a crop library on first use; a test that ends before it has loaded leaves that import to fail in a torn-down environment.
+vi.mock('@/components/document-viewer/viewer-registry', () => ({ getViewerLoader: () => async () => ({ default: () => null }) }));
 vi.mock('@/components/document-viewer/insights/InsightPanel', () => ({ InsightPanel: () => null }));
 vi.mock('@/components/document-viewer/ViewerToolbar', () => ({
     ViewerToolbar: ({ onToggleEdit }: { onToggleEdit: () => void }) =>
@@ -39,7 +41,8 @@ const arrows = () => [...document.body.querySelectorAll('button[aria-label="Prev
 
 async function openPage() {
     view = mount(createElement(DocumentPage));
-    await settle(10);
+    // The page has drawn once its toolbar is there; the arrows come with it or not at all.
+    await waitFor(() => expect(document.querySelector('[data-testid="toggle-edit"]')).not.toBeNull());
 }
 
 describe('the step arrows on the document page', () => {

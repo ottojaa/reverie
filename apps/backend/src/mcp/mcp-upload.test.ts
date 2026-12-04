@@ -5,7 +5,7 @@ import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 
 vi.mock('../db/kysely', async () => ({ db: (await import('../testing/db-proxy.js')).dbProxy.db }));
 vi.mock('../config/env', async () => ({ env: (await import('../testing/upload-env.js')).testEnv }));
@@ -53,6 +53,7 @@ describeDb('POST /mcp/upload', () => {
         await rm(storageRoot, { recursive: true, force: true });
         await rm(localDir, { recursive: true, force: true });
     });
+    afterEach(() => vi.useRealTimers());
 
     async function setQuota(bytes: number) {
         // The seeded storage path is absolute, which the storage provider refuses; real users have a relative one.
@@ -314,6 +315,10 @@ describeDb('POST /mcp/upload', () => {
     });
 
     it('is rate limited', async () => {
+        // The limit counts per minute of the clock: frozen, the 31 calls cannot straddle two windows.
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+
         const limited = Fastify();
 
         await limited.register(fastifyRateLimit, { max: 2500, timeWindow: '15 minutes' });

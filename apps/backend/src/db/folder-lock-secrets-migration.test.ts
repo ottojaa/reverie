@@ -1,5 +1,5 @@
 import { Migrator, sql, type Kysely } from 'kysely';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { createTestDatabase, migrationProvider, type TestDatabase } from '../testing/test-database';
 import { describeDb } from '../testing/tool-world';
 
@@ -43,14 +43,20 @@ describeDb('migration 030 (folder lock secrets)', () => {
     beforeAll(async () => {
         database = await createTestDatabase();
         migrator = new Migrator({ db: database.db as unknown as Kysely<unknown>, provider: migrationProvider });
-        // The harness ran every migration; step back so that `up` runs here.
-        await migrateTo(BEFORE);
     }, 60_000);
+    // Every test starts with 030 applied, whatever ran before it; the ones about going down or up step back themselves.
+    // (The harness ran every migration, so the first test steps back to 030 from the latest.) Users are never reused:
+    // each test makes its own, with a label of its own.
+    beforeEach(async () => {
+        await migrateTo(AFTER);
+    });
     afterAll(async () => {
         await database.close();
     });
 
     it('creates the table, leaving existing users without a row', async () => {
+        await migrateTo(BEFORE);
+
         const userId = await createUser('mig030-existing');
 
         expect(await hasTable()).toBe(false);
@@ -113,6 +119,8 @@ describeDb('migration 030 (folder lock secrets)', () => {
     });
 
     it('goes down, dropping the table and keeping the users', async () => {
+        await createUser('mig030-down');
+
         const before = await database.db.selectFrom('users').selectAll().orderBy('id').execute();
 
         await migrateTo(BEFORE);
@@ -122,6 +130,8 @@ describeDb('migration 030 (folder lock secrets)', () => {
     });
 
     it('goes up again, empty and usable', async () => {
+        await insert(await createUser('mig030-before-down'), 'pin', 'hash');
+        await migrateTo(BEFORE);
         await migrateTo(AFTER);
 
         expect(await database.db.selectFrom('folder_lock_secrets').selectAll().execute()).toEqual([]);

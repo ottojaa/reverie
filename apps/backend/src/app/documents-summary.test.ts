@@ -107,15 +107,17 @@ describeDb('GET /documents/summary', () => {
 
     it('counts a name with no extension as a file but toward no type, whatever its MIME type says', async () => {
         const { db } = world();
-        const bare = (await seedFolder(db, carol, 'Bare')).id;
+        // Their own user, so the library-wide counts of the other tests stay put.
+        const erin = await seedUser(db, 'erin');
+        const bare = (await seedFolder(db, erin, 'Bare')).id;
 
-        await seedDocument(db, { userId: carol, name: 'Makefile', mime: 'text/x-makefile', folderId: bare });
-        await seedDocument(db, { userId: carol, name: 'LICENSE', mime: 'Text/Plain', folderId: bare });
-        await seedDocument(db, { userId: carol, name: 'NOTES', mime: 'text/plain', folderId: bare });
-        await seedDocument(db, { userId: carol, name: 'mystery', mime: '', folderId: bare });
-        await seedDocument(db, { userId: carol, name: 'build.sh', mime: 'text/plain', folderId: bare });
+        await seedDocument(db, { userId: erin, name: 'Makefile', mime: 'text/x-makefile', folderId: bare });
+        await seedDocument(db, { userId: erin, name: 'LICENSE', mime: 'Text/Plain', folderId: bare });
+        await seedDocument(db, { userId: erin, name: 'NOTES', mime: 'text/plain', folderId: bare });
+        await seedDocument(db, { userId: erin, name: 'mystery', mime: '', folderId: bare });
+        await seedDocument(db, { userId: erin, name: 'build.sh', mime: 'text/plain', folderId: bare });
 
-        const { body } = await summary('?folder_id=' + bare);
+        const { body } = await summary('?folder_id=' + bare, erin);
 
         expect(body.file.count).toBe(5);
         expect(body.file.top_types).toEqual([{ ext: 'sh', count: 1 }]);

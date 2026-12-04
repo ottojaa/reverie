@@ -40,6 +40,7 @@ import type { QueueEnv } from '../testing/queue-env.js';
 import { seedDocument, seedUser } from '../testing/seed.js';
 import { createTestDatabase, type TestDatabase } from '../testing/test-database.js';
 import { describeDb } from '../testing/tool-world.js';
+import { waitUntil } from '../testing/wait-until.js';
 import { createBackgroundOcrWorker, createOcrWorker } from './ocr.worker';
 
 const FILES = [
@@ -85,10 +86,7 @@ describeDb('OCR settings by lane', () => {
             .executeTakeFirstOrThrow();
         await addOcrJob({ documentId, userId, filePath: file.path }, id);
 
-        const result = await vi.waitFor(() => db.selectFrom('ocr_results').select('raw_text').where('document_id', '=', documentId).executeTakeFirstOrThrow(), {
-            timeout: 15_000,
-            interval: 50,
-        });
+        const result = await waitUntil(() => db.selectFrom('ocr_results').select('raw_text').where('document_id', '=', documentId).executeTakeFirstOrThrow());
 
         return JSON.parse(result.raw_text) as Record<string, unknown>;
     }

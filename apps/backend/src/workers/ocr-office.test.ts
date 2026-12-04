@@ -41,6 +41,7 @@ import type { QueueEnv } from '../testing/queue-env.js';
 import { seedDocument, seedUser } from '../testing/seed.js';
 import { createTestDatabase, type TestDatabase } from '../testing/test-database.js';
 import { describeDb } from '../testing/tool-world.js';
+import { waitUntil } from '../testing/wait-until.js';
 import { createOcrWorker } from './ocr.worker';
 
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -90,19 +91,16 @@ describeDb('OCR of Office documents', () => {
     /** Waits for the OCR job to finish: the document after it, its text, and what was queued for the AI step. */
     async function waitForOcr(documentId: string) {
         // The text is embedded last, after the search text is built; the job row turns complete only after that.
-        await vi.waitFor(
-            async () => {
-                const job = await db
-                    .selectFrom('processing_jobs')
-                    .select('status')
-                    .where('target_id', '=', documentId)
-                    .where('job_type', '=', 'ocr')
-                    .executeTakeFirstOrThrow();
+        await waitUntil(async () => {
+            const job = await db
+                .selectFrom('processing_jobs')
+                .select('status')
+                .where('target_id', '=', documentId)
+                .where('job_type', '=', 'ocr')
+                .executeTakeFirstOrThrow();
 
-                expect(job.status).toBe('complete');
-            },
-            { timeout: 120_000, interval: 50 },
-        );
+            expect(job.status).toBe('complete');
+        });
 
         const document = await db.selectFrom('documents').selectAll().where('id', '=', documentId).executeTakeFirstOrThrow();
         const ocr = await db.selectFrom('ocr_results').selectAll().where('document_id', '=', documentId).executeTakeFirstOrThrow();
@@ -165,19 +163,16 @@ describeDb('OCR of Office documents', () => {
             async ({ content, message }) => {
                 const documentId = await upload('broken.docx', DOCX, Buffer.from(content));
 
-                await vi.waitFor(
-                    async () => {
-                        const row = await db
-                            .selectFrom('documents')
-                            .innerJoin('processing_jobs', 'processing_jobs.target_id', 'documents.id')
-                            .select(['documents.ocr_status', 'processing_jobs.status', 'processing_jobs.error_message'])
-                            .where('documents.id', '=', documentId)
-                            .executeTakeFirstOrThrow();
+                await waitUntil(async () => {
+                    const row = await db
+                        .selectFrom('documents')
+                        .innerJoin('processing_jobs', 'processing_jobs.target_id', 'documents.id')
+                        .select(['documents.ocr_status', 'processing_jobs.status', 'processing_jobs.error_message'])
+                        .where('documents.id', '=', documentId)
+                        .executeTakeFirstOrThrow();
 
-                        expect(row).toEqual({ ocr_status: 'failed', status: 'failed', error_message: message });
-                    },
-                    { timeout: 60_000, interval: 100 },
-                );
+                    expect(row).toEqual({ ocr_status: 'failed', status: 'failed', error_message: message });
+                });
             },
             80_000,
         );
