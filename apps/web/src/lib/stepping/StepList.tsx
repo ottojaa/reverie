@@ -54,15 +54,16 @@ function useReturnToShown(list: string, onReturn: StepListProps['onReturn']) {
     const nav = useContext(NavContext);
     const latest = useRef({ nav, onReturn });
     latest.current = { nav, onReturn };
-    // Taken once per mounted list; an effect that runs twice (StrictMode) must find the same answer, not an empty memory.
-    const taken = useRef<ReturnType<typeof takeShown> | undefined>(undefined);
+    // Taken once per list this mount shows: an effect that runs twice (StrictMode) finds the same answer, not an empty memory,
+    // and a source that changes under the mounted page (a filter, a new query) takes nothing, so it never replays an old return.
+    const taken = useRef<{ list: string; shown: ReturnType<typeof takeShown> } | undefined>(undefined);
 
     useEffect(() => {
         const entry = router.state.location.state.__TSR_key;
 
-        if (taken.current === undefined) taken.current = entry === undefined ? null : takeShown(entry, list);
+        if (taken.current?.list !== list) taken.current = { list, shown: entry === undefined ? null : takeShown(entry, list) };
 
-        const shown = taken.current;
+        const { shown } = taken.current;
 
         // A plain open and back leaves the list as it was: no ring and the scroll the router restores.
         if (!shown?.id || !(shown.moved || shown.viaEsc)) return;
