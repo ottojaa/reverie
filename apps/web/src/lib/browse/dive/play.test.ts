@@ -161,6 +161,52 @@ describe('stageDive', () => {
         await back;
     });
 
+    it('resolves a run back from the clocks when the browser never reports the end of an animation', async () => {
+        vi.useFakeTimers();
+
+        try {
+            const staged = stageDive(toPages());
+
+            staged.seek(1);
+
+            const done = vi.fn();
+            const back = staged.runBack().then(done);
+
+            // The browser never settles `finished`; the animations' own clocks arrive at the start.
+            animations.forEach((animation) => (animation.currentTime = 0));
+            await vi.advanceTimersByTimeAsync(1000);
+            await back;
+
+            expect(done).toHaveBeenCalled();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('keeps waiting on a dive whose clocks have not reached the end, however long that takes', async () => {
+        vi.useFakeTimers();
+
+        try {
+            const staged = stageDive(toPages());
+
+            staged.seek(0.5);
+
+            const done = vi.fn();
+
+            void staged.play().then(done);
+            await vi.advanceTimersByTimeAsync(5000);
+
+            expect(done).not.toHaveBeenCalled();
+
+            animations.forEach((animation) => animation.finish());
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(done).toHaveBeenCalled();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('restages onto a new page at the same time, still playing', () => {
         const pages = toPages();
         const staged = stageDive(pages);
@@ -183,6 +229,29 @@ describe('stageDive', () => {
         expect(after.every((animation) => animation.play.mock.calls.length === 0)).toBe(true);
         expect(on(live)).toHaveLength(2);
         expect(on(pages.arriving).every((animation) => before.includes(animation))).toBe(true);
+    });
+
+    it('does not start a dive again that had already reached its end when the live page takes over', () => {
+        const staged = stageDive(toPages());
+
+        staged.play();
+        // The dive ran to its end on the preview while the live page was not ready.
+        animations.forEach((animation) => (animation.currentTime = 260));
+
+        const before = animations.length;
+
+        staged.restage(document.createElement('div'));
+
+        const after = animations.slice(before);
+
+        after.forEach((animation) => (animation.finish = vi.fn(animation.finish)));
+        staged.play();
+
+        expect(after).toHaveLength(4);
+        expect(after.every((animation) => animation.currentTime === 260)).toBe(true);
+        // `play()` on an animation at its end would take it back to the start and play the whole dive again.
+        expect(after.every((animation) => animation.play.mock.calls.length === 0)).toBe(true);
+        expect(after.every((animation) => vi.mocked(animation.finish).mock.calls.length === 1)).toBe(true);
     });
 
     it('restages paused when it was held, and keeps a run back going backwards', () => {

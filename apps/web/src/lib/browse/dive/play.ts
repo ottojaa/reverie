@@ -5,6 +5,8 @@ import { currentSettings } from './settings.js';
 import { STYLES } from './styles/index.js';
 import { swap } from './styles/swap.js';
 import type { DivePages, DiveScene, DiveStyle, Point, Rect } from './styles/style.js';
+import { waitUpTo } from './wait.js';
+import { hasReachedEnd, startOrFinish, toTimeLeft } from './finish.js';
 
 export type { DivePages, DiveWay } from './styles/style.js';
 
@@ -196,13 +198,20 @@ export function stageDive(pages: DivePages, settings: DiveSettings = currentSett
     let frame = 0;
 
     // Resolves when the animations in `pick()` have finished or been cancelled; a restage swaps them, and then it waits for the new ones.
+    // Chromium sometimes never settles `finished` for an animation played backwards to its start (one with a delay and
+    // `fill: both`) although its clock is long past it, which would leave a run back's copies up for good: so when the
+    // time they have left is gone, the clocks are looked at too.
     const settled = async (pick: () => Animation[]): Promise<void> => {
         for (;;) {
             const current = rig;
+            const animations = pick();
+            const reported = await waitUpTo(Promise.all(animations.map((animation) => animation.finished)), toTimeLeft(animations));
 
-            await Promise.all(pick().map((animation) => animation.finished)).catch(() => undefined);
+            if (isEnded) return;
 
-            if (isEnded || current === rig) return;
+            if (current !== rig) continue;
+
+            if (reported !== undefined || animations.every(hasReachedEnd)) return;
         }
     };
 
@@ -222,7 +231,7 @@ export function stageDive(pages: DivePages, settings: DiveSettings = currentSett
 
             isRunning = true;
 
-            for (const animation of rig.animations) animation.play();
+            for (const animation of rig.animations) startOrFinish(animation);
 
             return settled(() => rig.animations);
         },
