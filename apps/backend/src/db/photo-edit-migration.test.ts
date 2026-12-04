@@ -27,6 +27,17 @@ describeDb('migration 037 (photo edit)', () => {
         await database?.close();
     });
 
+    /** A moment long before any test runs, so a later `updated_at` is certain to differ from it. */
+    const LONG_AGO = new Date('2020-01-01T00:00:00.000Z');
+
+    /** Writes `updated_at` itself: the trigger that sets it to now stays quiet inside a transaction that asks for that. */
+    async function backdate(id: string): Promise<void> {
+        await database.db.transaction().execute(async (trx) => {
+            await sql`SELECT set_config('reverie.keep_updated_at', 'on', true)`.execute(trx);
+            await trx.updateTable('documents').set({ updated_at: LONG_AGO }).where('id', '=', id).execute();
+        });
+    }
+
     const editColumns = {
         original_file_path: '/files/original.jpg',
         original_file_hash: 'a'.repeat(64),
@@ -64,7 +75,11 @@ describeDb('migration 037 (photo edit)', () => {
             .where('id', '=', id)
             .execute();
 
+        await backdate(id);
+
         const before = await database.db.selectFrom('documents').select('updated_at').where('id', '=', id).executeTakeFirstOrThrow();
+
+        expect(before.updated_at).toEqual(LONG_AGO);
 
         await run(down);
 
@@ -81,7 +96,7 @@ describeDb('migration 037 (photo edit)', () => {
             thumbnail_status: 'failed',
         });
         expect(Number(row['size_bytes'])).toBe(4000);
-        expect(row['updated_at'] as Date).not.toEqual(before.updated_at);
+        expect((row['updated_at'] as Date).getTime()).toBeGreaterThan(LONG_AGO.getTime());
         expect(Object.keys(row).filter((column) => [...Object.keys(editColumns)].includes(column))).toEqual([]);
 
         await run(up);

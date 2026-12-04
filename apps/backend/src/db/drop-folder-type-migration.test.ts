@@ -1,5 +1,5 @@
 import { Migrator, sql, type Kysely } from 'kysely';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { createTestDatabase, migrationProvider, type TestDatabase } from '../testing/test-database';
 import { describeDb } from '../testing/tool-world';
 
@@ -10,7 +10,7 @@ describeDb('migration 029 (folder type dropped)', () => {
     let database: TestDatabase;
     let migrator: Migrator;
     let userId: string;
-    const ids: Record<string, string> = {};
+    let ids: Record<string, string> = {};
 
     /** Written without a type, as the servers on both sides of this migration write. */
     async function folder(name: string, parent?: string): Promise<void> {
@@ -65,11 +65,18 @@ describeDb('migration 029 (folder type dropped)', () => {
         `.execute(database.db);
 
         userId = rows[0]!.id;
+    }, 60_000);
+    // Every test starts from the same place: just before 029, holding the same four folders, whatever ran before it.
+    beforeEach(async () => {
+        await sql`DELETE FROM folders`.execute(database.db);
+        await migrateTo(BEFORE);
+
+        ids = {};
         await folder('top');
         await folder('middle', 'top');
         await folder('bottom', 'middle');
         await folder('alone');
-    }, 60_000);
+    });
     afterAll(async () => {
         await database.close();
     });
@@ -86,6 +93,8 @@ describeDb('migration 029 (folder type dropped)', () => {
     });
 
     it('goes down, giving every folder the type its place implies', async () => {
+        await migrateTo(AFTER);
+
         const before = await fetchRows();
 
         await migrateTo(BEFORE);
@@ -96,6 +105,8 @@ describeDb('migration 029 (folder type dropped)', () => {
     });
 
     it('goes up again, still taking new folders', async () => {
+        await migrateTo(AFTER);
+        await migrateTo(BEFORE);
         await migrateTo(AFTER);
 
         expect(await fetchColumn()).toBeUndefined();

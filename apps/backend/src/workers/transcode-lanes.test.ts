@@ -28,6 +28,7 @@ import { closeAllQueues } from '../queues';
 import { dbProxy } from '../testing/db-proxy.js';
 import type { QueueEnv } from '../testing/queue-env.js';
 import { seedDocument, seedUser } from '../testing/seed.js';
+import { waitUntil } from '../testing/wait-until.js';
 import { createTestDatabase, type TestDatabase } from '../testing/test-database.js';
 import { describeDb } from '../testing/tool-world.js';
 import { createFfmpegRunner } from '../transcode/ffmpeg-run';
@@ -70,7 +71,7 @@ describeDb('transcode lanes', () => {
         (await db.selectFrom('processing_jobs').select('status').where('target_id', '=', documentId).executeTakeFirstOrThrow()).status;
 
     const waitForStatus = (documentId: string, status: string) =>
-        vi.waitFor(async () => expect(await jobStatus(documentId)).toBe(status), { timeout: 15_000, interval: 50 });
+        waitUntil(async () => expect(await jobStatus(documentId)).toBe(status));
 
     it('encodes a normal video while a background encode is still running', async () => {
         const background = await seedVideo('camera-roll.mp4', 'background');

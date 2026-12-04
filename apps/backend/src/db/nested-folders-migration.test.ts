@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { Migrator, sql, type Kysely, type Migration, type MigrationProvider } from 'kysely';
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { createTestDatabase, type TestDatabase } from '../testing/test-database';
 import { describeDb } from '../testing/tool-world';
 
@@ -44,8 +44,8 @@ describeDb('migration 027 (nested folders)', () => {
     let database: TestDatabase;
     let migrator: Migrator;
     let userId: string;
-    const logged: string[] = [];
-    const ids: Record<string, string> = {};
+    let logged: string[] = [];
+    let ids: Record<string, string> = {};
     let foldersBefore: FolderRow[];
     let placementBefore: unknown[];
 
@@ -119,6 +119,19 @@ describeDb('migration 027 (nested folders)', () => {
         `.execute(database.db);
 
         userId = rows[0]!.id;
+    }, 60_000);
+    // Every test gets the migration freshly run over the same rows, whatever ran before it: the tables are emptied,
+    // the database steps back to just before 027, the odd rows are written, then 027 runs with its output caught.
+    beforeEach(async () => {
+        await sql`DELETE FROM documents`.execute(database.db);
+        await sql`DELETE FROM folders`.execute(database.db);
+
+        const down = await migrator.migrateTo(BEFORE);
+
+        if (down.error) throw down.error;
+
+        logged = [];
+        ids = {};
         await seed();
         foldersBefore = await fetchFolders();
         placementBefore = await fetchPlacement();
@@ -129,7 +142,7 @@ describeDb('migration 027 (nested folders)', () => {
         log.mockRestore();
 
         if (error) throw error;
-    }, 60_000);
+    });
     afterAll(async () => {
         await database.close();
     });
@@ -203,6 +216,8 @@ describeDb('migration 027 (nested folders)', () => {
 
     it('goes down to a plain path index when a live folder under a trashed one repeats a path', async () => {
         await folder('rebornChild', 'Kept', { parent: 'reborn', path: '/Gone/Kept' });
+
+        logged = [];
 
         const log = vi.spyOn(console, 'log').mockImplementation((line: string) => void logged.push(line));
         const { error } = await migrator.migrateTo(BEFORE);

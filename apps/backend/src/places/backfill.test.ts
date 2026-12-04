@@ -129,7 +129,7 @@ describeDb('the place backfill', () => {
         vi.resetModules();
         vi.stubEnv('PLACES_DATA_PATH', '');
 
-        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         const fresh = await import('./backfill.js');
 
         expect(await fresh.backfillPlaces(db, null, async () => {})).toBe(0);
