@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mount, press, settle } from '../testing/render';
+import { mount, press, waitFor } from '../testing/render';
 import { DocumentPage } from './Document';
 
 const stepping = vi.hoisted(() => ({ position: 2, total: 5, hasPrevious: true, hasNext: true, step: vi.fn() }));
@@ -39,7 +39,8 @@ const arrows = () => [...document.body.querySelectorAll('button[aria-label="Prev
 
 async function openPage() {
     view = mount(createElement(DocumentPage));
-    await settle(10);
+    // The page has drawn once its toolbar is there; the arrows come with it or not at all.
+    await waitFor(() => expect(document.querySelector('[data-testid="toggle-edit"]')).not.toBeNull());
 }
 
 describe('the step arrows on the document page', () => {
