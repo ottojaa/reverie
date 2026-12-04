@@ -32,6 +32,26 @@ function createBoxes(geometry: ClipGeometry): { clip: HTMLElement; box: HTMLElem
     return { clip, box };
 }
 
+/** The element in `copy` (a deep clone of `original`) that sits where `element` sits in `original`; null when `element` is not inside it. */
+function toCorresponding(original: HTMLElement, copy: HTMLElement, element: HTMLElement): HTMLElement | null {
+    const path: number[] = [];
+
+    for (let node: HTMLElement = element; node !== original; ) {
+        const parent = node.parentElement;
+
+        if (!parent) return null;
+
+        path.unshift(Array.prototype.indexOf.call(parent.children, node));
+        node = parent;
+    }
+
+    let found: Element | undefined = copy;
+
+    for (const index of path) found = found?.children[index];
+
+    return found instanceof HTMLElement ? found : null;
+}
+
 /**
  * Draws the page a push leads to, ahead of the navigation, for the dive controller (which only knows `showPreview` and
  * `hidePreview`). The page is rendered into an inert box laid over the visible area under the old page's header, with
@@ -65,6 +85,27 @@ export function DivePreview() {
                     setShown(null);
 
                     return null;
+                },
+                freeze() {
+                    const drawn = current.current;
+                    const element = content.current;
+
+                    if (!drawn || !element) return null;
+
+                    // The copy is the same boxes with the same inline styles, so it looks as the tree did; it is cut loose from React.
+                    const clip = drawn.clip.cloneNode(true) as HTMLElement;
+                    const still = toCorresponding(drawn.clip, clip, element);
+
+                    if (!still) return null;
+
+                    document.body.append(clip);
+                    drawn.clip.remove();
+                    current.current = { ...drawn, clip };
+                    content.current = still;
+                    // Unmounted now, in this call, not at the next scheduled render: that render is what the navigation would otherwise share its turn with.
+                    flushSync(() => setShown(null));
+
+                    return still;
                 },
                 hide() {
                     // Out of the document at once (this can run inside a commit); the tree unmounts right after.

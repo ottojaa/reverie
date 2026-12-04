@@ -2,7 +2,7 @@ import { createCatchUp, type CatchUp } from './catchUp.js';
 import { findScroller, freezePage } from './freeze.js';
 import { holdLive, holdWithPreview, toPlaceholder, type HoldTarget, type Session } from './hold.js';
 import { stageDive, type DiveWay } from './play.js';
-import { hidePreview } from './previewHost.js';
+import { freezePreview, hidePreview } from './previewHost.js';
 import { followsPush } from './settings.js';
 
 export type { HoldTarget } from './hold.js';
@@ -237,12 +237,24 @@ export function commitDive(go: () => void): void {
     current.unblock?.();
     current.unblock = undefined;
 
-    if (current.hasPreview) void current.staged.play();
+    if (current.hasPreview) goOnOnStillPreview(current);
     else freezeLivePage(current);
 
     current.guard = setTimeout(endDive, ARMED_GUARD_MS);
     markOwnNavigation();
     go();
+}
+
+/**
+ * The dive goes on from where it was, on a still copy of the preview: the preview's own tree would re-render several times
+ * while the navigation mounts the real page, in the same turns, and nothing about it changes any more.
+ */
+function goOnOnStillPreview(current: Session): void {
+    const still = freezePreview();
+
+    if (still) current.staged.restage(still);
+
+    void current.staged.play();
 }
 
 /** The live page that was moving is replaced by a still copy of it, and the dive goes on from where it was. */

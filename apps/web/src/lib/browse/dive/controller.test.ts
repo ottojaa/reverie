@@ -15,7 +15,7 @@ interface FakeAnimation {
 type Controller = typeof import('./controller.js');
 
 /** What the preview host is told to show, and whether it can (a page that is not cached has nothing to show). */
-const host = { canShow: true, shown: 0 };
+const host: { canShow: boolean; shown: number; stillContent: HTMLElement | null } = { canShow: true, shown: 0, stillContent: null };
 
 const ARMED_GUARD_MS = 500;
 
@@ -92,6 +92,20 @@ async function setup(): Promise<{ controller: Controller; oldPage: HTMLElement }
 
             return content;
         },
+        freeze() {
+            const drawn = previews()[0];
+
+            if (!drawn) return null;
+
+            // A still copy in the same place, as the real host makes one.
+            const still = drawn.cloneNode(true) as HTMLElement;
+
+            drawn.remove();
+            document.body.append(still);
+            host.stillContent = still.firstElementChild as HTMLElement;
+
+            return host.stillContent;
+        },
         hide: () => previews().forEach((preview) => preview.remove()),
     });
     controller.registerPage(oldPage);
@@ -105,6 +119,7 @@ beforeEach(() => {
     animated = [];
     host.canShow = true;
     host.shown = 0;
+    host.stillContent = null;
     finishAll = () => undefined;
     scroller = document.createElement('div');
     scroller.id = SCROLLER_ID;
@@ -281,6 +296,16 @@ describe('a push with a preview puts everything away', () => {
         expect(controller.isArmed()).toBe(false);
     });
 
+    it('swaps the preview for a still copy before the navigation starts, and the dive goes on on the copy', async () => {
+        const { controller } = await push();
+        let stillAtNavigation: HTMLElement | null = null;
+
+        controller.commitDive(() => (stillAtNavigation = host.stillContent));
+
+        expect(stillAtNavigation).not.toBeNull();
+        expect(previews()).toHaveLength(1);
+        expect(animated).toContain(host.stillContent);
+    });
     it('hands over to the live page when it mounts: the preview is gone at once, the copy when the dive ends', async () => {
         const { controller, oldPage } = await push();
         const go = vi.fn();
