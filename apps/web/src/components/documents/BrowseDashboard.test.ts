@@ -15,11 +15,15 @@ vi.mock('@/lib/api', () => ({
     useDocuments: () => idle,
     useDocumentSummary: () => idle,
 }));
-vi.mock('./BrowseFrame', () => ({
-    BrowseFrame: ({ children }: { children?: unknown }) => children,
-    LoadFailedBanner: () => null,
-    SKELETON_DELAY_MS: 0,
-}));
+vi.mock('./BrowseFrame', async () => {
+    const { createElement, Fragment } = await import('react');
+
+    return {
+        BrowseFrame: ({ header, children }: { header?: unknown; children?: unknown }) => createElement(Fragment, null, header as never, children as never),
+        LoadFailedBanner: () => null,
+        SKELETON_DELAY_MS: 0,
+    };
+});
 vi.mock('./BrowseHeader', async (importOriginal) => ({ ...(await importOriginal<typeof import('./BrowseHeader')>()), FolderActions: () => null }));
 vi.mock('@/components/folders/LockedFolderNotice', () => ({ LockedFolderNotice: () => null }));
 

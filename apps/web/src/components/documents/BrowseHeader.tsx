@@ -76,13 +76,7 @@ export function EditFolderButton({ section }: { section: FolderWithChildren }) {
     return (
         <Tooltip>
             <TooltipTrigger asChild>
-                <Button
-                    variant="outline"
-                    size="icon-sm"
-                    aria-label="Edit folder"
-                    className="size-[30px] text-muted-foreground"
-                    onClick={() => openEdit(section)}
-                >
+                <Button variant="outline" size="icon-xs" aria-label="Edit folder" className="text-muted-foreground" onClick={() => openEdit(section)}>
                     <Pencil className="size-4" />
                 </Button>
             </TooltipTrigger>

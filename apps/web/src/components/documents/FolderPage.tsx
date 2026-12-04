@@ -82,27 +82,31 @@ export function FolderPage({ sectionId, kind }: FolderPageProps) {
     };
 
     return (
-        <BrowseFrame documents={documents} paging={toDocumentPaging({ hasNextPage, fetchNextPage })}>
-            <BrowseHeader
-                section={section}
-                title={isLibrary ? 'All Documents' : undefined}
-                isLocked={isLocked}
-                keepControlsBeside
-                titleAction={section && <EditFolderButton section={section} />}
-                titleRef={titleRef}
-                subtitle={toPageSubtitle({ section, isLocked, summary: summary.data })}
-            >
-                {/* Leftmost of the right-aligned group, so its coming and going moves nothing. */}
-                {sectionId && <FolderProcessingBadge folderId={sectionId} visible={!isLoading} />}
-                {!isLocked && (
-                    <>
-                        <KindFilter kind={kind} summary={summary.data} onChange={handleFilterChange} />
-                        {zoom && <ZoomSlider zoom={zoom} />}
-                        <BrowseLayoutSwitch layout={layout} layouts={layoutsFor(kind)} onChange={handleLayoutChange} />
-                    </>
-                )}
-            </BrowseHeader>
-
+        <BrowseFrame
+            documents={documents}
+            paging={toDocumentPaging({ hasNextPage, fetchNextPage })}
+            header={
+                <BrowseHeader
+                    section={section}
+                    title={isLibrary ? 'All Documents' : undefined}
+                    isLocked={isLocked}
+                    keepControlsBeside
+                    titleAction={section && <EditFolderButton section={section} />}
+                    titleRef={titleRef}
+                    subtitle={toPageSubtitle({ section, isLocked, summary: summary.data })}
+                >
+                    {/* Leftmost of the right-aligned group, so its coming and going moves nothing. */}
+                    {sectionId && <FolderProcessingBadge folderId={sectionId} visible={!isLoading} />}
+                    {!isLocked && (
+                        <>
+                            <KindFilter kind={kind} summary={summary.data} onChange={handleFilterChange} />
+                            {zoom && <ZoomSlider zoom={zoom} />}
+                            <BrowseLayoutSwitch layout={layout} layouts={layoutsFor(kind)} onChange={handleLayoutChange} />
+                        </>
+                    )}
+                </BrowseHeader>
+            }
+        >
             {isLocked && <LockedFolderNotice onUnlock={unlock} />}
 
             {error && !isLocked && <LoadFailedBanner />}

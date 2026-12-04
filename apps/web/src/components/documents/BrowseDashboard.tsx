@@ -42,11 +42,15 @@ export function BrowseDashboard({ sectionId }: BrowseDashboardProps) {
     const folderSubtitle = section && !section.locked && !isLocked ? toFolderSubtitle(section) : null;
 
     return (
-        <BrowseFrame documents={documents} paging={toDocumentPaging(recent)}>
-            <BrowseHeader section={section} isLocked={isLocked} subtitle={sectionId ? folderSubtitle : librarySubtitle}>
-                {sectionId && <FolderActions section={section} folderId={sectionId} isLoading={recent.isLoading} />}
-            </BrowseHeader>
-
+        <BrowseFrame
+            documents={documents}
+            paging={toDocumentPaging(recent)}
+            header={
+                <BrowseHeader section={section} isLocked={isLocked} subtitle={sectionId ? folderSubtitle : librarySubtitle}>
+                    {sectionId && <FolderActions section={section} folderId={sectionId} isLoading={recent.isLoading} />}
+                </BrowseHeader>
+            }
+        >
             {isLocked && <LockedFolderNotice onUnlock={unlock} />}
 
             {recent.error && !isLocked && <LoadFailedBanner />}
