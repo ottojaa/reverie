@@ -1,4 +1,4 @@
-import { toDuration, type DiveSettings } from '../settings.js';
+import { toDuration, type DiveSettings } from '../defaults.js';
 import { centreOf, type DiveScene, type DiveStyle } from './style.js';
 
 /** Keeps a percentage a share of the time. */

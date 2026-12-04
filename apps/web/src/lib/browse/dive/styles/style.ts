@@ -1,4 +1,4 @@
-import type { DiveSettings } from '../settings.js';
+import type { DiveSettings } from '../defaults.js';
 
 /** 'in' goes into a folder, 'up' comes out of one. */
 export type DiveWay = 'in' | 'up';
@@ -49,10 +49,17 @@ export interface DiveScene extends DivePages {
 }
 
 export interface DiveStyle {
-    /** Which page is drawn over the other; the leaving one when left out. */
-    front?: 'leaving' | 'arriving';
-    /** Needs the tile: with none on screen `swap` plays instead. */
-    anchored?: boolean;
+    /**
+     * Which page is drawn over the other: the leaving one when left out (as `swap` has it), or the child page, whichever
+     * way the dive goes, which is how the tuner draws it: going in the arriving page is raised over the copy of the old one.
+     */
+    front?: 'leaving' | 'child';
+    /**
+     * What a push's progress is a share of. 'time' (the default): the clock, as `swap` and `through` have it, whose
+     * percentages are of the time. 'move': the eased move of the lead animation, so equal pushes look like equal steps
+     * whatever the curve (a soft landing covers most of its distance early).
+     */
+    seekBy?: 'time' | 'move';
     /** The animations, paused by the caller at the first frame. `lead` is the one whose time is the dive's (the first when left out). */
     build(scene: DiveScene, settings: DiveSettings): { animations: Animation[]; lead?: Animation };
 }

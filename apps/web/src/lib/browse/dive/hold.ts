@@ -1,3 +1,4 @@
+import type { DiveSettings } from './defaults.js';
 import { blockHiddenPage } from './hiddenPage.js';
 import { findScroller, freezePage, toClipGeometry, type Ghost } from './freeze.js';
 import { stageDive, type DiveWay, type StagedDive } from './play.js';
@@ -17,6 +18,8 @@ import { showPreview, type PreviewTarget } from './previewHost.js';
 export interface Session {
     way: DiveWay;
     folderId: string | undefined;
+    /** What the dive plays: read once when it began, so a change in the panel never reaches a dive that is under way. */
+    settings: DiveSettings;
     /** The live page the dive started from. */
     from: HTMLElement;
     ghost: Ghost | undefined;
@@ -30,12 +33,16 @@ export interface Session {
     /** Where the parent page is left, going up under a preview: the live scroller is put there when the dive lands. */
     scrollTop: number | undefined;
     unblock: (() => void) | undefined;
+    /** The live page is waiting to take over from its preview: puts it back and stops waiting. */
+    cancelHandOver?: (() => void) | undefined;
     guard: ReturnType<typeof setTimeout> | undefined;
     frame: number;
 }
 
 /** What a push needs to know about the page it is heading to. */
 export interface HoldTarget {
+    /** The settings this push plays. */
+    settings: DiveSettings;
     /** The folder gone into, or come out of: its tile is the origin when the settings say so. */
     folderId?: string | undefined;
     /** The page to show under the push; none (not cached, locked, an error) moves the live page alone, as always. */
@@ -68,9 +75,10 @@ export function holdWithPreview(way: DiveWay, from: HTMLElement, target: HoldTar
     return {
         way,
         folderId: target.folderId,
+        settings: target.settings,
         from,
         ghost,
-        staged: stageDive({ way, leaving: ghost.box, arriving: content, folderId: target.folderId }),
+        staged: stageDive({ way, leaving: ghost.box, arriving: content, folderId: target.folderId }, target.settings),
         phase: 'held',
         progress: 0,
         hidden: { element: from, property: 'opacity' },
@@ -87,9 +95,10 @@ export function holdLive(way: DiveWay, from: HTMLElement, target: HoldTarget): S
     return {
         way,
         folderId: target.folderId,
+        settings: target.settings,
         from,
         ghost: undefined,
-        staged: stageDive({ way, leaving: from, arriving: toPlaceholder(), folderId: target.folderId }),
+        staged: stageDive({ way, leaving: from, arriving: toPlaceholder(), folderId: target.folderId }, target.settings),
         phase: 'held',
         progress: 0,
         hidden: undefined,

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_SETTINGS } from './settings.js';
 import { SCROLLER_ID } from './freeze.js';
+import { READY_TIMEOUT_MS } from './handOver.js';
 
 /** What the controller reads of an `Animation`, with the calls it makes to put one away. */
 interface FakeAnimation {
@@ -10,6 +12,7 @@ interface FakeAnimation {
     pause: () => void;
     play: () => void;
     cancel: () => void;
+    effect: { getComputedTiming: () => { endTime: number; progress: number } };
 }
 
 type Controller = typeof import('./controller.js');
@@ -35,7 +38,17 @@ function toFakeAnimation(): FakeAnimation {
         };
     });
 
-    return { currentTime: 0, playbackRate: 1, finished, pause: vi.fn(), play: vi.fn(), cancel: vi.fn() };
+    const animation: FakeAnimation = {
+        currentTime: 0,
+        playbackRate: 1,
+        finished,
+        pause: vi.fn(),
+        play: vi.fn(),
+        cancel: vi.fn(),
+        effect: { getComputedTiming: () => ({ endTime: 260, progress: Math.min(1, Math.max(0, animation.currentTime / 260)) }) },
+    };
+
+    return animation;
 }
 
 function addPage(label: string): HTMLElement {
@@ -153,7 +166,7 @@ describe('the dive controller puts everything away', () => {
         const { controller } = await setup();
         const go = vi.fn();
 
-        expect(controller.startDive('in', go)).toBe(true);
+        expect(controller.startDive('in', go, undefined, DEFAULT_SETTINGS)).toBe(true);
         expect(ghosts()).toHaveLength(1);
 
         const newPage = addPage('new');
@@ -202,7 +215,7 @@ describe('the dive controller puts everything away', () => {
         const router = () => controller.noteNavigation(false);
 
         // The router announces the dive's own navigation from inside `go`.
-        controller.startDive('in', router);
+        controller.startDive('in', router, undefined, DEFAULT_SETTINGS);
 
         expect(ghosts()).toHaveLength(1);
 
@@ -221,7 +234,7 @@ describe('the dive never touches the page header', () => {
         const { header, content } = addPageWithHeader('old');
 
         controller.registerPage(content);
-        expect(controller.holdDive('in')).toBe(true);
+        expect(controller.holdDive('in', { settings: DEFAULT_SETTINGS })).toBe(true);
         controller.seekDive(0.5);
         controller.commitDive(vi.fn());
 
@@ -247,7 +260,7 @@ describe('a push with a preview puts everything away', () => {
     const push = async () => {
         const { controller, oldPage } = await setup();
 
-        expect(controller.holdDive('in', { preview: { kind: 'dashboard', scrollTop: 0 } })).toBe(true);
+        expect(controller.holdDive('in', { settings: DEFAULT_SETTINGS, preview: { kind: 'dashboard', scrollTop: 0 } })).toBe(true);
         controller.seekDive(0.5);
 
         return { controller, oldPage };
@@ -306,7 +319,7 @@ describe('a push with a preview puts everything away', () => {
         expect(previews()).toHaveLength(1);
         expect(animated).toContain(host.stillContent);
     });
-    it('hands over to the live page when it mounts: the preview is gone at once, the copy when the dive ends', async () => {
+    it('hands over to the live page when it mounts and its pictures are there: the preview goes, the copy when the dive ends', async () => {
         const { controller, oldPage } = await push();
         const go = vi.fn();
 
@@ -315,6 +328,7 @@ describe('a push with a preview puts everything away', () => {
         expect(previews()).toHaveLength(1);
 
         controller.registerPage(addPage('new'));
+        await vi.advanceTimersByTimeAsync(0);
 
         expect(previews()).toHaveLength(0);
         expect(ghosts()).toHaveLength(1);
@@ -325,6 +339,102 @@ describe('a push with a preview puts everything away', () => {
         expect(ghosts()).toHaveLength(0);
         expect(oldPage.style.opacity).toBe('');
         expect(controller.isArmed()).toBe(false);
+    });
+
+    describe('while the live page waits for its pictures', () => {
+        /** A page with a loading placeholder in the visible area (jsdom has no layout, so the boxes are given). */
+        const mountLoading = (controller: Controller) => {
+            const area = { left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 } as DOMRect;
+            const live = addPage('new');
+            const placeholder = document.createElement('div');
+
+            placeholder.className = 'animate-pulse';
+            live.append(placeholder);
+            Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 800 });
+            Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 600 });
+            scroller.getBoundingClientRect = () => area;
+            placeholder.getBoundingClientRect = () => area;
+            controller.registerPage(live);
+
+            return { live, placeholder };
+        };
+
+        it('keeps the preview, and the live page transparent and out of reach, until the placeholders are gone', async () => {
+            const { controller } = await push();
+
+            controller.commitDive(vi.fn());
+
+            const { live, placeholder } = mountLoading(controller);
+
+            await vi.advanceTimersByTimeAsync(100);
+
+            expect(previews()).toHaveLength(1);
+            expect(live.style.opacity).toBe('0');
+            expect(live.style.pointerEvents).toBe('none');
+
+            placeholder.remove();
+            await vi.advanceTimersByTimeAsync(50);
+
+            expect(previews()).toHaveLength(0);
+            expect(live.style.opacity).toBe('');
+            expect(live.style.pointerEvents).toBe('');
+        });
+
+        it('hands over anyway after the cap, so a picture that never loads cannot hold the dive', async () => {
+            const { controller } = await push();
+
+            controller.commitDive(vi.fn());
+
+            const mark = vi.spyOn(performance, 'mark');
+            const { live } = mountLoading(controller);
+
+            await vi.advanceTimersByTimeAsync(READY_TIMEOUT_MS + 20);
+
+            expect(previews()).toHaveLength(0);
+            expect(live.style.opacity).toBe('');
+            expect(mark).toHaveBeenCalledWith('dive:hand-over:timeout');
+        });
+
+        it('keeps the copy at the last frame when the dive ends first: only the pictures or the cap end the wait', async () => {
+            const { controller } = await push();
+
+            controller.commitDive(vi.fn());
+
+            const { placeholder } = mountLoading(controller);
+
+            finishAll();
+            await vi.advanceTimersByTimeAsync(100);
+
+            expect(ghosts()).toHaveLength(1);
+            expect(previews()).toHaveLength(1);
+
+            placeholder.remove();
+            await vi.advanceTimersByTimeAsync(50);
+
+            expect(previews()).toHaveLength(0);
+            expect(ghosts()).toHaveLength(1);
+
+            // The dive restaged on the live page is already at its end, so it finishes at once.
+            finishAll();
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(ghosts()).toHaveLength(0);
+        });
+
+        it('puts the live page back when something ends the dive during the wait', async () => {
+            const { controller } = await push();
+
+            controller.commitDive(vi.fn());
+
+            const { live } = mountLoading(controller);
+
+            controller.endDive();
+
+            expect(live.style.opacity).toBe('');
+            expect(live.style.pointerEvents).toBe('');
+            expect(previews()).toHaveLength(0);
+            expect(ghosts()).toHaveLength(0);
+        });
     });
 
     it('leaves nothing behind when something else ends the dive mid-push', async () => {
@@ -361,7 +471,7 @@ describe('a push with a preview puts everything away', () => {
 
         const { controller, oldPage } = await setup();
 
-        expect(controller.holdDive('in', { preview: { kind: 'dashboard', scrollTop: 0 } })).toBe(true);
+        expect(controller.holdDive('in', { settings: DEFAULT_SETTINGS, preview: { kind: 'dashboard', scrollTop: 0 } })).toBe(true);
         expect(host.shown).toBe(0);
         expect(previews()).toHaveLength(0);
         expect(ghosts()).toHaveLength(0);
