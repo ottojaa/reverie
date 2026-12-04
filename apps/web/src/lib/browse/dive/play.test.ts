@@ -96,6 +96,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    document.body.replaceChildren();
     Reflect.deleteProperty(Element.prototype, 'animate');
     Reflect.deleteProperty(document, 'timeline');
     vi.unstubAllGlobals();
@@ -329,10 +330,6 @@ describe('a style anchored to the folder, on pages that are still drawing', () =
 });
 
 describe('a push going up while the page it is going to is still drawing its tiles', () => {
-    function place(element: Element, left: number, top: number, width: number, height: number): void {
-        element.getBoundingClientRect = () => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) });
-    }
-
     it('does not move the dive until the tile is there, so it plays the style it was meant to and does not step', () => {
         const frames: FrameCallback[] = [];
 
@@ -631,11 +628,11 @@ describe('a style that adds elements and styles to the arriving page', () => {
     });
 });
 
-describe('where the tile and the cards are looked at', () => {
-    function place(element: Element, left: number, top: number, width: number, height: number): void {
-        element.getBoundingClientRect = () => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) });
-    }
+function place(element: Element, left: number, top: number, width: number, height: number): void {
+    element.getBoundingClientRect = () => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) });
+}
 
+describe('where the tile and the cards are looked at', () => {
     /** A card whose picture is 100 px wide at rest and half of that while its page's content has a dive animation on it (as a scaled page does). */
     function toScaledCard(content: HTMLElement): HTMLElement {
         const picture = document.createElement('div');
@@ -705,5 +702,72 @@ describe('where the tile and the cards are looked at', () => {
         // The newest flights are the ones the dive now plays; each is built from a look at the page with nothing of the dive on it.
         expect(finalWidths.length).toBeGreaterThan(0);
         expect(finalWidths.every((width) => width === '100px')).toBe(true);
+    });
+});
+
+describe('an anchored dive with pictures in the air', () => {
+    /** A parent page with the folder's tile (one picture), and a live page with the card that shows the same document. */
+    function toPagesWithPictures() {
+        const parent = document.createElement('div');
+        const tile = document.createElement('a');
+        const pictures = document.createElement('div');
+        const cell = document.createElement('div');
+        const live = document.createElement('div');
+        const content = document.createElement('div');
+        const card = document.createElement('div');
+        const cardPicture = document.createElement('div');
+
+        tile.setAttribute('data-folder-id', 'f1');
+        pictures.setAttribute('data-tile-pictures', '');
+        cell.setAttribute('data-picture-of', 'd1');
+        pictures.append(cell);
+        tile.append(pictures);
+        parent.append(tile);
+        content.setAttribute('data-page-content', '');
+        card.setAttribute('data-document-card', '');
+        cardPicture.setAttribute('data-picture-of', 'd1');
+        card.append(cardPicture);
+        content.append(card);
+        live.append(content);
+        document.body.append(parent, live);
+
+        place(document.documentElement, 0, 0, 1400, 900);
+        place(tile, 100, 200, 160, 220);
+        place(pictures, 100, 200, 160, 100);
+        place(cell, 100, 200, 80, 60);
+        place(live, 0, 0, 1400, 900);
+        place(card, 400, 300, 200, 220);
+        place(cardPicture, 400, 300, 200, 150);
+
+        return { parent, live, cell, cardPicture };
+    }
+
+    it('leaves no stage, copy, hidden picture or inline style behind when it ends, and ends once however often it is told to', () => {
+        const frames: FrameCallback[] = [];
+
+        vi.stubGlobal('requestAnimationFrame', (frame: FrameCallback) => frames.push(frame));
+
+        const { parent, live, cell, cardPicture } = toPagesWithPictures();
+        const parentBefore = parent.outerHTML;
+        const staged = stageDive({ way: 'in', leaving: parent, arriving: live, folderId: 'f1' }, toPresetSettings(PRESETS[2]!, 1));
+
+        frames.splice(0).forEach((frame) => frame(0));
+
+        const ids = animations.map((animation) => animation.id);
+
+        expect(ids).toContain('dive:open:fly-0');
+        expect(document.querySelectorAll('[data-dive-stage]')).toHaveLength(1);
+        expect(cell.style.visibility).toBe('hidden');
+        expect(cardPicture.style.visibility).toBe('hidden');
+
+        staged.end();
+        staged.end();
+
+        expect(document.querySelectorAll('[data-dive-stage]')).toHaveLength(0);
+        expect(cell.style.visibility).toBe('');
+        expect(cardPicture.style.visibility).toBe('');
+        expect(live.hasAttribute('style')).toBe(false);
+        expect(parent.outerHTML).toBe(parentBefore);
+        expect(document.body.children).toHaveLength(2);
     });
 });
