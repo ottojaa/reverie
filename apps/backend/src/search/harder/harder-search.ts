@@ -104,5 +104,5 @@ export async function searchHarder(request: SearchHarderRequest, userId: string)
     const rewordings = await runInBatches(queries.slice(1), runSearch);
     const results = await fetchHits(userId, mergeSearches(own, rewordings, RESULT_LIMIT), queries, scope);
 
-    return { total: results.length, results, query: parsed, timing_ms: Math.round(performance.now() - startTime) };
+    return { total: results.length, document_total: results.length, results, query: parsed, timing_ms: Math.round(performance.now() - startTime) };
 }

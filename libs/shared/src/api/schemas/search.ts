@@ -267,7 +267,10 @@ export type SearchFacets = z.infer<typeof SearchFacetsSchema>;
 // ============================================================================
 
 export const SearchResponseSchema = z.object({
+    /** Every match, folders included. */
     total: z.number(),
+    /** The documents among them: `total` less the matching folders, which a page of results can hold too. */
+    document_total: z.number(),
     results: z.array(SearchHitSchema),
     facets: SearchFacetsSchema.optional(),
     query: ParsedQuerySchema.optional(), // Parsed query for debugging

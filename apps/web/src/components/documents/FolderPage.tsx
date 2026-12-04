@@ -1,5 +1,6 @@
 import { LockedFolderNotice } from '@/components/folders/LockedFolderNotice';
 import { useDocumentSummary, useInfiniteDocuments } from '@/lib/api';
+import { toInfiniteDocumentsOptions } from '@/lib/api/documents';
 import { toKindSearch, type BrowseKind } from '@/lib/browse/browse-kinds';
 import type { BrowseLayout } from '@/lib/browse/browse-layout';
 import { FOLDER_PAGE_SIZE, shownLayout, layoutsFor, toDocumentKind } from '@/lib/browse/folder-layout';
@@ -13,6 +14,8 @@ import { toPageSubtitle } from '@/lib/folders/subtitle';
 import { useDelayedFlag } from '@/lib/hooks/useDelayedFlag';
 import { useLockedFolderPrompt } from '@/lib/hooks/useLockedFolderPrompt';
 import { useCurrentSection, useSections } from '@/lib/sections';
+import { StepList } from '@/lib/stepping/StepList';
+import type { StepSource } from '@/lib/stepping/sources';
 import { useNavigate } from '@tanstack/react-router';
 import { useMemo, useRef } from 'react';
 import { BrowseFrame, LoadFailedBanner, SKELETON_DELAY_MS } from './BrowseFrame';
@@ -43,11 +46,10 @@ export function FolderPage({ sectionId, kind }: FolderPageProps) {
     const isLibrary = folderId === null;
     const [stored, setLayout] = useBrowseLayout();
     const layout = shownLayout(stored, kind);
-    const { data, error, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteDocuments({
-        folderId,
-        kind: toDocumentKind(kind),
-        limit: FOLDER_PAGE_SIZE,
-    });
+    const listOptions = { folderId, kind: toDocumentKind(kind), limit: FOLDER_PAGE_SIZE };
+    const { data, error, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteDocuments(listOptions);
+    // Documents opened from this page step through this very list (same options, so the same cache entry).
+    const stepSource: StepSource = { kind: 'documents', options: toInfiniteDocumentsOptions(listOptions) };
     const zoom = useZoom(layout);
     const { isLocked, unlock } = useLockedFolderPrompt(error);
     const summary = useDocumentSummary(folderId, !isLocked);
@@ -83,55 +85,57 @@ export function FolderPage({ sectionId, kind }: FolderPageProps) {
 
     return (
         <BrowseFrame documents={documents} paging={toDocumentPaging({ hasNextPage, fetchNextPage })}>
-            <BrowseHeader
-                section={section}
-                title={isLibrary ? 'All Documents' : undefined}
-                isLocked={isLocked}
-                keepControlsBeside
-                titleRef={titleRef}
-                subtitle={toPageSubtitle({ section, isLocked, summary: summary.data })}
-            >
-                {!isLocked && (
-                    <>
-                        <KindFilter kind={kind} summary={summary.data} onChange={handleFilterChange} />
-                        {zoom && <ZoomSlider zoom={zoom} />}
-                        <BrowseLayoutSwitch layout={layout} layouts={layoutsFor(kind)} onChange={handleLayoutChange} />
-                    </>
+            <StepList source={stepSource}>
+                <BrowseHeader
+                    section={section}
+                    title={isLibrary ? 'All Documents' : undefined}
+                    isLocked={isLocked}
+                    keepControlsBeside
+                    titleRef={titleRef}
+                    subtitle={toPageSubtitle({ section, isLocked, summary: summary.data })}
+                >
+                    {!isLocked && (
+                        <>
+                            <KindFilter kind={kind} summary={summary.data} onChange={handleFilterChange} />
+                            {zoom && <ZoomSlider zoom={zoom} />}
+                            <BrowseLayoutSwitch layout={layout} layouts={layoutsFor(kind)} onChange={handleLayoutChange} />
+                        </>
+                    )}
+                    {sectionId && <FolderActions section={section} folderId={sectionId} isLoading={isLoading} />}
+                </BrowseHeader>
+
+                {isLocked && <LockedFolderNotice onUnlock={unlock} />}
+
+                {error && !isLocked && <LoadFailedBanner />}
+
+                {isEmpty && <EmptyDocumentsState isFolderView={!isLibrary} />}
+
+                {!isLocked && !isEmpty && (
+                    <CrossFade id={layout === 'list' ? 'list' : 'grid'}>
+                        {layout === 'list' ? (
+                            <SubfolderList folders={subfolders} kind={kind} dive={dive.folder} sectionRef={foldersRef} />
+                        ) : (
+                            <FolderTiles folders={subfolders} kind={kind} dive={dive.folder} sectionRef={foldersRef} />
+                        )}
+                        {!error && (
+                            <FolderFiles
+                                kind={kind}
+                                layout={layout}
+                                documents={documents}
+                                isLoading={isLoading}
+                                showSkeleton={showSkeleton}
+                                isFolderView={!isLibrary}
+                                fetchNextPage={fetchNextPage}
+                                hasNextPage={hasNextPage}
+                                isFetchingNextPage={isFetchingNextPage}
+                                restoreScroll={!pageSwitch.hasSwitched}
+                                switchOrigins={pageSwitch.origins}
+                                zoom={zoom}
+                            />
+                        )}
+                    </CrossFade>
                 )}
-                {sectionId && <FolderActions section={section} folderId={sectionId} isLoading={isLoading} />}
-            </BrowseHeader>
-
-            {isLocked && <LockedFolderNotice onUnlock={unlock} />}
-
-            {error && !isLocked && <LoadFailedBanner />}
-
-            {isEmpty && <EmptyDocumentsState isFolderView={!isLibrary} />}
-
-            {!isLocked && !isEmpty && (
-                <CrossFade id={layout === 'list' ? 'list' : 'grid'}>
-                    {layout === 'list' ? (
-                        <SubfolderList folders={subfolders} kind={kind} dive={dive.folder} sectionRef={foldersRef} />
-                    ) : (
-                        <FolderTiles folders={subfolders} kind={kind} dive={dive.folder} sectionRef={foldersRef} />
-                    )}
-                    {!error && (
-                        <FolderFiles
-                            kind={kind}
-                            layout={layout}
-                            documents={documents}
-                            isLoading={isLoading}
-                            showSkeleton={showSkeleton}
-                            isFolderView={!isLibrary}
-                            fetchNextPage={fetchNextPage}
-                            hasNextPage={hasNextPage}
-                            isFetchingNextPage={isFetchingNextPage}
-                            restoreScroll={!pageSwitch.hasSwitched}
-                            switchOrigins={pageSwitch.origins}
-                            zoom={zoom}
-                        />
-                    )}
-                </CrossFade>
-            )}
+            </StepList>
         </BrowseFrame>
     );
 }

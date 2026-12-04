@@ -10,7 +10,7 @@ import { useSearchHarder, type SearchHarderState, type SearchHarderTarget } from
 
 const target: SearchHarderTarget = { q: 'receipt for the car', folderId: undefined, sortBy: 'relevance', sortOrder: 'desc' };
 const answer = {
-    data: { total: 0, results: [], query: { original: target.q, parsed: { text: target.q, filters: {} } }, timing_ms: 1 },
+    data: { total: 0, document_total: 0, results: [], query: { original: target.q, parsed: { text: target.q, filters: {} } }, timing_ms: 1 },
 } as unknown as AxiosResponse;
 
 const scrollTo = vi.fn();
