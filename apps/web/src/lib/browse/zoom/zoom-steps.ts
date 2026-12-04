@@ -6,11 +6,11 @@ export const ZOOM_COLUMNS: readonly number[] = [16, 12, 10, 8, 6, 5, 4, 3, 2, 1]
 export type CardLook = 'details' | 'name' | 'picture';
 
 /** Space between cards at the three looks, in px. */
-const GAP_BY_LOOK: Record<CardLook, number> = { details: 16, name: 10, picture: 4 };
+export const GAP_BY_LOOK: Record<CardLook, number> = { details: 16, name: 10, picture: 4 };
 
 /** The card's border, the footer's height with a name, size and date and with a name only, in px. */
 const CARD_BORDER = 1;
-const DETAILS_FOOTER = 64;
+const DETAILS_FOOTER = 64; // p-3 around a 20px name line, mt-1 and a 16px size/date line
 const NAME_FOOTER = 28;
 
 /** Justified rows are about `width / (columns * HEIGHT_DIVISOR)` tall: five rows' worth of pictures per screen width at 5. */

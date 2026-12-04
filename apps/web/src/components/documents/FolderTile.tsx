@@ -5,7 +5,7 @@ import { buildFileUrl } from '@/lib/commonhelpers';
 import { toTileView, isPreviewable } from '@/lib/folders/tile-view';
 import { toFolderLockState } from '@/lib/folders/privacy.js';
 import { toTotalCount } from '@/lib/folders/tree.js';
-import type { BrowseKind } from '@/lib/browse/browse-kinds';
+import { toKindSearch, type BrowseKind } from '@/lib/browse/browse-kinds';
 import type { FolderDive } from '@/lib/browse/dive/useDive';
 import { cn } from '@/lib/utils';
 import type { FolderPreviewPicture, FolderWithChildren } from '@reverie/shared';
@@ -117,7 +117,7 @@ export const FolderTile = memo(function FolderTile({ folder, kind, pictures, wat
             ref={ref}
             to="/browse/$sectionId"
             params={{ sectionId: folder.id }}
-            search={kind === 'all' ? {} : { kind }}
+            search={toKindSearch(kind)}
             state={{ diveFrom: { kind } }}
             data-folder-id={folder.id}
             onClick={dive && ((event) => dive.open(folder, event))}

@@ -198,10 +198,6 @@ export function seekDive(progress: number): void {
     for (const animation of held.animations) animation.currentTime = time;
 }
 
-export function isHolding(): boolean {
-    return held !== null;
-}
-
 function finishRunBack(): void {
     const current = runningBack;
 

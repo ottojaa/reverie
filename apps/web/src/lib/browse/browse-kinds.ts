@@ -32,10 +32,11 @@ export function toBrowseKind(kind: BrowseKind | undefined): BrowseKind {
 }
 
 /**
- * The search that sets a filter. In a folder All is no `kind` at all (the page's address stays what it always was); the
- * library's page needs `all`, since a library with no `kind` is the dashboard.
+ * The search that sets a filter, and the one a link to a folder carries to keep the page's filter. In a folder All is no
+ * `kind` at all (the page's address stays what it always was); the library's page needs `all`, since a library with no
+ * `kind` is the dashboard.
  */
-export function toKindSearch(kind: BrowseKind, isLibrary: boolean): BrowseSearch {
+export function toKindSearch(kind: BrowseKind, isLibrary = false): BrowseSearch {
     if (kind === 'all' && !isLibrary) return {};
 
     return { kind };
