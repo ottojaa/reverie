@@ -1,8 +1,33 @@
+import bcrypt from 'bcrypt';
 import { sql, type Kysely } from 'kysely';
+import { afterAll, beforeAll } from 'vitest';
 import type { Database, JobStatus, ThumbnailPaths } from '../db/schema';
 import type { LlmMetadata } from '../llm/types';
 
 /** Row builders for the integration tests. Each returns the new id. */
+
+/** The cost bcrypt allows at the lowest: a hash takes about a millisecond instead of a quarter of a second. */
+const CHEAP_BCRYPT_ROUNDS = 4;
+
+/**
+ * Password hashes at the lowest bcrypt cost, for the file that calls it (inside its `describe`, before any hook that
+ * hashes). The product hashes at cost 12, which is a quarter of a second each on a quiet machine and several seconds
+ * on a busy one; a test that signs in or saves a lock secret does it many times and only checks that the right
+ * password opens and a wrong one does not, which holds at any cost. A hash made at the product's cost still verifies.
+ */
+export function useCheapPasswordHashes(): void {
+    const productHash = bcrypt.hash;
+
+    beforeAll(() => {
+        const cheapHash = (data: string | Buffer, _rounds: unknown, ...rest: unknown[]) =>
+            (productHash as (...args: unknown[]) => unknown).call(bcrypt, data, CHEAP_BCRYPT_ROUNDS, ...rest);
+
+        Object.assign(bcrypt, { hash: cheapHash });
+    });
+    afterAll(() => {
+        Object.assign(bcrypt, { hash: productHash });
+    });
+}
 
 export interface SeedDocument {
     userId: string;

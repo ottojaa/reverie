@@ -1,5 +1,5 @@
 import { DelayedError, UnrecoverableError } from 'bullmq';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MlRejectedError, MlUnavailableError } from '../embeddings/ml.client';
 
 vi.mock('../db/kysely', () => ({ db: {} }));
@@ -153,6 +153,17 @@ describe('embed jobs', () => {
 const DELAYS = { pageMs: 20_000, reconcileMs: 6 * 3_600_000 };
 
 describe('backfill rescheduling', () => {
+    const NOW = new Date('2026-01-01T00:00:00Z');
+
+    // Only the clock is frozen: the job is moved to "now + delay", which a real clock would make a guess about the machine's speed.
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(NOW);
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
     const stubJob = () => ({ updateData: vi.fn().mockResolvedValue(undefined), moveToDelayed: vi.fn().mockResolvedValue(undefined) });
 
     it('stores the cursor, moves the same job to delayed and signals DelayedError instead of completing', async () => {
@@ -162,8 +173,7 @@ describe('backfill rescheduling', () => {
         await expect(rescheduleBackfill(job, { kind: 'next', cursor }, DELAYS, 'token')).rejects.toBeInstanceOf(DelayedError);
 
         expect(job.updateData).toHaveBeenCalledWith({ cursor });
-        expect(job.moveToDelayed).toHaveBeenCalledWith(expect.any(Number), 'token');
-        expect(job.moveToDelayed.mock.calls[0]![0]).toBeGreaterThan(Date.now() + 15_000);
+        expect(job.moveToDelayed).toHaveBeenCalledWith(NOW.getTime() + DELAYS.pageMs, 'token');
     });
 
     it('waits without moving the cursor when ML is not ready or the queues are busy', async () => {
@@ -181,6 +191,6 @@ describe('backfill rescheduling', () => {
         await expect(rescheduleBackfill(job, { kind: 'done' }, DELAYS, 'token')).rejects.toBeInstanceOf(DelayedError);
 
         expect(job.updateData).toHaveBeenCalledWith({ cursor: { stage: 'text', after: null } });
-        expect(job.moveToDelayed.mock.calls[0]![0]).toBeGreaterThan(Date.now() + 5 * 3_600_000);
+        expect(job.moveToDelayed).toHaveBeenCalledWith(NOW.getTime() + DELAYS.reconcileMs, 'token');
     });
 });

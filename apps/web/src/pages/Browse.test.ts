@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toTestFolder } from '../testing/folders';
-import { mount, settle } from '../testing/render';
+import { mount, waitFor, waitForIdle } from '../testing/render';
 import { BrowsePage, type BrowsePageProps } from './Browse';
 
 const navigate = vi.fn();
@@ -24,25 +24,35 @@ vi.mock('@/lib/hooks/useIsMobile', () => ({ useIsMobile: isMobile }));
 
 const toApiError = (status: number) => Object.assign(new Error('Request failed'), { isAxiosError: true, response: { status, data: {} } });
 
-async function openFolder(sectionId: string) {
-    const view = mount(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(BrowsePage, { sectionId })));
+let view: ReturnType<typeof mount> | undefined;
 
-    await settle(10);
-    view.unmount();
+/** Mounts the page for a folder; the tree it asks about arrives from the mocked API. */
+function showPage(props: BrowsePageProps) {
+    const client = new QueryClient();
+
+    view = mount(createElement(QueryClientProvider, { client }, createElement(BrowsePage, props)));
+
+    return client;
 }
 
 /** Mounts the page and says which view it drew. */
 async function openPage(props: BrowsePageProps) {
-    const view = mount(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(BrowsePage, props)));
+    const client = showPage(props);
 
-    await settle(10);
+    await waitForIdle(client);
 
     const drawn = [...document.querySelectorAll('[data-page]')].map((element) => element.getAttribute('data-page'));
 
-    view.unmount();
+    view?.unmount();
+    view = undefined;
 
     return drawn;
 }
+
+afterEach(() => {
+    view?.unmount();
+    view = undefined;
+});
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -52,21 +62,27 @@ beforeEach(() => {
 describe('BrowsePage', () => {
     it('leaves a folder that is gone for the top of the library', async () => {
         api.get.mockRejectedValue(toApiError(404));
-        await openFolder('binned');
+        showPage({ sectionId: 'binned' });
+        await waitFor(() => expect(navigate).toHaveBeenCalled());
 
         expect(navigate).toHaveBeenCalledWith({ to: '/browse', replace: true });
     });
 
     it('stays on a folder the tree leaves out because its lock is closed', async () => {
         api.get.mockRejectedValue(toApiError(403));
-        await openFolder('hidden');
+        const client = showPage({ sectionId: 'hidden' });
+
+        // The lookup was sent, and has been answered: only then does "no navigation" mean something.
+        await waitFor(() => expect(api.get).toHaveBeenCalledWith('hidden'));
+        await waitForIdle(client);
 
         expect(api.get).toHaveBeenCalledWith('hidden');
         expect(navigate).not.toHaveBeenCalled();
     });
 
     it('asks nothing about a folder the tree lists', async () => {
-        await openFolder('photos');
+        // The tree has loaded and lists the folder: the page has all it needs to decide not to ask.
+        await waitForIdle(showPage({ sectionId: 'photos' }));
 
         expect(api.get).not.toHaveBeenCalled();
         expect(navigate).not.toHaveBeenCalled();

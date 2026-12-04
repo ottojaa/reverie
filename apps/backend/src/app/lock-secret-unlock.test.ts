@@ -20,6 +20,7 @@ import {
     STOPPED_BODY,
     type LockApp,
 } from '../testing/lock-app.js';
+import { useCheapPasswordHashes } from '../testing/seed.js';
 import { describeDb, useWorld } from '../testing/tool-world.js';
 
 describeDb('opening a folder lock', () => {
@@ -41,12 +42,16 @@ describeDb('opening a folder lock', () => {
         return newSession();
     }
 
+    useCheapPasswordHashes();
     beforeAll(async () => {
         lock = await startLockApp();
         accountHash = await hashPassword(ACCOUNT_PASSWORD);
-    }, 60_000);
+    });
     beforeEach(() => resetLock(db(), userId(), accountHash));
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => {
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+    });
     afterAll(() => lock.app.close());
 
     describe('with no lock secret set', () => {
@@ -158,7 +163,7 @@ describeDb('opening a folder lock', () => {
             expect([last.status, last.body]).toEqual([403, STOPPED_BODY]);
             expect([right.status, right.body]).toEqual([403, STOPPED_BODY]);
             expect(await wrongTries()).toBe(10);
-        }, 30_000);
+        });
 
         it('once stopped, takes only the account password, which starts the count over', async () => {
             const session = await withSecret(secret);
@@ -211,9 +216,12 @@ describeDb('opening a folder lock', () => {
         expect(compare.mock.calls.filter(([, hash]) => hash === secretHash)).toHaveLength(6);
         expect(triesLeft.sort()).toEqual([1, 2, 3, 4, 5]);
         expect(await wrongTries()).toBe(10);
-    }, 60_000);
+    });
 
     it('limits unlock requests from one address, whatever is typed', async () => {
+        // The limiter's 15 minute window runs on the clock: frozen, it cannot roll over between the 30 tries and the 31st.
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-01T12:00:00Z') });
+
         const session = newSession();
         const send = () => session.request('POST', '/vault/unlock', { payload: { password: 'x', folder_id: publicFolder() }, address: '192.0.2.1' });
 
@@ -221,5 +229,5 @@ describeDb('opening a folder lock', () => {
 
         // The limiter's 429.
         expect((await send()).status).toBeGreaterThanOrEqual(429);
-    }, 30_000);
+    });
 });

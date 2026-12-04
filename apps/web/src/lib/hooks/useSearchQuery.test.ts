@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { AxiosResponse } from 'axios';
 import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mount, settle } from '../../testing/render';
+import { mount, waitFor } from '../../testing/render';
 import { useSearchHarder, type SearchHarderState } from './useSearchHarder';
 import { useSearchQuery, type SearchQueryState } from './useSearchQuery';
 
@@ -57,24 +57,18 @@ function Probe() {
     return null;
 }
 
-/** The query library reports on a timer of its own, which a zero wait can end ahead of on a busy machine. */
-function finish() {
-    return settle(10);
-}
-
 async function open(q: string) {
     url.write({ ...url.read(), q });
 
     const probe = createElement(ScrollContainerProvider, { value: { current: null } }, createElement(Probe));
     view = mount(createElement(QueryClientProvider, { client }, probe));
-    await finish();
 }
 
+/** Presses Enter, and has the read (if one is sent) answered: `submit` resolves once the read has been applied or dropped. */
 async function pressEnter(text: string) {
     await act(async () => {
         await search.submit(text);
     });
-    await finish();
 }
 
 /** Starts a run whose answer arrives when the test says so. */
@@ -83,12 +77,15 @@ async function startRun() {
 
     const held = new Promise<AxiosResponse>((resolve) => (release = () => resolve(answer)));
     vi.spyOn(apiClient, 'post').mockReturnValue(held);
-    harder.run();
-    await finish();
+    await act(async () => harder.run());
+    await waitFor(() => expect(harder.isRunning).toBe(true));
 
+    const [mutation] = client.getMutationCache().findAll({ mutationKey: ['search-harder'] });
+
+    // The answer has arrived when the run is done, whether or not the cache still holds it.
     return async () => {
         release();
-        await finish();
+        await waitFor(() => expect(mutation?.state.status).toBe('success'));
     };
 }
 
@@ -118,7 +115,7 @@ describe('Enter and search harder', () => {
         expect(harder.isRunning).toBe(true);
 
         await release();
-        expect(harder.results).toEqual([]);
+        await waitFor(() => expect(harder.results).toEqual([]));
 
         await pressEnter(TYPED);
 
@@ -133,6 +130,7 @@ describe('Enter and search harder', () => {
 
         await pressEnter('lisbon ');
         await release();
+        await waitFor(() => expect(harder.results).toEqual([]));
 
         expect(reads).not.toHaveBeenCalled();
         expect(search.q).toBe(q);
@@ -148,6 +146,8 @@ describe('Enter and search harder', () => {
 
         expect(reads).toHaveBeenCalledTimes(1);
         expect(search.q).toBe(READ);
+        // The run belonged to the old words, so the cache dropped it and its answer comes to nothing.
+        expect(client.getMutationCache().findAll({ mutationKey: ['search-harder'] })).toHaveLength(0);
         expect(harder.results).toBeUndefined();
     });
 });

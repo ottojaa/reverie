@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startMockOidc, type MockOidc } from '../testing/mock-oidc-provider.js';
 import { createOidcClient, type OidcClient, type OidcFlowState } from './oidc-client.js';
 import type { OidcProvider } from './providers.js';
@@ -10,6 +10,9 @@ describe('oidc client', () => {
     const redirectUri = 'http://localhost:3000/auth/oidc/mock/callback';
 
     beforeAll(async () => {
+        // The provider stamps its ID tokens with the clock and the client checks them against it: one frozen clock for both.
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
         mock = await startMockOidc();
 
         const provider: OidcProvider = {
@@ -24,7 +27,10 @@ describe('oidc client', () => {
 
         oidc = createOidcClient(provider);
     });
-    afterAll(() => mock.close());
+    afterAll(async () => {
+        vi.useRealTimers();
+        await mock.close();
+    });
     beforeEach(() => {
         mock.person = { sub: 'sub-1', email: 'person@example.test', email_verified: true };
         mock.next = {};

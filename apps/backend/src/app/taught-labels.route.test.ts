@@ -8,7 +8,7 @@ import {
 } from '@reverie/shared';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('../db/kysely', async () => ({ db: (await import('../testing/db-proxy.js')).dbProxy.db }));
 vi.mock('../config/env.js', () => ({ env: { JWT_SECRET: 's'.repeat(32), JWT_ACCESS_EXPIRES: '15m', NODE_ENV: 'test', TRASH_RETENTION_DAYS: 30 } }));
@@ -66,9 +66,13 @@ describeDb('/taught-labels', () => {
         await app.register(errorHandler);
         await app.register(taughtLabelsRoute);
         await app.ready();
-        owner = await seedUser(world().db, 'route-owner');
     }, 60_000);
     afterAll(() => app.close());
+    // Every test gets its own owner: taught labels and images are per user, so what one test leaves behind
+    // (labels, images that would match) is invisible to the next, in any order.
+    beforeEach(async () => {
+        owner = await seedUser(world().db, 'route-owner-' + crypto.randomUUID());
+    });
 
     it('requires a signed-in user', async () => {
         expect((await app.inject({ method: 'GET', url: '/taught-labels' })).statusCode).toBe(401);

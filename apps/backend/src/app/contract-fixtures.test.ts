@@ -4,7 +4,7 @@ import sensible from '@fastify/sensible';
 import { DocumentListResponseSchema, FolderTreeResponseSchema, SearchResponseSchema } from '@reverie/shared';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('../db/kysely', async () => ({ db: (await import('../testing/db-proxy.js')).dbProxy.db }));
 vi.mock('../config/env.js', () => ({ env: { JWT_SECRET: 's'.repeat(32), JWT_ACCESS_EXPIRES: '15m', NODE_ENV: 'test', TRASH_RETENTION_DAYS: 30 } }));
@@ -21,6 +21,7 @@ vi.mock('../services/storage.service', async (importOriginal) => ({
 
 import { hashPassword } from '../services/auth.service.js';
 import { seedContractLibrary, type ContractLibrary } from '../testing/contract-library.js';
+import { useCheapPasswordHashes } from '../testing/seed.js';
 import { describeDb, useWorld } from '../testing/tool-world.js';
 import authPlugin from './plugins/auth.js';
 import errorHandler from './plugins/error-handler.js';
@@ -71,6 +72,7 @@ function toFixture(body: string, library: ContractLibrary): unknown {
 
 describeDb('contract fixtures', () => {
     const ctx = useWorld();
+    useCheapPasswordHashes();
     let app: FastifyInstance;
     let library: ContractLibrary;
 
@@ -83,13 +85,17 @@ describeDb('contract fixtures', () => {
         await app.register(errorHandler);
         for (const route of [documentsRoute, foldersRoute, searchRoute, vaultRoute]) await app.register(route);
         await app.ready();
-        library = await seedContractLibrary(ctx.world().db);
         // Search names its upload periods by how long ago the seeded dates are.
         vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-01T12:00:00Z') });
     }, 60_000);
     afterAll(async () => {
         vi.useRealTimers();
         await app.close();
+    });
+    // Every test gets its own library and owner: the PIN test changes the owner's password and lock secret, and the
+    // other tests' fixtures are taken with the locks as they were seeded.
+    beforeEach(async () => {
+        library = await seedContractLibrary(ctx.world().db, 'fixture-owner-' + crypto.randomUUID());
     });
 
     /** The answer as a person sees it with the "Taxes" lock open and the other one closed. */

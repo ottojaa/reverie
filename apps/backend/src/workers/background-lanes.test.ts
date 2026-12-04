@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 
 // The config reads the environment as it is imported, so this file's own Redis starts, and sets it, just before.
@@ -26,6 +25,7 @@ import type { QueueEnv } from '../testing/queue-env.js';
 import { seedDocument, seedUser } from '../testing/seed.js';
 import { createTestDatabase, type TestDatabase } from '../testing/test-database.js';
 import { describeDb } from '../testing/tool-world.js';
+import { waitUntil } from '../testing/wait-until.js';
 import { createBackgroundOcrWorker, createOcrWorker } from './ocr.worker';
 import { createBackgroundThumbnailWorker, createThumbnailWorker } from './thumbnail.worker';
 
@@ -60,6 +60,11 @@ const LANES: Lane[] = [
         startBackgroundWorker: createBackgroundThumbnailWorker,
     },
 ];
+
+/** `HOLD_MS` of `background-hold.ts`: how long a held worker waits before it looks at the normal queue again. */
+const HOLD_MS = 2000;
+/** Redis counts the hold in whole milliseconds and the worker's own timer may fire a little early. */
+const HOLD_SLACK_MS = 250;
 
 /** The real OCR and thumbnail workers of both lanes on a real Redis. */
 describeDb('background OCR and thumbnail lanes', () => {
@@ -101,8 +106,7 @@ describeDb('background OCR and thumbnail lanes', () => {
     const jobRow = (jobId: string) =>
         db.selectFrom('processing_jobs').select(['status', 'attempts', 'started_at', 'completed_at']).where('id', '=', jobId).executeTakeFirstOrThrow();
 
-    const waitForCompletion = (jobId: string) =>
-        vi.waitFor(async () => expect((await jobRow(jobId)).status).toBe('complete'), { timeout: 15_000, interval: 50 });
+    const waitForCompletion = (jobId: string) => waitUntil(async () => expect((await jobRow(jobId)).status).toBe('complete'));
 
     it.each(LANES)(
         '$step: starts no background job while a normal one has not finished, and runs it afterwards',
@@ -111,17 +115,18 @@ describeDb('background OCR and thumbnail lanes', () => {
             // No normal worker yet, so this one stays waiting.
             const normal = await queueJob(lane, 'normal');
             const held = lane.startBackgroundWorker();
-            let picked = 0;
+            const pickedAt: number[] = [];
             let failures = 0;
-            held.on('active', () => picked++);
+            held.on('active', () => pickedAt.push(performance.now()));
             held.on('failed', () => failures++);
             workers.push(held);
 
-            await sleep(3_500);
+            // The held worker has looked at the job twice and put it back both times. How many times it looks is not asserted:
+            // that depends on how long the wait lasts. The gap between two looks only grows on a slow machine, so a lower
+            // bound is steady, and it shows the worker waits for the hold rather than spinning.
+            await waitUntil(() => expect(pickedAt.length).toBeGreaterThanOrEqual(2));
 
-            // Looked at again every couple of seconds, not in a spin.
-            expect(picked).toBeGreaterThanOrEqual(1);
-            expect(picked).toBeLessThanOrEqual(3);
+            expect(pickedAt[1]! - pickedAt[0]!).toBeGreaterThanOrEqual(HOLD_MS - HOLD_SLACK_MS);
             expect(failures).toBe(0);
             expect(await jobRow(background)).toMatchObject({ status: 'pending', attempts: 0, started_at: null });
             expect((await lane.backgroundQueue().getJob(background))?.attemptsMade).toBe(0);

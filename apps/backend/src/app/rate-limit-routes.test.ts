@@ -6,7 +6,7 @@ vi.mock('../config/env', async () => ({ env: (await import('../testing/upload-en
 vi.mock('../queues/ocr.queue', async () => (await import('../testing/upload-env.js')).ocrQueueStub);
 vi.mock('../queues/thumbnail.queue', async () => (await import('../testing/upload-env.js')).thumbnailQueueStub);
 
-import { ALICE, BOB, buildRateLimitedApp, ELSEWHERE, sendCounted, toLoginToken, type Sent } from '../testing/rate-limit-app.js';
+import { ALICE, BOB, buildRateLimitedApp, ELSEWHERE, sendCounted, toLoginToken, type Sent, useFrozenClock } from '../testing/rate-limit-app.js';
 
 /**
  * Sign-in, secrets, API tokens, the agent and MCP have limits of their own, which signing in must not move
@@ -14,6 +14,8 @@ import { ALICE, BOB, buildRateLimitedApp, ELSEWHERE, sendCounted, toLoginToken, 
  */
 
 let app: FastifyInstance;
+
+useFrozenClock();
 
 const send = (sent: Sent) => sendCounted(app, sent);
 

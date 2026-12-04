@@ -5,7 +5,7 @@ import { uploadFile } from '@/lib/upload/uploadApi';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { findByText, mount, press, settle } from '../../testing/render';
+import { findByText, mount, press, waitFor } from '../../testing/render';
 import { UploadModal } from './UploadModal';
 
 vi.mock('@tanstack/react-router', () => ({ useParams: () => ({}) }));
@@ -55,12 +55,16 @@ function toFile(name: string, size: number) {
 
 async function add(...files: File[]) {
     await act(async () => addFiles(files));
-    await settle();
+    // The modal offers the upload once the files are listed and checked.
+    await waitFor(() => expect(findByText('button', files.length === 1 ? 'Upload 1 file' : `Upload ${files.length} files`)).toBeDefined());
 }
 
-async function pressButton(text: string) {
+/** Presses the button, then waits until the upload calls it started have been made (one `upload` call per file in flight). */
+async function pressButton(text: string, startsUploads: number) {
+    const before = upload.mock.calls.length;
+
     await press(findByText('button', text));
-    await settle(10);
+    await waitFor(() => expect(upload.mock.calls.length).toBe(before + startsUploads));
 }
 
 function byName(name: string) {
@@ -99,47 +103,48 @@ describe('upload progress', () => {
     it('counts only the second batch, not the files already uploaded', async () => {
         upload.mockResolvedValueOnce(stored);
         await add(toFile('first.bin', 3 * MB));
-        await pressButton('Upload 1 file');
+        await pressButton('Upload 1 file', 1);
 
         await add(toFile('second.bin', MB));
-        await pressButton('Upload 1 file');
+        await pressButton('Upload 1 file', 1);
         await byName('second.bin').progress(MB / 2);
 
-        expect(document.body.textContent).toContain('Uploading 500.0 KB of 1.0 MB');
+        await waitFor(() => expect(document.body.textContent).toContain('Uploading 500.0 KB of 1.0 MB'));
     });
 
     it('counts only the files being retried', async () => {
         upload.mockResolvedValueOnce(stored);
         upload.mockRejectedValueOnce(new Error('Disk is full'));
         await add(toFile('first.bin', 3 * MB), toFile('second.bin', MB));
-        await pressButton('Upload 2 files');
+        await pressButton('Upload 2 files', 2);
 
-        await pressButton('Retry all');
+        await pressButton('Retry all', 1);
         await byName('second.bin').progress(MB / 2);
 
-        expect(document.body.textContent).toContain('Uploading 500.0 KB of 1.0 MB');
+        await waitFor(() => expect(document.body.textContent).toContain('Uploading 500.0 KB of 1.0 MB'));
     });
 
     it('drops a file that fails from both sides of the count', async () => {
         await add(toFile('first.bin', 3 * MB), toFile('second.bin', MB));
-        await pressButton('Upload 2 files');
+        await pressButton('Upload 2 files', 2);
         await byName('first.bin').progress(2 * MB);
         await byName('second.bin').progress(MB / 2);
-        expect(document.body.textContent).toContain('Uploading 2.5 MB of 4.0 MB');
+        await waitFor(() => expect(document.body.textContent).toContain('Uploading 2.5 MB of 4.0 MB'));
 
         await byName('first.bin').fail();
 
-        expect(document.body.textContent).toContain('Uploading 500.0 KB of 1.0 MB');
+        await waitFor(() => expect(document.body.textContent).toContain('Uploading 500.0 KB of 1.0 MB'));
     });
 
     it('stops showing bytes as soon as every file has failed', async () => {
         await add(toFile('first.bin', 3 * MB), toFile('second.bin', MB));
-        await pressButton('Upload 2 files');
+        await pressButton('Upload 2 files', 2);
 
         await byName('first.bin').fail();
         await byName('second.bin').fail();
 
-        expect(document.body.textContent).toContain('2 failed');
+        await waitFor(() => expect(document.body.textContent).toContain('2 failed'));
+
         expect(document.body.textContent).not.toMatch(/Uploading [\d.]+ \S+ of/);
     });
 });

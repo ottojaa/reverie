@@ -18,7 +18,7 @@ import { env } from '../config/env.js';
 import { toVectorLiteral } from '../embeddings/embedding.repository';
 import { createAuthService } from '../services/auth.service.js';
 import { IMAGE_DIMENSIONS, IMAGE_MODEL, leaning } from '../testing/fake-ml.js';
-import { seedDocument, seedUser } from '../testing/seed.js';
+import { seedDocument, seedUser, useCheapPasswordHashes } from '../testing/seed.js';
 import { describeDb, useWorld, type World } from '../testing/tool-world.js';
 import { loadScanConfig, scanDuplicates } from './scan';
 
@@ -33,6 +33,9 @@ const THRESHOLD = env.DUPLICATE_MIN_SIMILARITY;
 const at = (fraction: number) => leaning(IMAGE_DIMENSIONS, 0, Math.cos(fraction * Math.acos(THRESHOLD)));
 
 describeDb('duplicate groups', () => {
+    // The two unlocks of the private-folder test check the password each time; at the product's bcrypt cost that is seconds on a busy machine.
+    useCheapPasswordHashes();
+
     const ctx = useWorld();
     let app: FastifyInstance;
     let counter = 0;

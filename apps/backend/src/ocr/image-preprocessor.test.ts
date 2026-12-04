@@ -17,6 +17,12 @@ async function decode(image: Buffer) {
     return { data, width: info.width, height: info.height, channels: info.channels };
 }
 
+/**
+ * The size limits are passed in, so the three paths (downscale, upscale, leave alone) run on small images: encoding a phone-sized
+ * photo several times takes longer than a test is given on a busy machine, and the paths do not depend on the size.
+ */
+const LIMITS = { targetMaxDimension: 400, targetMinWidth: 200 };
+
 /** The same preprocessing, written with sharp's default PNG settings. */
 async function preprocessWithDefaultPng(image: Buffer): Promise<Buffer> {
     const prototype = Object.getPrototypeOf(sharp()) as Sharp;
@@ -24,7 +30,7 @@ async function preprocessWithDefaultPng(image: Buffer): Promise<Buffer> {
     const spy = vi.spyOn(prototype, 'png').mockImplementation(function (this: Sharp) {
         return png.call(this);
     });
-    const result = await preprocessImage(image);
+    const result = await preprocessImage(image, LIMITS);
     spy.mockRestore();
 
     return result;
@@ -36,13 +42,13 @@ describe('the image handed to OCR', () => {
     });
 
     it.each([
-        ['an oversized photo, downscaled', toTestImage(4800, 3600, 3).jpeg()],
-        ['a screenshot with alpha, upscaled', toTestImage(1170, 2532, 4).png()],
-        ['a mid-sized image, left at its size', toTestImage(2400, 1600, 3).webp()],
+        ['an oversized photo, downscaled', toTestImage(800, 600, 3).jpeg()],
+        ['a screenshot with alpha, upscaled', toTestImage(120, 260, 4).png()],
+        ['a mid-sized image, left at its size', toTestImage(300, 200, 3).webp()],
     ])('decodes to the same pixels as with default PNG compression: %s', async (_name, source) => {
         const image = await source.toBuffer();
 
-        const handed = await preprocessImage(image);
+        const handed = await preprocessImage(image, LIMITS);
         const reference = await preprocessWithDefaultPng(image);
 
         expect(handed.equals(reference)).toBe(false);

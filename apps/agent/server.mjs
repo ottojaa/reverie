@@ -125,4 +125,5 @@ const server = createServer((request, response) => {
     sendJson(response, 404, { error: 'Not found' });
 });
 
-server.listen(PORT, '0.0.0.0', () => console.log('reverie-agent listening on ' + PORT));
+// The bound port, not the requested one: with PORT=0 (a test) the system picks, and this line is how the caller learns it.
+server.listen(PORT, '0.0.0.0', () => console.log('reverie-agent listening on ' + server.address().port));

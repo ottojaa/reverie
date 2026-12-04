@@ -1,5 +1,5 @@
 import { sql, type Kysely } from 'kysely';
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('../db/kysely', () => ({ db: {} }));
 
@@ -15,8 +15,8 @@ describeDb('migration 034 (tags ignore case)', () => {
     let database: TestDatabase;
     let owner: string;
     let other: string;
-    const ids: Record<string, string> = {};
-    let day = 0;
+    let ids: Record<string, string>;
+    let day: number;
 
     // Migrations are written against an untyped Kysely, and the migrator runs each in a transaction.
     const migrate = (step: typeof up) => database.db.transaction().execute((trx) => step(trx as unknown as Kysely<unknown>));
@@ -55,6 +55,17 @@ describeDb('migration 034 (tags ignore case)', () => {
 
     beforeAll(async () => {
         database = await createTestDatabase();
+    }, 60_000);
+    afterAll(async () => {
+        await database?.close();
+    });
+
+    // Every test gets the same library, seeded as it was before the migration and then migrated: a test may run the
+    // migration again, break the indexes or take them down without another test seeing it.
+    beforeEach(async () => {
+        await sql`TRUNCATE users, documents, document_tags, taught_labels CASCADE`.execute(database.db);
+        ids = {};
+        day = 0;
         owner = await seedUser(database.db, 'owner');
         other = await seedUser(database.db, 'other');
         await migrate(down);
@@ -91,9 +102,6 @@ describeDb('migration 034 (tags ignore case)', () => {
         await sql`UPDATE documents SET search_vector = NULL, updated_at = '2025-06-01Z'`.execute(database.db);
         before = await snapshot();
         await migrate(up);
-    }, 60_000);
-    afterAll(async () => {
-        await database?.close();
     });
 
     it('keeps the spelling on the most documents, then the one with capitals, then the earliest', async () => {

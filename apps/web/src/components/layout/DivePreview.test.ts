@@ -33,7 +33,7 @@ describe('DivePreview freeze', () => {
     it('swaps the drawn tree for a copy that keeps what it showed, scroll place included, and takes the tree down', async () => {
         const view = mount(createElement(DivePreview));
 
-        await settle(0);
+        await settle();
 
         const drawn = showPreview({ kind: 'folder', sectionId: null, filter: 'all', scrollTop: 120 }, geometry);
 
@@ -64,7 +64,7 @@ describe('DivePreview freeze', () => {
     it('has nothing to swap when no preview is drawn', async () => {
         const view = mount(createElement(DivePreview));
 
-        await settle(0);
+        await settle();
 
         expect(freezePreview()).toBeNull();
         view.unmount();

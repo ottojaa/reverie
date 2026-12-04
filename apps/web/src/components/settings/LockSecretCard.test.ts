@@ -3,7 +3,7 @@ import type { VaultStatus } from '@reverie/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { findByText, mount, press, settle, typeInto } from '../../testing/render';
+import { findByText, mount, press, typeInto, waitForIdle } from '../../testing/render';
 import { ACCOUNT_PASSWORD_MARKUP, LOCK_SECRET_MARKUP, toSecretMarkup } from '../../testing/secret-fields';
 import { NO_SECRET, startVaultServer, STOPPED_PIN, toRefusal, WITH_PASSWORD, WITH_PIN } from '../../testing/vault-server';
 import { LockSecretCard } from './LockSecretCard';
@@ -13,15 +13,16 @@ const toast = vi.hoisted(() => ({ success: vi.fn() }));
 vi.mock('sonner', () => ({ toast }));
 
 let server: ReturnType<typeof startVaultServer>;
+let client: QueryClient;
 let view: ReturnType<typeof mount> | undefined;
 
 async function showCard(status: VaultStatus) {
     server = startVaultServer(status);
 
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
     view = mount(createElement(QueryClientProvider, { client }, createElement(LockSecretCard)));
-    await settle(10);
+    await waitForIdle(client);
 }
 
 const card = () => document.querySelector<HTMLElement>('#private-folders-lock');
@@ -36,7 +37,7 @@ async function fill(values: Record<string, string>) {
 
 async function save() {
     await press(findByText('button', 'Save'));
-    await settle(10);
+    await waitForIdle(client);
 }
 
 afterEach(() => {
@@ -115,7 +116,7 @@ describe('the private folders lock card', () => {
         await press(radio('password'));
         await fill({ 'lock-new': 'quiet-lantern', 'lock-repeat': 'quiet-lantern', 'lock-account-password': 'correct horse' });
         await act(async () => input('lock-account-password').form!.requestSubmit());
-        await settle(10);
+        await waitForIdle(client);
 
         expect(saves()).toEqual([{ account_password: 'correct horse', secret: { kind: 'password', value: 'quiet-lantern' } }]);
     });

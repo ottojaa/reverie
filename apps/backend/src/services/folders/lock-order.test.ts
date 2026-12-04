@@ -5,6 +5,7 @@ vi.mock('../../db/kysely', async () => ({ db: (await import('../../testing/db-pr
 import { countAdvisoryLockWaiters } from '../../testing/advisory-locks.js';
 import { seedDocument, seedFolder } from '../../testing/seed.js';
 import { describeDb, useWorld } from '../../testing/tool-world.js';
+import { waitUntil } from '../../testing/wait-until.js';
 import { getTrashService } from '../trash.service.js';
 import { lockFolders } from './transaction.js';
 
@@ -23,7 +24,7 @@ describeDb('writes that touch documents and folders', () => {
             await lockFolders(trx, alice);
             running = work();
             running.catch(() => undefined);
-            await vi.waitFor(async () => expect(await countAdvisoryLockWaiters(trx)).toBe(1));
+            await waitUntil(async () => expect(await countAdvisoryLockWaiters(trx)).toBe(1));
             await trx.updateTable('documents').set({ updated_at: new Date() }).where('id', '=', documentId).execute();
         });
 

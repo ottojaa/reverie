@@ -61,13 +61,17 @@ describeDb('api token service', () => {
             .set({ last_used_at: sql<Date>`now() - interval '2 minutes'` })
             .where('id', '=', token.id)
             .execute();
+
+        // Read back from the database, so the test reads no clock of its own: the write must have moved the time forward by about two minutes.
+        const stale = (await lastUsed(token.id))!;
+
         await verifyApiToken(secret);
-        expect((await lastUsed(token.id))!.getTime()).toBeGreaterThan(Date.now() - 60_000);
+        expect((await lastUsed(token.id))!.getTime()).toBeGreaterThan(stale.getTime() + 60_000);
     });
 
     it('fails the very next verification once revoked, and lists only live personal tokens', async () => {
         const mine = await createApiToken(userId, 'to-revoke');
-        const agent = await createApiToken(userId, 'agent-run', { kind: 'agent', expiresAt: new Date(Date.now() + 60_000) });
+        const agent = await createApiToken(userId, 'agent-run', { kind: 'agent', expiresAt: new Date('2100-01-01T00:00:00Z') });
 
         expect(await verifyApiToken(mine.secret)).not.toBeNull();
         expect(await revokeApiToken(userId, mine.token.id)).toBe(true);

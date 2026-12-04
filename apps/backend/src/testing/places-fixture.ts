@@ -14,8 +14,15 @@ export async function useFixturePlaces(): Promise<() => void> {
     const dir = mkdtempSync(join(tmpdir(), 'reverie-places-test-'));
     const path = join(dir, 'places.bin');
 
+    const previous = process.env['PLACES_DATA_PATH'];
+
     writeFileSync(path, await buildPlaces(DUMPS_DIR));
     process.env['PLACES_DATA_PATH'] = path;
 
-    return () => rmSync(dir, { recursive: true, force: true });
+    return () => {
+        if (previous === undefined) delete process.env['PLACES_DATA_PATH'];
+        else process.env['PLACES_DATA_PATH'] = previous;
+
+        rmSync(dir, { recursive: true, force: true });
+    };
 }

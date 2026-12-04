@@ -289,27 +289,29 @@ describeDb('hybrid search', () => {
     it('answers from full text within the timeout when reverie-ml hangs, then stops asking for a while', async () => {
         const q = word('deed');
         const wordDoc = await seedDocument(db, { userId, name: 'w.pdf', ocrText: q });
-        let requests = 0;
+        const signals: AbortSignal[] = [];
 
         const hung: typeof fetch = (_url, init) => {
-            requests += 1;
+            signals.push(init!.signal!);
 
-            return new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(new Error('aborted'))));
+            return new Promise((_resolve, reject) => init!.signal!.addEventListener('abort', () => reject(new Error('aborted'))));
         };
 
-        setSemanticSearch(createSemanticSearch(createMlClient('http://reverie-ml.test', 150, hung), CONFIG));
+        // A fixed clock: the breaker pause cannot run out between the two searches, whatever the machine is doing.
+        setSemanticSearch(createSemanticSearch(createMlClient('http://reverie-ml.test', 150, hung), CONFIG, () => 0));
 
-        const started = performance.now();
         const first = await find(q);
 
-        expect(performance.now() - started).toBeLessThan(1500);
+        // The hung request was asked and cut by the client's own timeout (a hung call that was never cut would not return at all).
+        expect(signals.length).toBeGreaterThan(0);
+        expect(signals.every((signal) => signal.aborted)).toBe(true);
         expect(first.results.map((hit) => hit.result_type === 'document' && hit.document_id)).toEqual([wordDoc]);
 
-        const asked = requests;
+        const asked = signals.length;
         const second = await find(q);
 
         expect(second.results).toHaveLength(1);
-        expect(requests).toBe(asked);
+        expect(signals).toHaveLength(asked);
     });
 
     it('lets a meaning match join other sorts in their own order, above the floor only', async () => {

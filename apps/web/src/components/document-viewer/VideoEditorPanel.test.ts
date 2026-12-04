@@ -3,7 +3,7 @@ import type { Document } from '@reverie/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, createElement, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mount, press, settle } from '../../testing/render';
+import { mount, press, waitFor } from '../../testing/render';
 import { TRIMMED_ON_PHONE_NOTE, VideoEditorPanel } from './VideoEditorPanel';
 import { useVideoSave } from './video-viewer/useVideoSave';
 
@@ -88,7 +88,7 @@ describe('saving a trimmed video', () => {
 
         view = mount(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(Harness)));
         await press(document.querySelector('#save'));
-        await settle(10);
+        await waitFor(() => expect(trimVideo).toHaveBeenCalledTimes(1));
 
         return trimVideo.mock.calls[0]?.[1];
     }

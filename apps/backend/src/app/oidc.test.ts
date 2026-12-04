@@ -93,10 +93,13 @@ describeDb('OpenID Connect sign-in routes', () => {
     let n = 0;
 
     beforeAll(async () => {
+        // The providers stamp their ID tokens with the clock and the routes check them against it: one frozen clock for both.
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-01T12:00:00Z') });
         mock = await startMockOidc({ clientId: 'client-one' });
         second = await startMockOidc({ clientId: 'client-two' });
     });
     afterAll(async () => {
+        vi.useRealTimers();
         await mock.close();
         await second.close();
     });

@@ -17,6 +17,7 @@ import { seedDocument, seedFolder, seedUser } from '../testing/seed.js';
 import { createTestDatabase, type TestDatabase } from '../testing/test-database.js';
 import { describeDb } from '../testing/tool-world.js';
 import { storageRoot } from '../testing/upload-env.js';
+import { waitUntil } from '../testing/wait-until.js';
 import { getUploadService, type UploadedFile } from './upload.service';
 
 describeDb('keep-both upload naming', () => {
@@ -89,7 +90,7 @@ describeDb('keep-both upload naming', () => {
         await isHeld;
 
         const uploaded = upload(['scan.txt']);
-        await vi.waitFor(async () => expect(await countAdvisoryLockWaiters(db)).toBe(1));
+        await waitUntil(async () => expect(await countAdvisoryLockWaiters(db)).toBe(1));
         release();
 
         expect(await uploaded).toEqual(['scan (1).txt']);

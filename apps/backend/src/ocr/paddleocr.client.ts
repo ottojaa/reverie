@@ -126,8 +126,15 @@ function spawnProcess(): void {
         }
     });
 
-    childProcess.on('exit', (code, signal) => {
+    const child = childProcess;
+
+    child.on('exit', (code, signal) => {
         console.error(`[PaddleOCR] Process exited (code=${code}, signal=${signal})`);
+
+        // A runner that was killed after a failed startup exits late, after the next request has started another one.
+        // Its exit must not reset the state of that one or reject its requests.
+        if (childProcess !== child) return;
+
         cleanup();
 
         // Reject all pending requests

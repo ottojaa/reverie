@@ -7,7 +7,7 @@ vi.mock('../queues/ocr.queue', async () => (await import('../testing/upload-env.
 vi.mock('../queues/thumbnail.queue', async () => (await import('../testing/upload-env.js')).thumbnailQueueStub);
 
 import { trustProxySchema } from '../config/trust-proxy.js';
-import { ALICE, buildRateLimitedApp, sendCounted, toLoginToken, type Sent } from '../testing/rate-limit-app.js';
+import { ALICE, buildRateLimitedApp, sendCounted, toLoginToken, type Sent, useFrozenClock } from '../testing/rate-limit-app.js';
 
 /** Who a limit per address counts, behind a reverse proxy that `TRUST_PROXY` lists. */
 
@@ -21,6 +21,8 @@ const LOGIN: Sent = { method: 'POST', url: '/auth/login' };
 const LOGIN_MAX = 30;
 
 let app: FastifyInstance;
+
+useFrozenClock();
 
 const send = (sent: Sent) => sendCounted(app, sent);
 

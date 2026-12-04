@@ -1,6 +1,6 @@
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 
 vi.mock('../db/kysely', async () => ({ db: (await import('../testing/db-proxy.js')).dbProxy.db }));
 vi.mock('../config/env', async () => ({ env: (await import('../testing/upload-env.js')).testEnv }));
@@ -29,6 +29,7 @@ describeDb('adding documents with tools', () => {
         setUploadLinkPort(null);
         await rm(storageRoot, { recursive: true, force: true });
     });
+    afterEach(() => vi.useRealTimers());
 
     async function setQuota(bytes: number) {
         // The seeded storage path is absolute, which the storage provider refuses; real users have a relative one.
@@ -187,14 +188,20 @@ describeDb('adding documents with tools', () => {
     it('answers upload_local_files with a command for the server’s public address and no audit_id', async () => {
         const folder = await newSubfolder();
         const input = { folder_id: folder.id, paths: ['~/Downloads/receipt.pdf'] };
+
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+
         const result = await callTool('upload_local_files', input, { user: { id: alice() }, publicBaseUrl: 'https://docs.example.test/api' });
         const output = result.output as { command: string; expires_at: string };
+
+        vi.useRealTimers();
 
         expect(output).toMatchObject({ folder, files: 1, next_step: expect.stringContaining('works once') });
         expect(output).not.toHaveProperty('audit_id');
         expect(output.command).toContain("'https://docs.example.test/api/mcp/upload'");
         expect(output.command).toContain('"$HOME"');
-        expect(Date.parse(output.expires_at) - Date.now()).toBeGreaterThan(14 * 60 * 1000);
+        expect(output.expires_at).toBe('2026-01-01T00:15:00.000Z');
         expect(await refusal(alice(), 'upload_local_files', input)).toMatch(/API_PUBLIC_URL/);
     });
 

@@ -108,12 +108,23 @@ describe('calls to Claude', () => {
 
     it('run side by side, and send the same request whatever their lane', async () => {
         const answers: (() => void)[] = [];
+
+        let allAsked = () => {};
+
+        const threeAsked = new Promise<void>((resolve) => (allAsked = resolve));
+
         h.parse.mockImplementation(
-            () => new Promise((resolve) => answers.push(() => resolve({ parsed_output: ANALYSIS, stop_reason: 'end_turn', usage: USAGE }))),
+            () =>
+                new Promise((resolve) => {
+                    answers.push(() => resolve({ parsed_output: ANALYSIS, stop_reason: 'end_turn', usage: USAGE }));
+
+                    if (answers.length === 3) allAsked();
+                }),
         );
         const calls = (['normal', 'background', 'background'] as const).map((lane) => analyzeOcrText({ original_filename: 'statement.pdf' }, OCR, { lane }));
 
-        await vi.waitFor(() => expect(answers).toHaveLength(3));
+        // Side by side: all three are asked before any is answered (a queue would hold the second back and this would never resolve).
+        await threeAsked;
         answers.forEach((answer) => answer());
         await Promise.all(calls);
 

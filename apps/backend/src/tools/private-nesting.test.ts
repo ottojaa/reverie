@@ -4,6 +4,7 @@ vi.mock('../db/kysely', async () => ({ db: (await import('../testing/db-proxy.js
 
 import { queueUnderstanding } from '../llm/understand-backfill.js';
 import { isDocumentPrivate } from '../services/privacy.js';
+import { seedDocument, seedUser } from '../testing/seed.js';
 import { seedPrivateBranches, seedPublicLibrary, type PrivateBranches, type PublicLibrary } from '../testing/private-branches.js';
 import { describeDb, refusal, run, useWorld } from '../testing/tool-world.js';
 import { toDeliverableEvent } from '../websocket/redis-subscriber.js';
@@ -126,7 +127,15 @@ describeDb('private folders at any depth: agent tools, LLM workers and websocket
 
     it('never queues a private image for the LLM', async () => {
         const { db } = ctx.world();
-        const ids = [...branches.docs, library.docs.copyA];
+        // The public image that must be queued belongs to its own user and is made here: the test strips photo
+        // metadata from what it checks, which would change what the other tests read from the shared library.
+        const publicImage = await seedDocument(db, {
+            userId: await seedUser(db, 'queue-check-' + crypto.randomUUID()),
+            name: 'queue-check.jpg',
+            mime: 'image/jpeg',
+            category: 'receipt',
+        });
+        const ids = [...branches.docs, publicImage];
         const addLlmJob = vi.fn();
 
         await db.deleteFrom('photo_metadata').where('document_id', 'in', ids).execute();
@@ -153,7 +162,7 @@ describeDb('private folders at any depth: agent tools, LLM workers and websocket
         }
 
         expect(addLlmJob).not.toHaveBeenCalled();
-        expect(await queueUnderstanding(db, addLlmJob, library.docs.copyA)).toBe('queued');
+        expect(await queueUnderstanding(db, addLlmJob, publicImage)).toBe('queued');
     });
 
     it('sends only the status of a finished job for a private document', async () => {
