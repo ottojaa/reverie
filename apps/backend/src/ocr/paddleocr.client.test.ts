@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../config/env.js', async () => {
     const { join } = await import('node:path');
@@ -30,7 +30,8 @@ const BACKGROUND_SETTINGS = {
 };
 
 describe('PaddleOCR client', () => {
-    beforeAll(startPaddleOcr);
+    // Every test starts with a running runner, whatever test ran before: one that shuts it down leaves none.
+    beforeEach(startPaddleOcr);
     afterEach(() => {
         vi.useRealTimers();
         vi.unstubAllEnvs();
@@ -61,7 +62,20 @@ describe('PaddleOCR client', () => {
     it('says why the runner could not start', async () => {
         await shutdownPaddleOcr();
         vi.stubEnv('FAKE_OCR_STARTUP_ERROR', 'no models');
+        // The client kills the failed runner without waiting for it. Its exit is handled later and resets the client's
+        // state, which would hit the runner the next test starts, so the test waits for that exit to be handled.
+        const log = vi.spyOn(console, 'error');
+        const exitHandled = new Promise<void>((resolve) => {
+            log.mockImplementation((message: unknown) => {
+                if (String(message).startsWith('[PaddleOCR] Process exited')) resolve();
+            });
+        });
 
-        await expect(startPaddleOcr()).rejects.toThrow('PaddleOCR startup failed: no models');
+        try {
+            await expect(startPaddleOcr()).rejects.toThrow('PaddleOCR startup failed: no models');
+            await exitHandled;
+        } finally {
+            log.mockRestore();
+        }
     });
 });

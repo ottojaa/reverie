@@ -13,7 +13,7 @@ import { createAuthService } from '../services/auth.service.js';
 import { trashFolder } from '../services/folders/trash.js';
 import { lockFolders } from '../services/folders/transaction.js';
 import { countAdvisoryLockWaiters } from '../testing/advisory-locks.js';
-import { seedDocument, seedFolder, useCheapPasswordHashes } from '../testing/seed.js';
+import { seedDocument, seedFolder, seedUser, useCheapPasswordHashes } from '../testing/seed.js';
 import { describeDb, useWorld, type World } from '../testing/tool-world.js';
 import authPlugin from './plugins/auth.js';
 import errorHandler from './plugins/error-handler.js';
@@ -78,6 +78,7 @@ describeDb('folder locks over HTTP', () => {
     const ctx = useWorld();
     useCheapPasswordHashes();
     let app: FastifyInstance;
+    let passwordHash: string;
 
     const world = (): World => ctx.world();
     const newSession = (userId = world().alice) => new Session(app, app.jwt.sign({ sub: userId, email: 'x@example.test' } as never));
@@ -92,11 +93,23 @@ describeDb('folder locks over HTTP', () => {
         for (const route of [authRoute, documentsRoute, foldersRoute, jobsRoute, searchRoute, trashRoute, vaultRoute]) await app.register(route);
         await app.ready();
 
-        const hash = await createAuthService(app).hashPassword(PASSWORD);
+        passwordHash = await createAuthService(app).hashPassword(PASSWORD);
 
-        await world().db.updateTable('users').set({ password_hash: hash }).execute();
+        await world().db.updateTable('users').set({ password_hash: passwordHash }).execute();
     }, 60_000);
     afterAll(() => app.close());
+
+    /**
+     * A user of its own with the lock password, for a test that asserts on a whole tree or a total: the shared
+     * world's users gain folders and documents from the other tests, in whatever order they run.
+     */
+    async function seedOwnUser(): Promise<string> {
+        const userId = await seedUser(world().db, 'lock-owner-' + crypto.randomUUID());
+
+        await world().db.updateTable('users').set({ password_hash: passwordHash }).where('id', '=', userId).execute();
+
+        return userId;
+    }
 
     /** Everything that must stay out of a response while a folder is closed (and, for the listings, even when it is open). */
     const privateMarkers = () => {
@@ -246,29 +259,30 @@ describeDb('folder locks over HTTP', () => {
         });
 
         it('does not count private documents in the totals of an unfiltered listing', async () => {
-            const { db, alice } = world();
-            const visible = await db
-                .selectFrom('documents')
-                .select(db.fn.countAll<string>().as('n'))
-                .where('user_id', '=', alice)
-                .where('deleted_at', 'is', null)
-                .where((eb) =>
-                    eb.or([
-                        eb('folder_id', 'is', null),
-                        eb('folder_id', 'not in', [
-                            world().folders.vault.id,
-                            world().folders.vaultMiddle.id,
-                            world().folders.vaultInner.id,
-                            world().folders.lockedFolder.id,
-                        ]),
-                    ]),
-                )
-                .executeTakeFirstOrThrow();
-            const session = newSession();
+            const { db } = world();
+            const userId = await seedOwnUser();
+            const shelf = await seedFolder(db, userId, 'Shelf');
+            const vault = await seedFolder(db, userId, 'Vault', { isPrivate: true });
+            const vaultInner = await seedFolder(db, userId, 'Inner', { parent: await seedFolder(db, userId, 'Middle', { parent: vault }) });
+            const locked = await seedFolder(db, userId, 'Hidden', { parent: shelf, isPrivate: true });
 
-            await session.unlock(world().folders.lockedFolder.id);
+            for (const [name, folderId] of [
+                ['loose.pdf', null],
+                ['shelved.pdf', shelf.id],
+                ['also-shelved.pdf', shelf.id],
+                ['in-vault.pdf', vault.id],
+                ['in-vault-inner.pdf', vaultInner.id],
+                ['in-locked.pdf', locked.id],
+            ] as const) {
+                await seedDocument(db, { userId, name, folderId });
+            }
 
-            expect((await session.get('/documents?limit=100')).body.total).toBe(Number(visible.n));
+            const session = newSession(userId);
+
+            await session.unlock(locked.id);
+
+            // Three documents are public; the three in private folders stay out of the total even though one of those folders is open.
+            expect((await session.get('/documents?limit=100')).body.total).toBe(3);
         });
 
         it('shows a closed folder as a locked row with no children and no documents', async () => {
@@ -286,20 +300,25 @@ describeDb('folder locks over HTTP', () => {
         });
 
         it('shows everything beneath an opened folder', async () => {
-            const session = newSession();
+            const { db } = world();
+            const userId = await seedOwnUser();
+            const vault = await seedFolder(db, userId, 'Vault', { isPrivate: true });
+            const middle = await seedFolder(db, userId, 'Middle', { parent: vault });
+            const inner = await seedFolder(db, userId, 'Inner', { parent: middle });
+            const session = newSession(userId);
 
-            await session.unlock(world().folders.vault.id);
+            await session.unlock(vault.id);
 
             const tree = (await session.get('/folders/tree')).body as Array<{
                 id: string;
                 locked: boolean;
                 children: Array<{ id: string; locked: boolean; children: Array<{ id: string }> }>;
             }>;
-            const vault = tree.find((node) => node.id === world().folders.vault.id);
+            const opened = tree.find((node) => node.id === vault.id);
 
-            expect(vault?.locked).toBe(false);
-            expect(vault?.children.map((child) => child.id)).toEqual([world().folders.vaultMiddle.id]);
-            expect(vault?.children[0]?.children.map((child) => child.id)).toEqual([world().folders.vaultInner.id]);
+            expect(opened?.locked).toBe(false);
+            expect(opened?.children.map((child) => child.id)).toEqual([middle.id]);
+            expect(opened?.children[0]?.children.map((child) => child.id)).toEqual([inner.id]);
         });
     });
 

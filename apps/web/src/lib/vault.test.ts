@@ -264,6 +264,7 @@ describe('unlocking a private folder', () => {
 
         if (way === 'Escape') await keyDown(field(), 'Escape');
         else await press(findByText('button', 'Cancel'));
+
         await waitFor(() => expect(dialog()).toBeNull());
 
         expect(answered).toHaveBeenCalledWith(false);

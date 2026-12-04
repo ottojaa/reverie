@@ -45,8 +45,9 @@ describeDb('embedding backfill', () => {
         await database?.close();
     });
     beforeEach(async () => {
-        // Every test starts from an empty library.
+        // Every test starts from an empty library. A job points at its document without a foreign key, so it outlives it.
         await db.deleteFrom('documents').execute();
+        await db.deleteFrom('processing_jobs').execute();
         clearPromptCache();
         ml = createFakeMl();
         queued = [];

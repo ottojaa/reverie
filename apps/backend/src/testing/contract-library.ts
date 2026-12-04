@@ -63,8 +63,9 @@ function toDocuments(folders: ContractLibrary['folderIds']): FixtureDocument[] {
     ];
 }
 
-export async function seedContractLibrary(db: Kysely<Database>): Promise<ContractLibrary> {
-    const userId = await seedUser(db, 'fixture-owner');
+/** The owner is named `fixture-owner` unless `owner` says otherwise, for a test that builds a library of its own for every test. */
+export async function seedContractLibrary(db: Kysely<Database>, owner = 'fixture-owner'): Promise<ContractLibrary> {
+    const userId = await seedUser(db, owner);
     const folderIds = await seedFolders(db, userId);
     const documentIds: string[] = [];
 

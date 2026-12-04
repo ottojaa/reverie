@@ -50,7 +50,9 @@ let client: QueryClient;
 let unmountAll: Array<() => void> = [];
 
 /** Animation frames the page asked for. A test runs them itself, so no time passes in the code under test. */
-const frames = new Map<number, FrameRequestCallback>();
+type FrameCallback = (time: number) => void;
+
+const frames = new Map<number, FrameCallback>();
 let lastFrame = 0;
 
 async function runFrames() {
@@ -90,10 +92,15 @@ function mountPage(ids: string[]) {
     const queryClient = client;
     const scroll = { current: document.createElement('div') };
     const page = (next: string[]) =>
-        createElement(QueryClientProvider, { client: queryClient }, createElement(ScrollContainerProvider, { value: scroll }, createElement(Tiles, { ids: next })));
+        createElement(
+            QueryClientProvider,
+            { client: queryClient },
+            createElement(ScrollContainerProvider, { value: scroll }, createElement(Tiles, { ids: next })),
+        );
 
     const view = mount(page(ids));
     let isMounted = true;
+
     const unmount = () => {
         if (!isMounted) return;
 
@@ -123,7 +130,7 @@ beforeEach(() => {
     vi.stubGlobal('IntersectionObserver', ObserverStub);
     frames.clear();
     lastFrame = 0;
-    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameCallback) => {
         frames.set(++lastFrame, callback);
 
         return lastFrame;

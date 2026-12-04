@@ -108,6 +108,7 @@ describe('calls to Claude', () => {
 
     it('run side by side, and send the same request whatever their lane', async () => {
         const answers: (() => void)[] = [];
+
         let allAsked = () => {};
 
         const threeAsked = new Promise<void>((resolve) => (allAsked = resolve));

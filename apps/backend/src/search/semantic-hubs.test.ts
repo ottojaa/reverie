@@ -252,6 +252,7 @@ describeDb('image meaning search', () => {
 
         it('answers uncorrected while the bank is slow, and corrected once it is there', async () => {
             const real = toMl({});
+
             let openBank = () => {};
 
             const bankOpen = new Promise<void>((resolve) => (openBank = resolve));
