@@ -410,17 +410,16 @@ describe('errors end as the failed or retry state', () => {
     });
 
     it('names the cause when the server is not there', async () => {
-        const dead = createServer();
+        // Port 2 is below the range the system hands out for `listen(0)`, so no test server is ever given it, and no test binds it
+        // by number: nothing listens there, and the connection is refused by the real network stack.
+        // (Port 1 is out: fetch refuses it as a "bad port" before connecting; port 0 gives EADDRNOTAVAIL on macOS.)
+        const error = await makeProvider({ baseUrl: 'http://127.0.0.1:2/v1' })
+            .summarize(PROMPT)
+            .catch((e: unknown) => e);
 
-        await new Promise<void>((resolve) => dead.listen(0, '127.0.0.1', resolve));
-
-        const port = (dead.address() as AddressInfo).port;
-
-        await new Promise<void>((resolve) => dead.close(() => resolve()));
-
-        await expect(makeProvider({ baseUrl: 'http://127.0.0.1:' + port + '/v1' }).summarize(PROMPT)).rejects.toThrow(
-            /Local LLM request failed: .*ECONNREFUSED/,
-        );
+        expect(error).toBeInstanceOf(Error);
+        expect(error).not.toBeInstanceOf(NonRetryableJobError);
+        expect((error as Error).message).toMatch(/^Local LLM request failed: .*ECONNREFUSED/);
     });
 
     it('fails an image call on a server error with the same plain error, so the queue retries it as today', async () => {
