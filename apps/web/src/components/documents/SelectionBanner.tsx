@@ -92,14 +92,17 @@ export function SelectionBanner({ documents, frameRef }: SelectionBannerProps) {
                     >
                         {/* The row is centred in the window, so on a window under ~1760px the count lies under the sidebar: it starts
                             at the page content's edge instead (--content-edge; 0 leaves the plain 1rem inset). The buttons sit at the
-                            row's right end and do not move; when both no longer fit, the count gives way (the layouts without a sidebar keep
-                            their wrapped count as before). */}
+                            row's right end and do not move. When both no longer fit, the count gives way and the row packs to its end,
+                            so that overflow still goes leftwards. Layouts without a sidebar keep the row as it was. */}
                         <div
                             ref={setRow}
                             style={{ '--content-edge': `${contentEdge}px` } as CSSProperties}
-                            className="flex w-full max-w-7xl items-center justify-between gap-4 pr-4 pl-[max(1rem,calc(var(--content-edge)_-_max(0px,(100%_-_80rem)_/_2)))] pt-3"
+                            className={cn(
+                                'flex w-full max-w-7xl items-center gap-4 pt-3 pr-4 pl-[max(1rem,calc(var(--content-edge)_-_max(0px,(100%_-_80rem)_/_2)))]',
+                                isCovered ? 'justify-end' : 'justify-between',
+                            )}
                         >
-                            <span className={cn('text-sm font-medium text-primary', isCovered && 'min-w-0 truncate')}>{count} selected</span>
+                            <span className={cn('text-sm font-medium text-primary', isCovered && 'mr-auto min-w-0 truncate')}>{count} selected</span>
                             <div className="flex items-center gap-2">
                                 <Button variant="outline" size="sm" onClick={handleDownload} disabled={deleteDocuments.isPending}>
                                     <Download className="size-4" />
