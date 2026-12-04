@@ -82,25 +82,29 @@ export function FolderPage({ sectionId, kind }: FolderPageProps) {
     };
 
     return (
-        <BrowseFrame documents={documents} paging={toDocumentPaging({ hasNextPage, fetchNextPage })}>
-            <BrowseHeader
-                section={section}
-                title={isLibrary ? 'All Documents' : undefined}
-                isLocked={isLocked}
-                keepControlsBeside
-                titleRef={titleRef}
-                subtitle={toPageSubtitle({ section, isLocked, summary: summary.data })}
-            >
-                {!isLocked && (
-                    <>
-                        <KindFilter kind={kind} summary={summary.data} onChange={handleFilterChange} />
-                        {zoom && <ZoomSlider zoom={zoom} />}
-                        <BrowseLayoutSwitch layout={layout} layouts={layoutsFor(kind)} onChange={handleLayoutChange} />
-                    </>
-                )}
-                {sectionId && <FolderActions section={section} folderId={sectionId} isLoading={isLoading} />}
-            </BrowseHeader>
-
+        <BrowseFrame
+            documents={documents}
+            paging={toDocumentPaging({ hasNextPage, fetchNextPage })}
+            header={
+                <BrowseHeader
+                    section={section}
+                    title={isLibrary ? 'All Documents' : undefined}
+                    isLocked={isLocked}
+                    keepControlsBeside
+                    titleRef={titleRef}
+                    subtitle={toPageSubtitle({ section, isLocked, summary: summary.data })}
+                >
+                    {!isLocked && (
+                        <>
+                            <KindFilter kind={kind} summary={summary.data} onChange={handleFilterChange} />
+                            {zoom && <ZoomSlider zoom={zoom} />}
+                            <BrowseLayoutSwitch layout={layout} layouts={layoutsFor(kind)} onChange={handleLayoutChange} />
+                        </>
+                    )}
+                    {sectionId && <FolderActions section={section} folderId={sectionId} isLoading={isLoading} />}
+                </BrowseHeader>
+            }
+        >
             {isLocked && <LockedFolderNotice onUnlock={unlock} />}
 
             {error && !isLocked && <LoadFailedBanner />}

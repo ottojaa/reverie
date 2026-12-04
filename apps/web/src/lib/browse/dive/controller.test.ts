@@ -17,6 +17,8 @@ type Controller = typeof import('./controller.js');
 const ARMED_GUARD_MS = 500;
 
 let animations: FakeAnimation[];
+/** What each `animate` call was made on. */
+let animated: Element[];
 let finishAll: () => void;
 let scroller: HTMLElement;
 
@@ -46,6 +48,21 @@ function ghosts(): Element[] {
     return Array.from(document.querySelectorAll('[data-dive-ghost]'));
 }
 
+/** A page as the browse frame builds it: a header block, then the content a dive moves. */
+function addPageWithHeader(label: string): { header: HTMLElement; content: HTMLElement } {
+    const host = document.createElement('div');
+    const header = document.createElement('div');
+    const content = document.createElement('div');
+
+    header.dataset.pageHeader = '';
+    header.innerHTML = '<h1>Title</h1>';
+    content.textContent = label;
+    host.append(header, content);
+    scroller.append(host);
+
+    return { header, content };
+}
+
 /** A fresh controller (its state is module-level) with a page registered in the scroller. */
 async function setup(): Promise<{ controller: Controller; oldPage: HTMLElement }> {
     vi.resetModules();
@@ -61,6 +78,7 @@ async function setup(): Promise<{ controller: Controller; oldPage: HTMLElement }
 beforeEach(() => {
     vi.useFakeTimers();
     animations = [];
+    animated = [];
     finishAll = () => undefined;
     scroller = document.createElement('div');
     scroller.id = SCROLLER_ID;
@@ -69,9 +87,10 @@ beforeEach(() => {
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
     Object.defineProperty(Element.prototype, 'animate', {
         configurable: true,
-        value: () => {
+        value(this: Element) {
             const animation = toFakeAnimation();
 
+            animated.push(this);
             animations.push(animation);
 
             return animation;
@@ -148,5 +167,34 @@ describe('the dive controller puts everything away', () => {
 
         expect(ghosts()).toHaveLength(0);
         expect(controller.isArmed()).toBe(false);
+    });
+});
+
+describe('the dive never touches the page header', () => {
+    it('animates only the content and the copy of it, in a click dive and in a push', async () => {
+        vi.resetModules();
+
+        const controller = await import('./controller.js');
+        const { header, content } = addPageWithHeader('old');
+
+        controller.registerPage(content);
+        expect(controller.holdDive('in')).toBe(true);
+        controller.seekDive(0.5);
+        controller.commitDive(vi.fn());
+
+        const next = addPageWithHeader('new');
+
+        controller.registerPage(next.content);
+
+        const copy = document.querySelector('[data-dive-ghost]');
+
+        expect(copy?.querySelector('[data-page-header]')).toBeNull();
+        expect(copy?.textContent).toBe('old');
+        expect(animated.length).toBeGreaterThan(0);
+
+        for (const target of animated) {
+            expect([content, next.content].includes(target as HTMLElement) || copy?.contains(target)).toBe(true);
+            expect(header.contains(target) || next.header.contains(target)).toBe(false);
+        }
     });
 });

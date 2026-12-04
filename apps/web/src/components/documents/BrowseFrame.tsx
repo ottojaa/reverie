@@ -24,14 +24,17 @@ interface BrowseFrameProps {
     documents: Document[];
     /** How to load the rest of `documents`, for ⌘A and for arrowing past the last loaded row; omit when everything is loaded. */
     paging?: DocumentPaging;
+    /** The page's header (`BrowseHeader`): a dive never moves it, only the `children` under it. */
+    header: ReactNode;
     children: ReactNode;
 }
 
 /**
  * What the dashboard and the kind views share: the page padding, the upload button, the selection banner, a click outside
- * a document clearing the selection, and the keyboard and drag box that act on the lists inside.
+ * a document clearing the selection, and the keyboard and drag box that act on the lists inside. The header sits above
+ * the content as its own block: the content is what a dive moves.
  */
-export function BrowseFrame({ documents, paging, children }: BrowseFrameProps) {
+export function BrowseFrame({ documents, paging, header, children }: BrowseFrameProps) {
     const selection = useSelectionOptional();
     const frameRef = useRef<HTMLDivElement>(null);
     const boxRef = useRef<HTMLDivElement>(null);
@@ -64,9 +67,11 @@ export function BrowseFrame({ documents, paging, children }: BrowseFrameProps) {
         <NavContext.Provider value={model.context}>
             {/* Focusable (not tabbable) so a key press can take focus off a clicked card and the browser's own ring stays away. */}
             <div ref={frameRef} tabIndex={-1} className="relative flex min-h-full flex-col outline-none">
-                {/* The page is what a dive moves; the upload button (fixed) stays outside it, so a transform on the page cannot carry it. */}
-                <div ref={registerPage} className={`flex-1 p-6 transition-[padding-bottom] duration-200 ${hasSelection ? 'pb-24' : ''}`}>
-                    {children}
+                <div className={`flex-1 p-6 transition-[padding-bottom] duration-200 ${hasSelection ? 'pb-24' : ''}`}>
+                    {/* Plain blocks, no padding or border: the header's bottom margin and the content's first margin collapse as if they were siblings. */}
+                    <div data-page-header>{header}</div>
+                    {/* What a dive moves; the upload button (fixed) stays outside it, so a transform on the content cannot carry it. */}
+                    <div ref={registerPage}>{children}</div>
                 </div>
                 <UploadFAB />
                 <SelectionBox boxRef={boxRef} />
