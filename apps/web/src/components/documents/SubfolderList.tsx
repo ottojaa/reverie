@@ -48,9 +48,10 @@ function SubfolderRow({ folder, kind, dive }: { folder: FolderWithChildren; kind
             to="/browse/$sectionId"
             params={{ sectionId: folder.id }}
             search={toKindSearch(kind)}
+            // On every row, a preview's too: a dive going up looks its row up on the parent page it is coming back to.
+            data-folder-id={folder.id}
             {...(dive && {
                 state: { diveFrom: { kind } },
-                'data-folder-id': folder.id,
                 onClick: (event) => dive.open(folder, event),
                 onPointerEnter: () => dive.warm(folder),
                 onFocus: () => dive.warm(folder),

@@ -127,7 +127,8 @@ export function useDive({ section, kind }: { section: FolderWithChildren | null;
         const go = (way: DiveWay, folderId: string | undefined) => (way === 'in' && folderId ? () => goIn(folderId) : goUp);
 
         const toIntent = (push: Push): Intent | null => {
-            if (push.direction === 'out') return up ? { way: 'up', settings: currentSettings() } : null;
+            // Going up, the folder left is the one the dive is anchored to (the tile it came from on the page above).
+            if (push.direction === 'out') return up ? { way: 'up', folderId: section?.id, settings: currentSettings() } : null;
 
             const folderId = toFolderUnder(push);
 

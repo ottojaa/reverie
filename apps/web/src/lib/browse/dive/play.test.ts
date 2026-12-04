@@ -2,7 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from './settings.js';
 import { RUN_BACK_RATE, stageDive } from './play.js';
+import { PRESETS, toPresetSettings } from './rig/presets.js';
 import { STYLES } from './styles/index.js';
+
+/** What `requestAnimationFrame` calls back. */
+type FrameCallback = Parameters<typeof requestAnimationFrame>[0];
 
 interface FakeAnimation {
     id: string;
@@ -277,6 +281,8 @@ describe('stageDive', () => {
         expect(animations.every((animation) => animation.cancel.mock.calls.length === 1)).toBe(true);
         expect(pages.leaving.style.transformOrigin).toBe('');
         expect(pages.arriving.style.transformOrigin).toBe('');
+        expect(pages.leaving.hasAttribute('style')).toBe(false);
+        expect(pages.arriving.hasAttribute('style')).toBe(false);
 
         staged.end();
         staged.seek(1);
@@ -300,6 +306,116 @@ describe('stageDive', () => {
         staged.seek(1);
 
         expect(animations.every((animation) => animation.currentTime === 260 * 0.7)).toBe(true);
+    });
+});
+
+describe('a style anchored to the folder, on pages that are still drawing', () => {
+    it('starts when the page it was waiting for has shown its content, and does not wait on the frames it had been looking for', async () => {
+        // Going up: the parent is a stand-in with no content until the live page arrives.
+        const pages = { way: 'up' as const, leaving: document.createElement('div'), arriving: document.createElement('div'), folderId: 'folder-1' };
+        const staged = stageDive(pages, { ...DEFAULT_SETTINGS, style: 'open' });
+        const live = document.createElement('div');
+
+        live.innerHTML = '<a data-folder-id="other"></a>';
+        staged.restage(live);
+
+        void staged.play();
+        await Promise.resolve();
+        await Promise.resolve();
+
+        // No tile is on screen (nothing has a size here), so `swap` plays, and it plays now.
+        expect(animations.filter((animation) => animation.id.startsWith('dive:swap:') && animation.play.mock.calls.length > 0).length).toBeGreaterThan(0);
+    });
+});
+
+describe('a push going up while the page it is going to is still drawing its tiles', () => {
+    function place(element: Element, left: number, top: number, width: number, height: number): void {
+        element.getBoundingClientRect = () => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) });
+    }
+
+    it('does not move the dive until the tile is there, so it plays the style it was meant to and does not step', () => {
+        const frames: FrameCallback[] = [];
+
+        vi.stubGlobal('requestAnimationFrame', (frame: FrameCallback) => frames.push(frame));
+
+        const parent = document.createElement('div');
+        const child = document.createElement('div');
+
+        document.body.append(parent, child);
+        place(document.documentElement, 0, 0, 1400, 900);
+
+        const staged = stageDive({ way: 'up', leaving: child, arriving: parent, folderId: 'f1' }, toPresetSettings(PRESETS[2]!, 1));
+
+        staged.seek(0.5);
+
+        // Nothing has been drawn yet that the style could be anchored to: the animations are where they began.
+        expect(animations.every((animation) => animation.currentTime === 0)).toBe(true);
+
+        const tile = document.createElement('a');
+
+        tile.setAttribute('data-folder-id', 'f1');
+        place(tile, 300, 200, 160, 220);
+        parent.append(tile);
+        frames.splice(0).forEach((frame) => frame(0));
+        frames.splice(0).forEach((frame) => frame(16));
+
+        const built = animations.filter((animation) => animation.id.startsWith('dive:open:') && animation.cancel.mock.calls.length === 0);
+
+        expect(built.length).toBeGreaterThan(0);
+        expect(built.some((animation) => animation.currentTime > 0)).toBe(true);
+    });
+
+    it('closes the gap to the fingers over a few frames once the tile is there, instead of jumping the dive to them', () => {
+        const frames: FrameCallback[] = [];
+
+        vi.stubGlobal('requestAnimationFrame', (frame: FrameCallback) => frames.push(frame));
+
+        const parent = document.createElement('div');
+        const child = document.createElement('div');
+
+        document.body.append(parent, child);
+        place(document.documentElement, 0, 0, 1400, 900);
+
+        const staged = stageDive({ way: 'up', leaving: child, arriving: parent, folderId: 'f1' }, toPresetSettings(PRESETS[2]!, 1));
+
+        staged.seek(0.5);
+
+        const tile = document.createElement('a');
+
+        tile.setAttribute('data-folder-id', 'f1');
+        place(tile, 300, 200, 160, 220);
+        parent.append(tile);
+
+        expect(staged.at()).toBe(0);
+
+        const clock = () =>
+            Math.max(...animations.filter((animation) => animation.cancel.mock.calls.length === 0).map((animation) => Number(animation.currentTime)));
+        const times: number[] = [];
+
+        for (let step = 0; step < 12; step++) {
+            frames.splice(0).forEach((frame) => frame(step * 16));
+            times.push(clock());
+        }
+
+        const steps = times.map((time, index) => time - (times[index - 1] ?? 0));
+        const total = times[times.length - 1]!;
+
+        // It gets there, and no single frame covers more than half of it.
+        expect(total).toBeGreaterThan(0);
+        expect(Math.max(...steps)).toBeLessThan(total * 0.5);
+        // It says where it is while it gets there (a still copy that takes over goes on from that, not from the fingers).
+        expect(staged.at()).toBeCloseTo(0.5, 1);
+    });
+
+    it('moves a dive whose new page is only a stand-in (nothing on screen to wait for) at once', () => {
+        const staged = stageDive(
+            { way: 'up', leaving: document.createElement('div'), arriving: document.createElement('div'), folderId: 'f1' },
+            toPresetSettings(PRESETS[2]!, 1),
+        );
+
+        staged.seek(0.5);
+
+        expect(animations.some((animation) => animation.currentTime > 0)).toBe(true);
     });
 });
 
@@ -512,5 +628,82 @@ describe('a style that adds elements and styles to the arriving page', () => {
         expect(live.querySelector('[data-probe]')).toBeNull();
         expect(live.style.overflow).toBe('');
         expect(live.getAttribute('style') ?? '').toBe('');
+    });
+});
+
+describe('where the tile and the cards are looked at', () => {
+    function place(element: Element, left: number, top: number, width: number, height: number): void {
+        element.getBoundingClientRect = () => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) });
+    }
+
+    /** A card whose picture is 100 px wide at rest and half of that while its page's content has a dive animation on it (as a scaled page does). */
+    function toScaledCard(content: HTMLElement): HTMLElement {
+        const picture = document.createElement('div');
+        const card = document.createElement('div');
+
+        picture.setAttribute('data-picture-of', 'd1');
+        card.setAttribute('data-document-card', '');
+        card.append(picture);
+        content.append(card);
+
+        picture.getBoundingClientRect = () => {
+            const isScaled = animations.some((animation) => animation.element === content && animation.cancel.mock.calls.length === 0);
+            const width = isScaled ? 50 : 100;
+
+            return { left: 400, top: 300, width, height: width, right: 400 + width, bottom: 300 + width, x: 400, y: 300, toJSON: () => ({}) };
+        };
+
+        return picture;
+    }
+
+    it('measures what the pictures fly to with the dive taken off the new page, so the cards are seen at the size they rest at', () => {
+        const frames: FrameCallback[] = [];
+        const finalWidths: string[] = [];
+        const animate = Element.prototype.animate;
+
+        vi.stubGlobal('requestAnimationFrame', (frame: FrameCallback) => frames.push(frame));
+        Object.defineProperty(Element.prototype, 'animate', {
+            configurable: true,
+            value(this: Element, keyframes: Array<{ width?: string }>, options: object) {
+                const animation = animate.call(this, keyframes, options) as unknown as FakeAnimation;
+
+                if (keyframes.at(-1)?.width) finalWidths.push(String(keyframes.at(-1)?.width));
+
+                return animation;
+            },
+        });
+
+        const parent = document.createElement('div');
+        const tile = document.createElement('a');
+        const pictures = document.createElement('div');
+        const cell = document.createElement('div');
+
+        tile.setAttribute('data-folder-id', 'f1');
+        pictures.setAttribute('data-tile-pictures', '');
+        cell.setAttribute('data-picture-of', 'd1');
+        pictures.append(cell);
+        tile.append(pictures);
+        parent.append(tile);
+        document.body.append(parent);
+        place(document.documentElement, 0, 0, 1400, 900);
+        place(tile, 100, 200, 160, 220);
+        place(pictures, 100, 200, 160, 100);
+        place(cell, 100, 200, 80, 60);
+
+        const staged = stageDive({ way: 'in', leaving: parent, arriving: document.createElement('div'), folderId: 'f1' }, toPresetSettings(PRESETS[2]!, 1));
+        const live = document.createElement('div');
+        const content = document.createElement('div');
+
+        content.setAttribute('data-page-content', '');
+        live.append(content);
+        toScaledCard(content);
+        document.body.append(live);
+
+        staged.restage(live);
+        frames.splice(0).forEach((frame) => frame(0));
+
+        // The newest flights are the ones the dive now plays; each is built from a look at the page with nothing of the dive on it.
+        expect(finalWidths.length).toBeGreaterThan(0);
+        expect(finalWidths.every((width) => width === '100px')).toBe(true);
     });
 });

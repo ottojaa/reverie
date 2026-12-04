@@ -58,6 +58,52 @@ describe("the controls shown per style (the tuner's `when` rules)", () => {
         ]);
     });
 
+    it('grow shows when the tile pictures are gone and the opening tint, and neither the new page size nor the origin', () => {
+        expect(keysOf({ ...DEFAULT_SETTINGS, style: 'grow' })).toEqual([
+            'style',
+            'duration',
+            'returnPct',
+            'easing',
+            'ghostOut',
+            'inFrom',
+            'inTo',
+            'oldOpacity',
+            'oldBy',
+            'oldScale',
+            'tint',
+            'follow',
+            'followTo',
+            'rate',
+        ]);
+    });
+
+    it('open shows the opening and the pictures, the new page size, and the tint only for an opening that grows', () => {
+        const open = { ...DEFAULT_SETTINGS, style: 'open', opening: 'grow', pics: 'travel' } as const;
+
+        expect(keysOf(open)).toEqual([
+            'style',
+            'opening',
+            'pics',
+            'duration',
+            'returnPct',
+            'easing',
+            'inFrom',
+            'inTo',
+            'newScale',
+            'oldOpacity',
+            'oldBy',
+            'oldScale',
+            'tint',
+            'follow',
+            'followTo',
+            'rate',
+        ]);
+        expect(keysOf({ ...open, opening: 'fade' })).not.toContain('tint');
+        expect(keysOf({ ...open, pics: 'fade' })).toContain('ghostOut');
+        expect(keysOf(open)).not.toContain('ghostOut');
+        expect(keysOf(open)).not.toContain('origin');
+    });
+
     it('shows the spring bounce only for a spring and the four curve points only for a custom curve', () => {
         expect(keysOf({ ...DEFAULT_SETTINGS, easing: 'spring' })).toContain('bounce');
         expect(keysOf({ ...DEFAULT_SETTINGS, easing: 'spring' })).not.toContain('x1');
@@ -70,10 +116,10 @@ describe("the controls shown per style (the tuner's `when` rules)", () => {
         expect(keysOf({ ...DEFAULT_SETTINGS, follow: 'no' })).not.toContain('followTo');
     });
 
-    it("leaves out the tuner controls that are not the rig's: layout, head, opening, pics, ghostOut and tint", () => {
+    it("leaves out the tuner controls that are not the rig's: layout and head", () => {
         const all = listControls().map((control) => control.key as string);
 
-        for (const left of ['layout', 'head', 'opening', 'pics', 'ghostOut', 'tint']) expect(all).not.toContain(left);
+        for (const left of ['layout', 'head']) expect(all).not.toContain(left);
     });
 });
 
@@ -84,7 +130,6 @@ describe('the style control', () => {
                 .map(([name]) => name)
                 .sort(),
         ).toEqual(Object.keys(STYLES).sort());
-        expect(listStyleOptions().map(([name]) => name)).not.toContain('grow');
     });
 
     it("uses the tuner's labels", () => {
@@ -92,6 +137,8 @@ describe('the style control', () => {
             zoom: 'Whole page zooms and fades',
             swap: 'Old page grows out, new page grows in',
             through: 'Fade through, scaled from the folder',
+            grow: 'Tile grows into the page',
+            open: 'Folder opens where it is',
         });
     });
 });

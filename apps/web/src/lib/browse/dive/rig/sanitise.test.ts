@@ -48,13 +48,25 @@ describe('sanitiseSettings', () => {
         expect(sanitiseSettings({ style: 'spin', duration: 900, easing: 'linear' })).toEqual(DEFAULT_SETTINGS);
     });
 
-    it('resets only the style for one the tuner has but that is not built here (grow, open)', () => {
-        expect(sanitiseSettings({ style: 'grow', duration: 900, easing: 'linear' })).toEqual({ ...DEFAULT_SETTINGS, duration: 900, easing: 'linear' });
-        expect(sanitiseSettings({ style: 'open' }).style).toBe(DEFAULT_SETTINGS.style);
+    it('keeps grow and open, which are built', () => {
+        expect(sanitiseSettings({ style: 'grow', duration: 900 })).toEqual({ ...DEFAULT_SETTINGS, style: 'grow', duration: 900 });
+        expect(sanitiseSettings({ style: 'open' }).style).toBe('open');
+    });
+
+    it("takes Preset 1's value for an opening or pictures option nobody lists, and for a tint that is a number", () => {
+        const result = sanitiseSettings({ style: 'open', opening: 'spin', pics: 7, tint: 1 });
+
+        expect(result).toEqual({ ...DEFAULT_SETTINGS, style: 'open' });
+    });
+
+    it('clamps how soon the tile pictures are gone to 0 to 100, and takes the default for a string', () => {
+        expect(sanitiseSettings({ ghostOut: 400 }).ghostOut).toBe(100);
+        expect(sanitiseSettings({ ghostOut: -20 }).ghostOut).toBe(0);
+        expect(sanitiseSettings({ ghostOut: '50%' }).ghostOut).toBe(DEFAULT_SETTINGS.ghostOut);
     });
 
     it('ignores keys no control has', () => {
-        const result = sanitiseSettings({ duration: 300, tint: 'yes', head: 'moves', layout: 'cards', ghostOut: 5, extra: true });
+        const result = sanitiseSettings({ duration: 300, head: 'moves', layout: 'cards', extra: true });
 
         expect(result).toEqual({ ...DEFAULT_SETTINGS, duration: 300 });
         expect(Object.keys(result)).toEqual(Object.keys(DEFAULT_SETTINGS));

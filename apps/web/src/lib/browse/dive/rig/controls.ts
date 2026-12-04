@@ -5,7 +5,7 @@ import { STYLES } from '../styles/index.js';
 export type NumberKey = { [K in keyof DiveSettings]: DiveSettings[K] extends number ? K : never }[keyof DiveSettings];
 
 /** The settings that are one of a list. */
-export type ChoiceKey = 'style' | 'easing' | 'origin' | 'follow' | 'rate';
+export type ChoiceKey = 'style' | 'opening' | 'pics' | 'easing' | 'origin' | 'follow' | 'tint' | 'rate';
 
 interface Shared {
     label: string;
@@ -38,14 +38,18 @@ export type Control = RangeControl | ChoiceControl;
 
 /** The tuner's names for the styles the rig can offer; a style is listed only when the registry has it. */
 const STYLE_LABELS: Record<string, string> = {
+    grow: 'Tile grows into the page',
     zoom: 'Whole page zooms and fades',
     swap: 'Old page grows out, new page grows in',
     through: 'Fade through, scaled from the folder',
+    open: 'Folder opens where it is',
 };
 
 const isSwap = (s: DiveSettings) => s.style === 'swap';
 const isZoom = (s: DiveSettings) => s.style === 'zoom';
 const isThrough = (s: DiveSettings) => s.style === 'through';
+const isGrow = (s: DiveSettings) => s.style === 'grow';
+const isOpen = (s: DiveSettings) => s.style === 'open';
 
 function range(key: NumberKey, label: string, [min, max, step]: [number, number, number], unit: string, when?: Shared['when']): RangeControl {
     return { kind: 'range', key, label, min, max, step, unit, ...(when ? { when } : {}) };
@@ -67,6 +71,24 @@ export function listStyleOptions(): Array<[string, string]> {
 export function listControls(): Control[] {
     return [
         choice('style', 'Style', listStyleOptions()),
+        choice(
+            'opening',
+            'The new page',
+            [
+                ['grow', 'Opens up from the folder'],
+                ['fade', 'Fades in where it is'],
+            ],
+            isOpen,
+        ),
+        choice(
+            'pics',
+            'The four pictures on the folder',
+            [
+                ['travel', 'Travel to their places in the new page'],
+                ['fade', 'Fade out'],
+            ],
+            isOpen,
+        ),
         range('duration', 'Duration', [50, 1500, 10], ' ms', (s) => !isThrough(s)),
         range('returnPct', 'Way back up takes', [20, 200, 5], '% of that', (s) => !isThrough(s)),
         range('outMs', 'Old content is gone in', [20, 1000, 10], ' ms', isThrough),
@@ -87,17 +109,32 @@ export function listControls(): Control[] {
         range('y1', 'Curve y1', [-1, 2, 0.01], '', (s) => s.easing === 'custom'),
         range('x2', 'Curve x2', [0, 1, 0.01], '', (s) => s.easing === 'custom'),
         range('y2', 'Curve y2', [-1, 2, 0.01], '', (s) => s.easing === 'custom'),
-        range('inFrom', 'New page starts to appear at', [0, 100, 5], '%', isSwap),
-        range('inTo', 'New page is fully there by', [0, 100, 5], '%', isSwap),
-        range('newScale', 'New page starts at size', [0, 100, 1], '%', (s) => isZoom(s) || isSwap(s)),
+        range('ghostOut', 'Tile pictures are gone by', [0, 100, 5], '% of the move', (s) => isGrow(s) || (isOpen(s) && s.pics === 'fade')),
+        range('inFrom', 'New page starts to appear at', [0, 100, 5], '%', (s) => isGrow(s) || isSwap(s) || isOpen(s)),
+        range('inTo', 'New page is fully there by', [0, 100, 5], '%', (s) => isGrow(s) || isSwap(s) || isOpen(s)),
+        range('newScale', 'New page starts at size', [0, 100, 1], '%', (s) => isZoom(s) || isSwap(s) || isOpen(s)),
         range('newBy', 'New page is fully there by', [0, 100, 5], '%', isZoom),
         range('oldOpacity', 'Old page fades to', [0, 100, 5], '% visible', (s) => !isThrough(s)),
         range('oldBy', 'Old page has faded by', [0, 100, 5], '%', (s) => !isThrough(s)),
         range('oldScale', 'Old page grows to', [100, 200, 1], '%', (s) => !isThrough(s)),
-        choice('origin', 'Pages grow and shrink around', [
-            ['folder', 'The folder'],
-            ['centre', 'The middle of the page'],
-        ]),
+        choice(
+            'origin',
+            'Pages grow and shrink around',
+            [
+                ['folder', 'The folder'],
+                ['centre', 'The middle of the page'],
+            ],
+            (s) => !isGrow(s) && !isOpen(s),
+        ),
+        choice(
+            'tint',
+            'The opening while it grows',
+            [
+                ['no', 'Same colour as the page'],
+                ['yes', 'A shade lighter, darkening as it grows'],
+            ],
+            (s) => isGrow(s) || (isOpen(s) && s.opening === 'grow'),
+        ),
         choice('follow', 'While you push (Cmd + scroll, or pinch)', [
             ['yes', 'The dive follows the push, then finishes'],
             ['no', 'The folder swells, the dive plays after'],

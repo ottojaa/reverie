@@ -76,6 +76,11 @@ export function toClipGeometry(page: HTMLElement, scroller: HTMLElement): ClipGe
     };
 }
 
+/** The visible area under `page`'s header, in viewport pixels. */
+export function toAreaUnderHeader(page: HTMLElement, scroller: HTMLElement): { left: number; top: number; width: number; height: number } {
+    return toClipGeometry(page, scroller).clip;
+}
+
 /** Puts `clip` and `box` where `toClipGeometry` says. */
 export function placeClip(clip: HTMLElement, box: HTMLElement, geometry: ClipGeometry): void {
     Object.assign(clip.style, {
@@ -116,6 +121,8 @@ export function freezePage(page: HTMLElement, scroller: HTMLElement): Ghost {
     clip.setAttribute('inert', '');
     clip.setAttribute('aria-hidden', 'true');
     clip.dataset.diveGhost = '';
+    // What the arriving page's header is not part of: a dive that moves the old page's copy finds it by this.
+    copy.dataset.diveCopy = '';
 
     for (const element of [copy, ...Array.from(copy.querySelectorAll('[id]'))]) element.removeAttribute('id');
 

@@ -1,10 +1,11 @@
-import { toEasing } from './easing.js';
-import { findScroller, toRestingBox, toVisibleArea } from './freeze.js';
+import { createAnchoring, type Resolved } from './anchoring.js';
+import { createCatchUp, type CatchUp } from './catchUp.js';
 import type { DiveSettings } from './defaults.js';
+import { buildRig, seekMove, toEnd } from './rig.js';
 import { currentSettings } from './settings.js';
 import { STYLES } from './styles/index.js';
 import { swap } from './styles/swap.js';
-import type { DivePages, DiveScene, DiveStyle, Point, Rect } from './styles/style.js';
+import type { DivePages } from './styles/style.js';
 import { waitUpTo } from './wait.js';
 import { hasReachedEnd, startOrFinish, toTimeLeft } from './finish.js';
 
@@ -16,6 +17,8 @@ export const RUN_BACK_RATE = 1.5;
 export interface StagedDive {
     /** Moves to a push's progress, 0 to 1 (how far a full push goes is inside). */
     seek(progress: number): void;
+    /** The push progress the dive is showing now (0 to 1): behind the fingers while it closes a gap, or while it is kept unseen. */
+    at(): number;
     /** Plays on from wherever it is; resolves at the end. */
     play(): Promise<void>;
     /** Runs back to the first frame, 1.5 times as fast as it plays; resolves when it is there. */
@@ -26,161 +29,20 @@ export interface StagedDive {
     end(): void;
 }
 
-/** What one build of the style left behind: its animations, and how to look its origins up again or put it all back. */
-interface Rig {
-    animations: Animation[];
-    lead: Animation;
-    seekBy: NonNullable<DiveStyle['seekBy']>;
-    settle(): void;
-    release(): void;
-}
+/** A paused animation reports a clock a hair past zero until the pause has taken hold: less than this is still the first frame. */
+const MOVED_MS = 1;
 
-function toRect(box: Rect): Rect {
-    return { left: box.left, top: box.top, width: box.width, height: box.height };
-}
-
-function toView(): Rect {
-    const scroller = findScroller();
-
-    return scroller ? toVisibleArea(scroller) : toRect(document.documentElement.getBoundingClientRect());
-}
-
-function isOnScreen(box: Rect, view: Rect): boolean {
-    return box.left < view.left + view.width && box.left + box.width > view.left && box.top < view.top + view.height && box.top + box.height > view.top;
-}
-
-/** The folder's tile or row on the parent side, as it sits now; null when it is not on screen. */
-function findTile(pages: DivePages, view: Rect): { box: Rect } | null {
-    if (!pages.folderId) return null;
-
-    const parent = pages.way === 'in' ? pages.leaving : pages.arriving;
-    const element = Array.from(parent.querySelectorAll('[data-folder-id]')).find((candidate) => candidate.getAttribute('data-folder-id') === pages.folderId);
-
-    if (!element) return null;
-
-    const box = toRect(element.getBoundingClientRect());
-
-    return isOnScreen(box, view) ? { box } : null;
-}
-
-/** The style the settings name; swap when the name is not a registered one. */
-function toStyle(settings: DiveSettings): DiveStyle {
-    return STYLES[settings.style] ?? swap;
-}
-
-/** How long the dive lasts on its clock: the end of whichever animation ends last (a delay counts). */
-function toEnd(animations: Animation[]): number {
-    return Math.max(...animations.map((animation) => Number(animation.effect?.getComputedTiming().endTime ?? 0)));
-}
-
-/** How many times the search for a move's time halves its range: well under a frame for a long dive. */
-const MOVE_SEARCH_STEPS = 14;
+/** How many frames a dive waits for the pages to show what it is anchored to before it plays with what there is. */
+const PENDING_FRAMES = 12;
 
 /**
- * The time on the clock at which the lead has covered `share` of its eased move, searched for because a soft-landing
- * curve covers most of its distance early. Going up the animations play in reverse, so the move covered is what is left
- * of the progress. Leaves every animation at that time.
+ * What a rebuild would change, as text: where the tile and the area are and where each picture flies from and to. A dive
+ * is only built again when this differs (the router moves the scroll position after a page has mounted).
  */
-function seekMove(rig: Rig, share: number, isUp: boolean): void {
-    let low = 0;
-    let high = toEnd(rig.animations);
-    let time = high * share;
+function toSignature(resolved: Resolved): string {
+    const { tile, area, flights } = resolved.facts;
 
-    for (let step = 0; step < MOVE_SEARCH_STEPS; step++) {
-        time = (low + high) / 2;
-        rig.lead.currentTime = time;
-
-        const progress = rig.lead.effect?.getComputedTiming().progress ?? 1;
-
-        if ((isUp ? 1 - progress : progress) < share) low = time;
-        else high = time;
-    }
-
-    for (const animation of rig.animations) animation.currentTime = time;
-}
-
-/** Above the frozen copy of the old page (10) and the preview (9), below the selection bar (20) and the upload button (30). */
-const RAISED_Z_INDEX = '11';
-
-/**
- * Draws the arriving page over the copy of the old one. The preview is a fixed box of its own, so that box is raised; the
- * live page is raised in place (no ancestor up to the document makes a stacking context, so its z-index meets the copy's).
- */
-function raise(arriving: HTMLElement, style: DiveScene['style']): void {
-    const preview = arriving.closest<HTMLElement>('[data-dive-preview]');
-
-    if (preview) return style(preview, { zIndex: RAISED_Z_INDEX });
-
-    style(arriving, { position: 'relative', zIndex: RAISED_Z_INDEX });
-}
-
-/** Builds the style's dive on the pages, paused, with the means to settle its origins and put everything back. */
-function buildRig(pages: DivePages, settings: DiveSettings, tile: { box: Rect } | null): Rig {
-    const view = toView();
-    const saved = new Map<HTMLElement, Record<string, string>>();
-    const added: HTMLElement[] = [];
-    const pivots: Array<[HTMLElement, Point]> = [];
-
-    const style: DiveScene['style'] = (element, props) => {
-        const before = saved.get(element) ?? {};
-
-        for (const [key, value] of Object.entries(props)) {
-            before[key] ??= String(Reflect.get(element.style, key) ?? '');
-            Reflect.set(element.style, key, value);
-        }
-
-        saved.set(element, before);
-    };
-
-    const place = ([element, point]: [HTMLElement, Point]) => {
-        const rest = toRestingBox(element);
-
-        style(element, { transformOrigin: `${point.x - rest.left}px ${point.y - rest.top}px` });
-    };
-
-    const scene: DiveScene = {
-        ...pages,
-        parent: pages.way === 'in' ? pages.leaving : pages.arriving,
-        child: pages.way === 'in' ? pages.arriving : pages.leaving,
-        tile,
-        view,
-        easing: toEasing(settings),
-        style,
-        pivot(element, point) {
-            pivots.push([element, point]);
-            place([element, point]);
-        },
-        add(element, into) {
-            (into ?? document.body).append(element);
-            added.push(element);
-        },
-    };
-    const diveStyle = toStyle(settings);
-
-    if (diveStyle.front === 'child' && pages.way === 'in') raise(pages.arriving, style);
-
-    const built = diveStyle.build(scene, settings);
-
-    for (const animation of built.animations) {
-        animation.pause();
-        animation.playbackRate = settings.rate;
-    }
-
-    return {
-        animations: built.animations,
-        lead: built.lead ?? built.animations[0]!,
-        seekBy: diveStyle.seekBy ?? 'time',
-        settle: () => pivots.forEach(place),
-        release() {
-            for (const animation of built.animations) animation.cancel();
-
-            for (const element of added) element.remove();
-
-            for (const [element, before] of saved) {
-                for (const [key, value] of Object.entries(before)) Reflect.set(element.style, key, value);
-            }
-        },
-    };
+    return JSON.stringify([resolved.style === swap, tile?.box, tile?.picture, area, flights.map((flight) => [flight.from, flight.to])]);
 }
 
 /**
@@ -190,12 +52,24 @@ function buildRig(pages: DivePages, settings: DiveSettings, tile: { box: Rect } 
  * `restage`. Only `end` puts it away.
  */
 export function stageDive(pages: DivePages, settings: DiveSettings = currentSettings()): StagedDive {
-    let tile = findTile(pages, toView());
-    let rig = buildRig(pages, settings, tile);
+    const resolve = createAnchoring(STYLES[settings.style] ?? swap, settings);
+    let arriving = pages.arriving;
+    let resolved = resolve({ ...pages, arriving }, false, false);
+    let rig = buildRig(pages, settings, resolved.style, resolved.facts);
     let rate = settings.rate;
     let isRunning = false;
     let isEnded = false;
     let frame = 0;
+    let waiting = 0;
+    let isReady: Promise<void> | null = null;
+
+    let markReady = () => {};
+
+    // A push that came while the page it is going to was still drawing its cards: kept here, unseen, until the style is known.
+    let wanted: number | null = null;
+    // The fingers will have moved on while it was kept, so the dive closes that gap over a few frames instead of jumping it.
+    let gliding: CatchUp | null = null;
+    let shownAt = 0;
 
     // Resolves when the animations in `pick()` have finished or been cancelled; a restage swaps them, and then it waits for the new ones.
     // Chromium sometimes never settles `finished` for an animation played backwards to its start (one with a delay and
@@ -215,29 +89,145 @@ export function stageDive(pages: DivePages, settings: DiveSettings = currentSett
         }
     };
 
+    const hasMoved = () => Number(rig.lead.currentTime ?? 0) >= MOVED_MS;
+
+    // A page on screen that is still drawing shows its tiles within a frame or two; waiting for them costs less than playing
+    // the wrong style. A stand-in that is not on screen has no such moment, so a push there moves the dive at once.
+    const isDrawingOnScreen = () => resolved.pending && (pages.way === 'in' ? pages.leaving : arriving).isConnected;
+
+    const seekTo = (progress: number) => {
+        shownAt = progress;
+        const share = Math.max(0, Math.min(1, progress)) * (settings.followTo / 100);
+
+        if (rig.seekBy === 'move') return seekMove(rig, share, pages.way === 'up');
+
+        for (const animation of rig.animations) animation.currentTime = share * toEnd(rig.animations);
+    };
+
+    // The push that was kept is applied now that the style is known (or the dive is let go of waiting).
+    const applyWanted = () => {
+        if (wanted === null) return;
+
+        const progress = wanted;
+
+        wanted = null;
+        gliding = createCatchUp(seekTo, () => (gliding = null));
+        gliding.to(progress);
+    };
+
+    const stopGliding = () => {
+        gliding?.cancel();
+        gliding = null;
+    };
+
+    // Looks at the pages again and builds the dive again from what it sees, at the same time and (when it was going) still going.
+    // An anchored dive looks with its own styles off the pages: a card or a tile seen under the dive's scale is not where it
+    // will rest. So it is always built again; the others only when something they are built from has moved.
+    const rebuild = (force: boolean, always: boolean): void => {
+        const moved = hasMoved();
+        const time = Number(rig.lead.currentTime ?? 0);
+        // A playing dive keeps its clock: the new animations are given the start time that puts them at `time` now, so they
+        // do not wait a frame or two to start (as a plain `play()` does) while the old ones had already been going.
+        const clock = document.timeline.currentTime;
+        const startedAt = isRunning && typeof clock === 'number' ? clock - time / rate : undefined;
+        const isAnchored = resolved.style.anchored === true;
+
+        if (isAnchored) rig.release();
+
+        const next = resolve({ ...pages, arriving }, moved, force);
+        const before = resolved;
+
+        resolved = next;
+
+        if (!isAnchored && !always && toSignature(next) === toSignature(before) && next.facts.pictures === before.facts.pictures) return;
+
+        rig.release();
+        rig = buildRig({ ...pages, arriving }, settings, next.style, next.facts);
+
+        for (const animation of rig.animations) {
+            animation.currentTime = time;
+            animation.playbackRate = rate;
+
+            if (!isRunning) continue;
+
+            if (typeof startedAt === 'number') animation.startTime = startedAt;
+            else animation.play();
+        }
+    };
+
+    const refresh = (force: boolean): boolean => {
+        rebuild(force, false);
+
+        return resolved.pending;
+    };
+
+    // While the pages have not shown what the dive is anchored to, looks every frame, for a few frames at most. `play`
+    // waits for that, so the dive starts as the style it is going to be.
+    const watch = () => {
+        cancelAnimationFrame(waiting);
+
+        // Whoever was waiting on the loop that was just cancelled is let go.
+        if (isEnded || !resolved.pending) return (applyWanted(), markReady());
+
+        let count = 0;
+
+        const step = () => {
+            count += 1;
+
+            if (!isEnded && refresh(count >= PENDING_FRAMES)) {
+                waiting = requestAnimationFrame(step);
+
+                return;
+            }
+
+            applyWanted();
+            markReady();
+        };
+
+        isReady ??= new Promise((done) => (markReady = () => (done(), (isReady = null))));
+        waiting = requestAnimationFrame(step);
+    };
+
+    watch();
+
     return {
         seek(progress) {
             if (isEnded) return;
 
-            const share = Math.max(0, Math.min(1, progress)) * (settings.followTo / 100);
+            if (gliding) return gliding.to(progress);
 
-            if (rig.seekBy === 'move') return seekMove(rig, share, pages.way === 'up');
+            if (!hasMoved() && isDrawingOnScreen()) {
+                wanted = progress;
 
-            for (const animation of rig.animations) animation.currentTime = share * toEnd(rig.animations);
+                return;
+            }
+
+            wanted = null;
+            seekTo(progress);
         },
 
+        at: () => shownAt,
+
         play() {
-            if (isEnded) return Promise.resolve();
+            const start = (): Promise<void> => {
+                if (isEnded) return Promise.resolve();
 
-            isRunning = true;
+                stopGliding();
 
-            for (const animation of rig.animations) startOrFinish(animation);
+                isRunning = true;
 
-            return settled(() => rig.animations);
+                for (const animation of rig.animations) startOrFinish(animation);
+
+                return settled(() => rig.animations);
+            };
+
+            return isReady ? isReady.then(start) : start();
         },
 
         runBack() {
             if (isEnded) return Promise.resolve();
+
+            stopGliding();
 
             const moving = rig.animations.filter((animation) => Number(animation.currentTime) > 0);
 
@@ -255,39 +245,26 @@ export function stageDive(pages: DivePages, settings: DiveSettings = currentSett
         restage(next) {
             if (isEnded) return;
 
-            const time = Number(rig.lead.currentTime ?? 0);
-            // A playing dive keeps its clock: the new animations are given the start time that puts them at `time` now, so they
-            // do not wait a frame or two to start (as a plain `play()` does) while the old ones had already been going.
-            const clock = document.timeline.currentTime;
-            const startedAt = isRunning && typeof clock === 'number' ? clock - time / rate : undefined;
-
-            rig.release();
-            // Going up, the tile is on the arriving page, which only now is the real one.
-            const staged = { ...pages, arriving: next };
-
-            tile = pages.way === 'in' ? tile : findTile(staged, toView());
-            rig = buildRig(staged, settings, tile);
-
-            for (const animation of rig.animations) {
-                animation.currentTime = time;
-                animation.playbackRate = rate;
-
-                if (!isRunning) continue;
-
-                if (typeof startedAt === 'number') animation.startTime = startedAt;
-                else animation.play();
-            }
-
-            // The router moves the scroll position after the page has mounted, and the origin follows it.
+            arriving = next;
+            rebuild(false, true);
+            // The router moves the scroll position after the page has mounted, and what the dive is anchored to follows it.
             cancelAnimationFrame(frame);
-            frame = requestAnimationFrame(() => rig.settle());
+            frame = requestAnimationFrame(() => {
+                rig.settle();
+                refresh(false);
+                watch();
+            });
+            watch();
         },
 
         end() {
             if (isEnded) return;
 
             isEnded = true;
+            stopGliding();
             cancelAnimationFrame(frame);
+            cancelAnimationFrame(waiting);
+            markReady();
             rig.release();
         },
     };

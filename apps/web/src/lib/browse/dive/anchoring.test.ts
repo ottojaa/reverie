@@ -1,0 +1,159 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createAnchoring } from './anchoring.js';
+import { PRESETS, toPresetSettings } from './rig/presets.js';
+import { STYLES } from './styles/index.js';
+import { swap } from './styles/swap.js';
+import type { DivePages } from './styles/style.js';
+
+const PRESET_3 = toPresetSettings(PRESETS[2]!, 1);
+
+/** Gives `element` a box: jsdom does no layout. */
+function place(element: Element, left: number, top: number, width: number, height: number): void {
+    element.getBoundingClientRect = () => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) });
+}
+
+/** A parent page with the folder's tile showing `count` pictures (documents d0, d1, ...), and a child page that shows `cards` of them. */
+function toPages(way: 'in' | 'up', count: number, cards: number, isTileShown = true): DivePages {
+    const parent = document.createElement('div');
+    const child = document.createElement('div');
+
+    document.body.append(parent, child);
+
+    if (isTileShown) {
+        const tile = document.createElement('a');
+        const pictures = document.createElement('div');
+
+        tile.setAttribute('data-folder-id', 'f1');
+        pictures.setAttribute('data-tile-pictures', '');
+        place(tile, 300, 200, 160, 220);
+        place(pictures, 300, 200, 160, 120);
+
+        for (let index = 0; index < count; index += 1) {
+            const cell = document.createElement('div');
+
+            cell.setAttribute('data-picture-of', `d${index}`);
+            place(cell, 300 + index * 40, 200, 40, 60);
+            pictures.append(cell);
+        }
+
+        tile.append(pictures);
+        parent.append(tile);
+    }
+
+    for (let index = 0; index < cards; index += 1) {
+        const card = document.createElement('div');
+
+        card.setAttribute('data-document-card', '');
+        card.setAttribute('data-picture-of', `d${index}`);
+        place(card, 250 + index * 220, 150, 200, 150);
+        child.append(card);
+    }
+
+    // The scroller is missing here, so the area is the document's.
+    place(document.documentElement, 0, 0, 1400, 900);
+
+    return way === 'in' ? { way, leaving: parent, arriving: child, folderId: 'f1' } : { way, leaving: child, arriving: parent, folderId: 'f1' };
+}
+
+beforeEach(() => {
+    document.body.innerHTML = '';
+});
+
+describe('the anchored choices of a dive', () => {
+    it('flies the tile pictures when every one has a card on the new page', () => {
+        const resolve = createAnchoring(STYLES['open']!, PRESET_3);
+        const resolved = resolve(toPages('in', 4, 4), false, false);
+
+        expect(resolved.style).toBe(STYLES['open']);
+        expect(resolved.facts.flights).toHaveLength(4);
+        expect(resolved.pending).toBe(false);
+    });
+
+    it('flies none when one has no card: all or nothing', () => {
+        const resolve = createAnchoring(STYLES['open']!, PRESET_3);
+        const resolved = resolve(toPages('in', 4, 3), false, true);
+
+        expect(resolved.facts.flights).toEqual([]);
+        expect(resolved.facts.pictures).not.toBeNull();
+        expect(resolved.pending).toBe(false);
+    });
+
+    it('flies fewer than four when the tile has fewer, each to its card', () => {
+        const resolve = createAnchoring(STYLES['open']!, PRESET_3);
+
+        expect(resolve(toPages('in', 2, 2), false, false).facts.flights).toHaveLength(2);
+    });
+
+    it('waits while the new page has drawn none of its cards, and then decides once', () => {
+        const pages = toPages('in', 4, 0);
+        const resolve = createAnchoring(STYLES['open']!, PRESET_3);
+
+        expect(resolve(pages, false, false).pending).toBe(true);
+
+        for (let index = 0; index < 4; index += 1) {
+            const card = document.createElement('div');
+
+            card.setAttribute('data-document-card', '');
+            card.setAttribute('data-picture-of', `d${index}`);
+            place(card, 250 + index * 220, 150, 200, 150);
+            pages.arriving.append(card);
+        }
+
+        const resolved = resolve(pages, false, false);
+
+        expect(resolved.facts.flights).toHaveLength(4);
+        expect(resolved.pending).toBe(false);
+
+        // A card that goes away later does not turn the decision back.
+        pages.arriving.firstElementChild?.remove();
+        expect(resolve(pages, false, false).facts.flights).toEqual([]);
+    });
+
+    it('does not fly when the setting says the pictures fade, and does not wait for cards', () => {
+        const resolve = createAnchoring(STYLES['open']!, { ...PRESET_3, pics: 'fade' });
+        const resolved = resolve(toPages('in', 4, 0), false, false);
+
+        expect(resolved.facts.flights).toEqual([]);
+        expect(resolved.pending).toBe(false);
+    });
+
+    it('plays swap with no tile on screen, and says so without waiting for ever', () => {
+        const resolve = createAnchoring(STYLES['grow']!, PRESET_3);
+        const resolved = resolve(toPages('in', 4, 4, false), false, false);
+
+        expect(resolved.style).toBe(swap);
+        expect(resolved.facts.tile).toBeNull();
+    });
+
+    it('keeps swap for a dive that has moved before the tile could be looked at', () => {
+        const resolve = createAnchoring(STYLES['grow']!, PRESET_3);
+
+        expect(resolve(toPages('in', 4, 4), true, false).style).toBe(swap);
+    });
+
+    it('keeps the style it chose: a dive that began as grow does not turn into swap when the tile later scrolls away', () => {
+        const pages = toPages('in', 4, 4);
+        const resolve = createAnchoring(STYLES['grow']!, PRESET_3);
+
+        expect(resolve(pages, false, false).style).toBe(STYLES['grow']);
+        pages.leaving.innerHTML = '';
+        expect(resolve(pages, true, false).style).toBe(STYLES['grow']);
+    });
+
+    it('gives a private folder (a tile with no pictures) no pictures at all', () => {
+        const pages = toPages('in', 0, 4);
+        const resolved = createAnchoring(STYLES['open']!, PRESET_3)(pages, false, true);
+
+        expect(resolved.facts.pictures).toBeNull();
+        expect(resolved.facts.flights).toEqual([]);
+    });
+
+    it('makes the stage and the copies once, however often it looks', () => {
+        const pages = toPages('in', 4, 4);
+        const resolve = createAnchoring(STYLES['open']!, PRESET_3);
+        const first = resolve(pages, false, false);
+
+        expect(resolve(pages, false, false).facts.pictures).toBe(first.facts.pictures);
+    });
+});
