@@ -214,7 +214,8 @@ export function DocumentPage() {
                     </motion.div>
                 </AnimatePresence>
 
-                {stepping && <StepArrows stepping={stepping} documentId={document.id} />}
+                {/* Over a picture being cropped or a video being trimmed, one click would step away and drop the edit. */}
+                {stepping && !isEditMode && <StepArrows stepping={stepping} documentId={document.id} />}
             </motion.div>
 
             {/* Insight panel overlay */}
