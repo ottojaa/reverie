@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createPush, PUSH_IDLE_MS, PUSH_REPEAT_LOCK_MS, type Push, type PushWheel } from './push.js';
+import { createPush, createPushLock, PUSH_IDLE_MS, PUSH_REPEAT_LOCK_MS, type Push, type PushWheel } from './push.js';
 
 function wheel(deltaY: number, overrides: Partial<PushWheel> = {}): PushWheel {
     return { deltaY, deltaMode: 0, ctrlKey: false, metaKey: false, clientX: 40, clientY: 60, ...overrides };
@@ -116,5 +116,112 @@ describe('createPush', () => {
         tracker.wheel(wheel(-1, { ctrlKey: true, deltaMode: 1 }), 20);
 
         expect(commits).toHaveLength(1);
+    });
+});
+
+describe('createPush progress and cancel', () => {
+    function track(options: { lock?: ReturnType<typeof createPushLock> } = {}) {
+        const log: string[] = [];
+        const tracker = createPush((push) => log.push(`commit ${push.direction}`), {
+            onProgress: (progress, push) => log.push(`progress ${push.direction} ${progress.toFixed(2)}`),
+            onCancel: (push) => log.push(`cancel ${push.direction}`),
+            ...options,
+        });
+
+        return { log, tracker };
+    }
+
+    it('reports progress towards 1 and then commits once, with no progress after the commit', () => {
+        const { log, tracker } = track();
+
+        for (let i = 0; i < 8; i++) tracker.wheel(wheel(-12, { ctrlKey: true }), i * 16);
+
+        const progress = log.filter((line) => line.startsWith('progress')).map((line) => Number(line.split(' ')[2]));
+
+        expect(progress.length).toBeGreaterThan(1);
+        expect(progress).toEqual([...progress].sort((a, b) => a - b));
+        expect(log.filter((line) => line.startsWith('commit'))).toEqual(['commit in']);
+        expect(log.at(-1)).toBe('commit in');
+    });
+
+    it('moves back towards 0 when the fingers reverse', () => {
+        const { log, tracker } = track();
+
+        tracker.wheel(wheel(-12, { ctrlKey: true }), 0);
+        tracker.wheel(wheel(-12, { ctrlKey: true }), 16);
+        tracker.wheel(wheel(10, { ctrlKey: true }), 32);
+
+        const values = log.map((line) => Number(line.split(' ')[2]));
+
+        expect(values[2]).toBeLessThan(values[1] ?? 0);
+        expect(log.every((line) => line.startsWith('progress in'))).toBe(true);
+    });
+
+    it('flips the direction after crossing 0', () => {
+        const { log, tracker } = track();
+
+        tracker.wheel(wheel(-12, { ctrlKey: true }), 0);
+        tracker.wheel(wheel(20, { ctrlKey: true }), 16);
+
+        expect(log).toEqual(['progress in 0.30', 'progress out 0.20']);
+    });
+
+    it('cancels a push that rests before 1, once, and starts afresh after', () => {
+        const { log, tracker } = track();
+
+        tracker.wheel(wheel(-20, { ctrlKey: true }), 0);
+        tracker.rest();
+        tracker.rest();
+        tracker.wheel(wheel(-20, { ctrlKey: true }), 1000);
+
+        expect(log).toEqual(['progress in 0.50', 'cancel in', 'progress in 0.50']);
+    });
+
+    it('cancels at the next event after a rest when nobody called rest', () => {
+        const { log, tracker } = track();
+
+        tracker.wheel(wheel(-20, { ctrlKey: true }), 0);
+        tracker.wheel(wheel(-20, { ctrlKey: true }), PUSH_IDLE_MS + 1);
+
+        expect(log).toEqual(['progress in 0.50', 'cancel in', 'progress in 0.50']);
+    });
+
+    it('does not cancel a push that committed', () => {
+        const { log, tracker } = track();
+
+        for (let i = 0; i < 8; i++) tracker.wheel(wheel(-20, { ctrlKey: true }), i * 16);
+
+        tracker.rest();
+
+        expect(log.filter((line) => line.startsWith('cancel'))).toEqual([]);
+    });
+
+    it('ignores the rest of the gesture after cancel() (Escape), then listens again once it has rested', () => {
+        const { log, tracker } = track();
+
+        tracker.wheel(wheel(-20, { ctrlKey: true }), 0);
+        tracker.cancel();
+
+        expect(tracker.wheel(wheel(-20, { ctrlKey: true }), 16)).toBe(true);
+        expect(tracker.isActive()).toBe(false);
+
+        tracker.wheel(wheel(-20, { ctrlKey: true }), 16 + PUSH_IDLE_MS);
+
+        expect(log).toEqual(['progress in 0.50', 'cancel in', 'progress in 0.50']);
+    });
+
+    it('keeps one gesture one gesture across trackers that share a lock: the successor of a committed target stays quiet', () => {
+        const lock = createPushLock();
+        const first = track({ lock });
+        const second = track({ lock });
+
+        for (let t = 0; t < 400; t += 16) first.tracker.wheel(wheel(-20, { ctrlKey: true }), t);
+        for (let t = 400; t < 900; t += 16) second.tracker.wheel(wheel(-20, { ctrlKey: true }), t);
+
+        expect(second.log).toEqual([]);
+
+        second.tracker.wheel(wheel(-20, { ctrlKey: true }), 900 + PUSH_IDLE_MS);
+
+        expect(second.log).toEqual(['progress in 0.50']);
     });
 });

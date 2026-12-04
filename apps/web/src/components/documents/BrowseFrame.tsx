@@ -1,4 +1,5 @@
 import { UploadFAB } from '@/components/upload';
+import { registerPage } from '@/lib/browse/dive/controller';
 import { NavContext } from '@/lib/browse/nav/NavContext';
 import type { DocumentPaging } from '@/lib/browse/nav/paging';
 import { SelectAllProgress } from '@/lib/browse/nav/SelectAllProgress';
@@ -63,10 +64,11 @@ export function BrowseFrame({ documents, paging, children }: BrowseFrameProps) {
         <NavContext.Provider value={model.context}>
             {/* Focusable (not tabbable) so a key press can take focus off a clicked card and the browser's own ring stays away. */}
             <div ref={frameRef} tabIndex={-1} className="relative flex min-h-full flex-col outline-none">
-                <div className={`flex-1 p-6 transition-[padding-bottom] duration-200 ${hasSelection ? 'pb-24' : ''}`}>
+                {/* The page is what a dive moves; the upload button (fixed) stays outside it, so a transform on the page cannot carry it. */}
+                <div ref={registerPage} className={`flex-1 p-6 transition-[padding-bottom] duration-200 ${hasSelection ? 'pb-24' : ''}`}>
                     {children}
-                    <UploadFAB />
                 </div>
+                <UploadFAB />
                 <SelectionBox boxRef={boxRef} />
                 <SelectAllProgress loaded={selectingLoaded} />
                 <SelectionBanner documents={documents} />

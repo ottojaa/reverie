@@ -13,7 +13,11 @@ const part = vi.hoisted(() => async (name: string) => {
     return () => createElement('div', { 'data-part': name });
 });
 
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }));
+vi.mock('@tanstack/react-router', () => ({
+    useNavigate: () => vi.fn(),
+    useRouter: () => ({ subscribe: () => vi.fn(), history: { back: vi.fn() }, state: { location: { state: {} } } }),
+}));
+vi.mock('@/lib/browse/dive/usePrefetchFolder', () => ({ usePrefetchFolder: () => vi.fn() }));
 vi.mock('@/lib/sections', () => ({
     useCurrentSection: () => ({ ...toTestFolder('trip'), children: [toTestFolder('lisbon')] }),
     useSections: () => ({ data: [] }),
