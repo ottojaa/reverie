@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { PreviewProvider } from '@/lib/browse/dive/preview-context';
 import { createElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount, settle } from '../../testing/render';
@@ -60,5 +61,27 @@ describe('StepList return', () => {
         expect(onReturn).not.toHaveBeenCalled();
 
         view.unmount();
+    });
+
+    it('takes nothing inside a dive preview, so the live page that follows still finds it', async () => {
+        const onReturn = vi.fn(() => true);
+
+        noteShown('entry-1', JSON.stringify(sourceA), 'b');
+        noteStepped();
+
+        const preview = mount(createElement(PreviewProvider, { value: { scrollTop: 0, setContent: () => {} } }, listOf(sourceA, onReturn)));
+
+        await settle(600);
+        preview.unmount();
+
+        expect(onReturn).not.toHaveBeenCalled();
+
+        const live = mount(listOf(sourceA, onReturn));
+
+        await settle(600);
+
+        expect(onReturn).toHaveBeenCalledWith('b', true);
+
+        live.unmount();
     });
 });
