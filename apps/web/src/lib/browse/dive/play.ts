@@ -32,8 +32,8 @@ export interface StagedDive {
 /** A paused animation reports a clock a hair past zero until the pause has taken hold: less than this is still the first frame. */
 const MOVED_MS = 1;
 
-/** How many frames a dive waits for the pages to show what it is anchored to before it plays with what there is. */
-const PENDING_FRAMES = 12;
+/** How long a dive waits for the page that has mounted to show what it is anchored to before it plays with what there is. */
+const PENDING_MS = 200;
 
 /**
  * What a rebuild would change, as text. A dive is only built again when this differs (the router moves the scroll position
@@ -98,7 +98,7 @@ export function stageDive(pages: DivePages, settings: DiveSettings = currentSett
 
     // A page on screen that is still drawing shows its tiles within a frame or two; waiting for them costs less than playing
     // the wrong style. A stand-in that is not on screen has no such moment, so a push there moves the dive at once.
-    const isDrawingOnScreen = () => resolved.pending && (pages.way === 'in' ? pages.leaving : arriving).isConnected;
+    const isDrawingOnScreen = () => resolved.pending && arriving.isConnected;
 
     const seekTo = (progress: number) => {
         shownAt = progress;
@@ -166,20 +166,32 @@ export function stageDive(pages: DivePages, settings: DiveSettings = currentSett
         return resolved.pending;
     };
 
-    // While the pages have not shown what the dive is anchored to, looks every frame, for a few frames at most. `play`
-    // waits for that, so the dive starts as the style it is going to be.
+    // While the pages have not shown what the dive is anchored to, looks every frame, for a short time at most. `play`
+    // waits for that, so the dive starts as the style it is going to be. The time only runs while the arriving page is
+    // on screen: a stand-in that has not mounted yet shows nothing, however long the router takes to mount the page (it
+    // renders in a transition, so frames are painted meanwhile), and a choice forced on it could never be taken back.
+    // `restage` starts the wait again on the page that did mount.
     const watch = () => {
         cancelAnimationFrame(waiting);
 
         // Whoever was waiting on the loop that was just cancelled is let go.
         if (isEnded || !resolved.pending) return (applyWanted(), markReady());
 
-        let count = 0;
+        let since: number | null = null;
 
-        const step = () => {
-            count += 1;
+        const step = (now: number) => {
+            if (isEnded) return (applyWanted(), markReady());
 
-            if (!isEnded && refresh(count >= PENDING_FRAMES)) {
+            if (!arriving.isConnected) {
+                since = null;
+                waiting = requestAnimationFrame(step);
+
+                return;
+            }
+
+            since ??= now;
+
+            if (refresh(now - since >= PENDING_MS)) {
                 waiting = requestAnimationFrame(step);
 
                 return;

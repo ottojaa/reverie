@@ -806,4 +806,67 @@ describe('an anchored dive with pictures in the air', () => {
         expect(parent.outerHTML).toBe(parentBefore);
         expect(document.body.children).toHaveLength(2);
     });
+
+    /** Runs `count` frames 16 ms apart, the way a browser paints while the router mounts the new page. */
+    function runFrames(frames: FrameCallback[], count: number): void {
+        for (let step = 0; step < count; step++) frames.splice(0).forEach((frame) => frame(step * 16));
+    }
+
+    const playing = () => animations.filter((animation) => animation.cancel.mock.calls.length === 0).map((animation) => animation.id);
+
+    it('going up, does not give up on the style while the page it arrives on has not mounted, however many frames are painted', () => {
+        const frames: FrameCallback[] = [];
+
+        vi.stubGlobal('requestAnimationFrame', (frame: FrameCallback) => frames.push(frame));
+
+        const { parent, live } = toPagesWithPictures();
+        const staged = stageDive({ way: 'up', leaving: live, arriving: document.createElement('div'), folderId: 'f1' }, toPresetSettings(PRESETS[2]!, 1));
+
+        // A second of frames (well past what a short wait allows) on a stand-in that is not on screen.
+        runFrames(frames, 60);
+        staged.restage(parent);
+        runFrames(frames, 3);
+
+        expect(playing().length).toBeGreaterThan(0);
+        expect(playing().every((id) => id.startsWith('dive:open:'))).toBe(true);
+        expect(playing()).toContain('dive:open:fly-0');
+    });
+
+    it('going in, does not fade the pictures while the page it arrives on has not mounted, however many frames are painted', () => {
+        const frames: FrameCallback[] = [];
+
+        vi.stubGlobal('requestAnimationFrame', (frame: FrameCallback) => frames.push(frame));
+
+        const { parent, live } = toPagesWithPictures();
+        const staged = stageDive({ way: 'in', leaving: parent, arriving: document.createElement('div'), folderId: 'f1' }, toPresetSettings(PRESETS[2]!, 1));
+
+        runFrames(frames, 60);
+        staged.restage(live);
+        runFrames(frames, 3);
+
+        expect(playing()).toContain('dive:open:fly-0');
+    });
+
+    it('still stops waiting for a page that is on screen but never shows its cards, after a short time and not a number of frames', () => {
+        const frames: FrameCallback[] = [];
+
+        vi.stubGlobal('requestAnimationFrame', (frame: FrameCallback) => frames.push(frame));
+
+        const { parent, live } = toPagesWithPictures();
+
+        // The arriving page is there but has no card for the tile's picture.
+        live.querySelector('[data-document-card]')?.remove();
+
+        stageDive({ way: 'in', leaving: parent, arriving: live, folderId: 'f1' }, toPresetSettings(PRESETS[2]!, 1));
+
+        // 14 frames of a 120 Hz display are not 200 ms yet: it is still looking.
+        for (let step = 0; step < 14; step++) frames.splice(0).forEach((frame) => frame(step * 8.3));
+
+        expect(frames).toHaveLength(1);
+
+        // 200 ms after the first look it plays with what there is.
+        frames.splice(0).forEach((frame) => frame(250));
+
+        expect(frames).toHaveLength(0);
+    });
 });
