@@ -7,6 +7,7 @@ interface FakeAnimation {
     id: string;
     element: Element;
     currentTime: number;
+    startTime: number | null;
     playbackRate: number;
     finished: Promise<void>;
     finish: () => void;
@@ -30,7 +31,7 @@ function toFakeAnimation(element: Element): FakeAnimation {
     // A real animation rejects `finished` when it is cancelled.
     finished.catch(() => undefined);
 
-    return { id: '', element, currentTime: 0, playbackRate: 1, finished, finish, pause: vi.fn(), play: vi.fn(), cancel: vi.fn(abort) };
+    return { id: '', element, currentTime: 0, startTime: null, playbackRate: 1, finished, finish, pause: vi.fn(), play: vi.fn(), cancel: vi.fn(abort) };
 }
 
 const FULL_PUSH_MS = 260 * 0.35;
@@ -45,6 +46,8 @@ const on = (element: Element) => animations.filter((animation) => animation.elem
 beforeEach(() => {
     animations = [];
     vi.stubGlobal('requestAnimationFrame', () => 1);
+    // jsdom has no document timeline: the one a browser's frame clock reads as 5000 ms here.
+    Object.defineProperty(document, 'timeline', { configurable: true, value: { currentTime: 5000 } });
     vi.stubGlobal('cancelAnimationFrame', () => undefined);
     Object.defineProperty(Element.prototype, 'animate', {
         configurable: true,
@@ -60,6 +63,7 @@ beforeEach(() => {
 
 afterEach(() => {
     Reflect.deleteProperty(Element.prototype, 'animate');
+    Reflect.deleteProperty(document, 'timeline');
     vi.unstubAllGlobals();
 });
 
@@ -144,7 +148,9 @@ describe('stageDive', () => {
         const after = animations.slice(before.length);
 
         expect(after).toHaveLength(4);
-        expect(after.every((animation) => animation.currentTime === FULL_PUSH_MS / 2 && animation.play.mock.calls.length === 1)).toBe(true);
+        // Already going: each starts at the moment that puts it at the old time now, with no wait for a frame to start it.
+        expect(after.every((animation) => animation.currentTime === FULL_PUSH_MS / 2 && animation.startTime === 5000 - FULL_PUSH_MS / 2)).toBe(true);
+        expect(after.every((animation) => animation.play.mock.calls.length === 0)).toBe(true);
         expect(on(live)).toHaveLength(2);
         expect(on(pages.arriving).every((animation) => before.includes(animation))).toBe(true);
     });

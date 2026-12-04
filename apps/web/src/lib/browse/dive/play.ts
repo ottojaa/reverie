@@ -190,6 +190,10 @@ export function stageDive(pages: DivePages, settings: DiveSettings = currentSett
             if (isEnded) return;
 
             const time = Number(rig.lead.currentTime ?? 0);
+            // A playing dive keeps its clock: the new animations are given the start time that puts them at `time` now, so they
+            // do not wait a frame or two to start (as a plain `play()` does) while the old ones had already been going.
+            const clock = document.timeline.currentTime;
+            const startedAt = isRunning && typeof clock === 'number' ? clock - time / rate : undefined;
 
             rig.release();
             // Going up, the tile is on the arriving page, which only now is the real one.
@@ -202,7 +206,10 @@ export function stageDive(pages: DivePages, settings: DiveSettings = currentSett
                 animation.currentTime = time;
                 animation.playbackRate = rate;
 
-                if (isRunning) animation.play();
+                if (!isRunning) continue;
+
+                if (typeof startedAt === 'number') animation.startTime = startedAt;
+                else animation.play();
             }
 
             // The router moves the scroll position after the page has mounted, and the origin follows it.

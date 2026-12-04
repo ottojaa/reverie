@@ -111,6 +111,7 @@ beforeEach(() => {
     document.body.append(scroller);
 
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    Object.defineProperty(document, 'timeline', { configurable: true, value: { currentTime: 5000 } });
     Object.defineProperty(Element.prototype, 'animate', {
         configurable: true,
         value(this: Element) {
@@ -127,6 +128,7 @@ beforeEach(() => {
 afterEach(() => {
     document.body.replaceChildren();
     Reflect.deleteProperty(Element.prototype, 'animate');
+    Reflect.deleteProperty(document, 'timeline');
     vi.unstubAllGlobals();
     vi.useRealTimers();
 });
