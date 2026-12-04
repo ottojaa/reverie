@@ -8,7 +8,7 @@ import { toDownloadName, type Document } from '@reverie/shared';
 import { useLocation } from '@tanstack/react-router';
 import { Download, FolderInput, Trash2, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useState, type CSSProperties, type RefObject } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { MoveToFolderDialog } from './DocumentCard/MoveToFolderDialog';
 import { useSidebarCoveredEdge } from './useSidebarCoveredEdge';
 
@@ -25,8 +25,8 @@ export function SelectionBanner({ documents, frameRef }: SelectionBannerProps) {
     const deleteDocuments = useDeleteDocuments();
     const count = selectedIds.size;
     const [row, setRow] = useState<HTMLElement | null>(null);
-    const contentEdge = useSidebarCoveredEdge(frameRef, row);
-    const isCovered = contentEdge > 0;
+    const countInset = useSidebarCoveredEdge(frameRef, row);
+    const isCovered = countInset != null;
     // The selection as it was when Move to… was clicked: the Browse page clears the selection on any click that isn't
     // on a card (this button included), so reading selectedIds while the dialog is open would give nothing. The dialog
     // stays mounted so it can play its closing animation; `session` remounts it on each opening, so it starts with no
@@ -90,17 +90,14 @@ export function SelectionBanner({ documents, frameRef }: SelectionBannerProps) {
                         transition={{ type: 'spring', stiffness: 320, damping: 30 }}
                         className="fixed inset-x-0 bottom-0 z-20 flex justify-center border-t border-border bg-card/95 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-4px_rgba(0,0,0,0.08)] backdrop-blur-sm dark:shadow-[0_-8px_24px_-4px_rgba(0,0,0,0.35)]"
                     >
-                        {/* The row is centred in the window, so on a window under ~1760px the count lies under the sidebar: it starts
-                            at the page content's edge instead (--content-edge; 0 leaves the plain 1rem inset). The buttons sit at the
-                            row's right end and do not move. When both no longer fit, the count gives way and the row packs to its end,
-                            so that overflow still goes leftwards. Layouts without a sidebar keep the row as it was. */}
+                        {/* The row is centred in the window, so on a window under ~1808px the count starts left of the page content,
+                            and under the sidebar from 1760px down. It then starts at the content's left edge instead (countInset), while
+                            the buttons sit at the row's right end and do not move. When both no longer fit, the count gives way and the row
+                            packs to its end, so that overflow still goes leftwards. Layouts without a sidebar keep the row as it was. */}
                         <div
+                            style={isCovered ? { paddingLeft: countInset } : undefined}
                             ref={setRow}
-                            style={{ '--content-edge': `${contentEdge}px` } as CSSProperties}
-                            className={cn(
-                                'flex w-full max-w-7xl items-center gap-4 pt-3 pr-4 pl-[max(1rem,calc(var(--content-edge)_-_max(0px,(100%_-_80rem)_/_2)))]',
-                                isCovered ? 'justify-end' : 'justify-between',
-                            )}
+                            className={cn('flex w-full max-w-7xl items-center gap-4 px-4 pt-3', isCovered ? 'justify-end' : 'justify-between')}
                         >
                             <span className={cn('text-sm font-medium text-primary', isCovered && 'mr-auto min-w-0 truncate')}>{count} selected</span>
                             <div className="flex items-center gap-2">
