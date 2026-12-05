@@ -34,10 +34,8 @@ export function usePrefetchDocument(document: Document): DocumentWarmers {
         if (isRoutePreloaded) return;
 
         isRoutePreloaded = true;
-        // A failed preload (the chunk could not be fetched) leaves the next hover free to try again.
-        router.preloadRoute({ to: '/document/$id', params: { id } }).catch(() => {
-            isRoutePreloaded = false;
-        });
+        // The router catches and logs a failed preload itself, so there is no rejection to reset the flag on; a failed chunk still loads when the page is opened.
+        void router.preloadRoute({ to: '/document/$id', params: { id } });
     }, [router, id]);
 
     const warm = useCallback(() => {
