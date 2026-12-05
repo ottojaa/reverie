@@ -4,8 +4,8 @@ import { toRestingBox } from './freeze.js';
 import { placeStage, type FoundTile, type Pictures } from './anchor.js';
 import type { DivePages, DiveScene, DiveStyle, Flight, Point, Rect } from './styles/style.js';
 
-/** What one build of the style left behind: its animations, and how to look its origins up again or put it all back. */
-export interface Rig {
+/** What one build of a dive left behind: its animations, and how to look its origins up again or put it all back. */
+export interface Build {
     animations: Animation[];
     lead: Animation;
     seekBy: NonNullable<DiveStyle['seekBy']>;
@@ -50,7 +50,7 @@ function toCarrierBox(carrier: HTMLElement, area: Rect): Rect {
 }
 
 /** Builds the style's dive on the pages, paused, with the means to settle its origins and put everything back. */
-export function buildRig(pages: DivePages, settings: DiveSettings, diveStyle: DiveStyle, facts: Facts): Rig {
+export function buildDive(pages: DivePages, settings: DiveSettings, diveStyle: DiveStyle, facts: Facts): Build {
     const saved = new Map<HTMLElement, Record<string, string>>();
     const added: HTMLElement[] = [];
     const pivots: Array<[HTMLElement, Point]> = [];
@@ -142,20 +142,20 @@ const MOVE_SEARCH_STEPS = 14;
  * curve covers most of its distance early. Going up the animations play in reverse, so the move covered is what is left
  * of the progress. Leaves every animation at that time.
  */
-export function seekMove(rig: Rig, share: number, isUp: boolean): void {
+export function seekMove(build: Build, share: number, isUp: boolean): void {
     let low = 0;
-    let high = toEnd(rig.animations);
+    let high = toEnd(build.animations);
     let time = high * share;
 
     for (let step = 0; step < MOVE_SEARCH_STEPS; step++) {
         time = (low + high) / 2;
-        rig.lead.currentTime = time;
+        build.lead.currentTime = time;
 
-        const progress = rig.lead.effect?.getComputedTiming().progress ?? 1;
+        const progress = build.lead.effect?.getComputedTiming().progress ?? 1;
 
         if ((isUp ? 1 - progress : progress) < share) low = time;
         else high = time;
     }
 
-    for (const animation of rig.animations) animation.currentTime = time;
+    for (const animation of build.animations) animation.currentTime = time;
 }

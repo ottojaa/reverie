@@ -1,8 +1,7 @@
 import { createAnchoring, type Resolved } from './anchoring.js';
 import { createCatchUp, type CatchUp } from './catchUp.js';
 import type { DiveSettings } from './defaults.js';
-import { buildRig, seekMove, toEnd } from './rig.js';
-import { currentSettings } from './settings.js';
+import { buildDive, seekMove, toEnd } from './build.js';
 import { STYLES } from './styles/index.js';
 import { swap } from './styles/swap.js';
 import type { DivePages } from './styles/style.js';
@@ -56,11 +55,11 @@ function toSignature(resolved: Resolved): string {
  * `runBack`, and a new page that replaces the arriving one (the live page taking over from its preview) with
  * `restage`. Only `end` puts it away.
  */
-export function stageDive(pages: DivePages, settings: DiveSettings = currentSettings()): StagedDive {
+export function stageDive(pages: DivePages, settings: DiveSettings): StagedDive {
     const resolve = createAnchoring(STYLES[settings.style] ?? swap, settings);
     let arriving = pages.arriving;
     let resolved = resolve({ ...pages, arriving }, false, false);
-    let rig = buildRig(pages, settings, resolved.style, resolved.facts);
+    let build = buildDive(pages, settings, resolved.style, resolved.facts);
     let rate = settings.rate;
     let isRunning = false;
     let isEnded = false;
@@ -82,19 +81,19 @@ export function stageDive(pages: DivePages, settings: DiveSettings = currentSett
     // time they have left is gone, the clocks are looked at too.
     const settled = async (pick: () => Animation[]): Promise<void> => {
         for (;;) {
-            const current = rig;
+            const current = build;
             const animations = pick();
             const reported = await waitUpTo(Promise.all(animations.map((animation) => animation.finished)), toTimeLeft(animations));
 
             if (isEnded) return;
 
-            if (current !== rig) continue;
+            if (current !== build) continue;
 
             if (reported !== undefined || animations.every(hasReachedEnd)) return;
         }
     };
 
-    const hasMoved = () => Number(rig.lead.currentTime ?? 0) >= MOVED_MS;
+    const hasMoved = () => Number(build.lead.currentTime ?? 0) >= MOVED_MS;
 
     // A page on screen that is still drawing shows its tiles within a frame or two; waiting for them costs less than playing
     // the wrong style. A stand-in that is not on screen has no such moment, so a push there moves the dive at once.
@@ -104,9 +103,9 @@ export function stageDive(pages: DivePages, settings: DiveSettings = currentSett
         shownAt = progress;
         const share = Math.max(0, Math.min(1, progress)) * (settings.followTo / 100);
 
-        if (rig.seekBy === 'move') return seekMove(rig, share, pages.way === 'up');
+        if (build.seekBy === 'move') return seekMove(build, share, pages.way === 'up');
 
-        for (const animation of rig.animations) animation.currentTime = share * toEnd(rig.animations);
+        for (const animation of build.animations) animation.currentTime = share * toEnd(build.animations);
     };
 
     // The push that was kept is applied now that the style is known (or the dive is let go of waiting).
@@ -130,14 +129,14 @@ export function stageDive(pages: DivePages, settings: DiveSettings = currentSett
     // will rest. So it is always built again; the others only when something they are built from has moved.
     const rebuild = (force: boolean, always: boolean): void => {
         const moved = hasMoved();
-        const time = Number(rig.lead.currentTime ?? 0);
+        const time = Number(build.lead.currentTime ?? 0);
         // A playing dive keeps its clock: the new animations are given the start time that puts them at `time` now, so they
         // do not wait a frame or two to start (as a plain `play()` does) while the old ones had already been going.
         const clock = document.timeline.currentTime;
         const startedAt = isRunning && typeof clock === 'number' ? clock - time / rate : undefined;
         const isAnchored = resolved.style.anchored === true;
 
-        if (isAnchored) rig.release();
+        if (isAnchored) build.release();
 
         const next = resolve({ ...pages, arriving }, moved, force);
         const before = resolved;
@@ -146,10 +145,10 @@ export function stageDive(pages: DivePages, settings: DiveSettings = currentSett
 
         if (!isAnchored && !always && toSignature(next) === toSignature(before) && next.facts.pictures === before.facts.pictures) return;
 
-        rig.release();
-        rig = buildRig({ ...pages, arriving }, settings, next.style, next.facts);
+        build.release();
+        build = buildDive({ ...pages, arriving }, settings, next.style, next.facts);
 
-        for (const animation of rig.animations) {
+        for (const animation of build.animations) {
             animation.currentTime = time;
             animation.playbackRate = rate;
 
@@ -233,9 +232,9 @@ export function stageDive(pages: DivePages, settings: DiveSettings = currentSett
 
                 isRunning = true;
 
-                for (const animation of rig.animations) startOrFinish(animation);
+                for (const animation of build.animations) startOrFinish(animation);
 
-                return settled(() => rig.animations);
+                return settled(() => build.animations);
             };
 
             return isReady ? isReady.then(start) : start();
@@ -246,7 +245,7 @@ export function stageDive(pages: DivePages, settings: DiveSettings = currentSett
 
             stopGliding();
 
-            const moving = rig.animations.filter((animation) => Number(animation.currentTime) > 0);
+            const moving = build.animations.filter((animation) => Number(animation.currentTime) > 0);
 
             rate = -RUN_BACK_RATE * settings.rate;
             isRunning = true;
@@ -267,7 +266,7 @@ export function stageDive(pages: DivePages, settings: DiveSettings = currentSett
             // The router moves the scroll position after the page has mounted, and what the dive is anchored to follows it.
             cancelAnimationFrame(frame);
             frame = requestAnimationFrame(() => {
-                rig.settle();
+                build.settle();
                 refresh(false);
                 watch();
             });
@@ -282,7 +281,7 @@ export function stageDive(pages: DivePages, settings: DiveSettings = currentSett
             cancelAnimationFrame(frame);
             cancelAnimationFrame(waiting);
             markReady();
-            rig.release();
+            build.release();
         },
     };
 }

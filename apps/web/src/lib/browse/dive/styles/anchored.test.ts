@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, type DiveSettings } from '../defaults.js';
-import { PRESETS, toPresetSettings } from '../rig/presets.js';
+import { PRESET_3_SETTINGS } from '../testPreset.js';
 import { grow } from './grow.js';
 import { open } from './open.js';
 import { buildAnchored } from './testScene.js';
 
-const PRESET_3 = toPresetSettings(PRESETS[2]!, 1);
+const PRESET_3 = PRESET_3_SETTINGS;
 const idsOf = (calls: Array<{ id: string }>) => calls.map((call) => call.id);
 
 describe('open with Preset 3', () => {

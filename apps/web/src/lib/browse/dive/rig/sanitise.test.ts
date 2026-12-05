@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS } from '../defaults.js';
+import { STYLES } from '../styles/index.js';
+import { swap } from '../styles/swap.js';
 import { parseSettings, sanitiseSettings } from './sanitise.js';
 
 describe('sanitiseSettings', () => {
@@ -46,6 +48,23 @@ describe('sanitiseSettings', () => {
 
     it('takes the whole of Preset 1 for a style nobody has heard of, whatever else is stored', () => {
         expect(sanitiseSettings({ style: 'spin', duration: 900, easing: 'linear' })).toEqual(DEFAULT_SETTINGS);
+    });
+
+    it('accepts a stored style exactly when the registry has it', () => {
+        for (const name of Object.keys(STYLES))
+            expect(sanitiseSettings({ style: name, duration: 900 })).toEqual({ ...DEFAULT_SETTINGS, style: name, duration: 900 });
+
+        // A name the registry gets later is valid at once (the rest of what is stored is kept); nothing else lists the style names.
+        STYLES['probe'] = swap;
+
+        try {
+            expect(sanitiseSettings({ style: 'probe', duration: 900 }).duration).toBe(900);
+        } finally {
+            delete STYLES['probe'];
+        }
+
+        expect(sanitiseSettings({ style: 'probe', duration: 900 })).toEqual(DEFAULT_SETTINGS);
+        expect(sanitiseSettings({ style: 'toString', duration: 900 })).toEqual(DEFAULT_SETTINGS);
     });
 
     it('keeps grow and open, which are built', () => {

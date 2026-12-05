@@ -184,7 +184,7 @@ describe('the dive controller puts everything away', () => {
     it('leaves no copy when another dive or navigation ends the dive in the middle of it', async () => {
         const { controller } = await setup();
 
-        controller.startDive('in', vi.fn());
+        controller.startDive('in', vi.fn(), undefined, DEFAULT_SETTINGS);
         controller.registerPage(addPage('new'));
         controller.endDive();
 
@@ -195,7 +195,7 @@ describe('the dive controller puts everything away', () => {
     it('puts the copy away by itself when the navigation is refused and the new page never comes', async () => {
         const { controller } = await setup();
 
-        controller.startDive('in', vi.fn());
+        controller.startDive('in', vi.fn(), undefined, DEFAULT_SETTINGS);
 
         expect(ghosts()).toHaveLength(1);
         expect(controller.isArmed()).toBe(true);
