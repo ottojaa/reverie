@@ -4,6 +4,15 @@ export type DiveEasing = 'standard' | 'emphasized' | 'out' | 'inout' | 'linear' 
 /** What the pages grow around: the middle of what is visible, or the folder's tile (the middle again with none on screen). */
 export type DiveOrigin = 'centre' | 'folder';
 
+/** `open`: the new page opens up from the folder, or fades in where it is. */
+export type DiveOpening = 'grow' | 'fade';
+
+/** `open`: the folder's pictures travel to their places in the new page, or fade out where they are. */
+export type DivePictures = 'travel' | 'fade';
+
+/** The opening while it grows: the page's own colour, or a shade lighter that darkens as it grows. */
+export type DiveTint = 'no' | 'yes';
+
 /**
  * Everything a dive style reads, with the tuner's names and units (design/folder-dive.html): durations in ms, the
  * rest in percent unless it says otherwise.
@@ -21,6 +30,13 @@ export interface DiveSettings {
     y1: number;
     x2: number;
     y2: number;
+    /** `open`: how the new page appears, and what the folder's four pictures do. */
+    opening: DiveOpening;
+    pics: DivePictures;
+    /** The folder's pictures that do not travel are gone by this share of the move (`grow`, and `open` with fading pictures). */
+    ghostOut: number;
+    /** The opening's colour while it grows (`grow`, and `open` with a growing opening). */
+    tint: DiveTint;
     /** The new page starts to appear at this share of the time, and is fully there by `inTo`. */
     inFrom: number;
     inTo: number;
@@ -57,6 +73,10 @@ export const DEFAULT_SETTINGS: DiveSettings = {
     y1: 0,
     x2: 0.1,
     y2: 1,
+    opening: 'grow',
+    pics: 'travel',
+    ghostOut: 50,
+    tint: 'no',
     inFrom: 25,
     inTo: 100,
     newScale: 93,

@@ -99,7 +99,7 @@ describe('opening and closing', () => {
         const pressed = Array.from(panel()!.querySelectorAll('[aria-pressed="true"]')).map((button) => button.textContent);
 
         expect(pressed).toEqual(['Preset 1']);
-        expect(panel()!.textContent).not.toContain('Preset 3');
+        expect(panel()!.textContent).toContain('Preset 3');
         expect(panel()!.querySelectorAll('input[type="range"]').length).toBeGreaterThan(5);
         expect(panel()!.textContent).toContain('Copy settings');
         expect(panel()!.textContent).toContain('Back to Preset 1');
@@ -254,6 +254,39 @@ describe('what it changes', () => {
 
         expect(JSON.parse(localStorage.getItem(DIVE_SETTINGS_STORAGE_KEY)!)).toMatchObject({ duration: 260, rate: 0.25 });
         expect(named('Preset 1').getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it("applies Preset 3: exactly the tuner's settings, and the copy line reads as its JSON", async () => {
+        await render();
+        await open();
+
+        const named = (text: string) => Array.from(panel()!.querySelectorAll('button')).find((button) => button.textContent === text)!;
+
+        await act(async () => named('Preset 3').click());
+
+        expect(JSON.parse(localStorage.getItem(DIVE_SETTINGS_STORAGE_KEY)!)).toMatchObject({
+            style: 'open',
+            opening: 'grow',
+            pics: 'travel',
+            duration: 430,
+            returnPct: 55,
+            easing: 'custom',
+            x1: 0.34,
+            y1: 0.11,
+            x2: 0.1,
+            y2: 1,
+            inFrom: 30,
+            inTo: 90,
+            newScale: 71,
+            oldOpacity: 0,
+            oldBy: 80,
+            oldScale: 105,
+            tint: 'no',
+            follow: 'yes',
+            followTo: 40,
+        });
+        expect(named('Preset 3').getAttribute('aria-pressed')).toBe('true');
+        expect(panel()!.textContent).toContain('"style":"open","opening":"grow","pics":"travel","duration":430');
     });
 
     it('shows broken stored settings as the Preset 1 that plays', async () => {

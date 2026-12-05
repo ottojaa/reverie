@@ -37,7 +37,7 @@ export const DocumentThumbnail = memo(function DocumentThumbnail({
     const isNamedByExtension = isTile && isCompact && extension !== '';
 
     return (
-        <div className={cn('relative overflow-hidden bg-muted', isTile ? 'h-full w-full' : 'aspect-4/3')}>
+        <div data-picture-of={document.id} className={cn('relative overflow-hidden bg-muted', isTile ? 'h-full w-full' : 'aspect-4/3')}>
             {hasThumbnail && thumbnailUrl ? (
                 <>
                     {document.thumbnail_blurhash && (

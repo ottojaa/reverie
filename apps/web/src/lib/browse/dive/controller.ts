@@ -90,6 +90,8 @@ function waitForReady(current: Session, arriving: HTMLElement, scroller: HTMLEle
         current.cancelHandOver = undefined;
         arriving.style.opacity = before.opacity;
         arriving.style.pointerEvents = before.pointerEvents;
+
+        if (arriving.getAttribute('style') === '') arriving.removeAttribute('style');
     };
 
     arriving.style.opacity = '0';
@@ -132,9 +134,16 @@ function teardown(current: Session): void {
 
     if (current.hasPreview) hidePreview();
 
-    if (current.hidden) current.hidden.element.style[current.hidden.property] = '';
+    if (current.hidden) clearStyle(current.hidden.element, current.hidden.property);
 
-    if (page) page.style.transformOrigin = '';
+    if (page) clearStyle(page, 'transformOrigin');
+}
+
+/** Clears one inline property; setting it to nothing leaves an empty `style` attribute behind, which goes too. */
+function clearStyle(element: HTMLElement, property: 'opacity' | 'visibility' | 'transformOrigin'): void {
+    element.style[property] = '';
+
+    if (element.getAttribute('style') === '') element.removeAttribute('style');
 }
 
 /** Puts everything of a dive away. At most one live page, no overlay. */
@@ -302,6 +311,8 @@ function goOnOnStillPreview(current: Session): void {
 function freezeLivePage(current: Session): void {
     const scroller = findScroller();
 
+    // The still copy goes on from what was on screen, which is behind the fingers when the dive was still closing a gap to them.
+    current.progress = current.staged.at();
     current.staged.end();
 
     if (!scroller) return;

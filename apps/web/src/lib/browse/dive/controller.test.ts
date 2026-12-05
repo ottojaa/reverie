@@ -303,6 +303,7 @@ describe('a push with a preview puts everything away', () => {
         expect(ghosts()).toHaveLength(0);
         expect(previews()).toHaveLength(0);
         expect(oldPage.style.opacity).toBe('');
+        expect(oldPage.hasAttribute('style')).toBe(false);
         expect(animations.every((animation) => vi.mocked(animation.cancel).mock.calls.length > 0)).toBe(true);
 
         oldPage.click();
@@ -432,6 +433,7 @@ describe('a push with a preview puts everything away', () => {
 
             expect(live.style.opacity).toBe('');
             expect(live.style.pointerEvents).toBe('');
+            expect(live.hasAttribute('style')).toBe(false);
             expect(previews()).toHaveLength(0);
             expect(ghosts()).toHaveLength(0);
         });

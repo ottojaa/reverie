@@ -71,7 +71,10 @@ export function BrowseFrame({ documents, paging, header, children }: BrowseFrame
                     {/* Plain blocks, no padding or border: the header's bottom margin and the content's first margin collapse as if they were siblings. */}
                     <div data-page-header>{header}</div>
                     {/* What a dive moves; the upload button (fixed) stays outside it, so a transform on the content cannot carry it. */}
-                    <div ref={registerPage}>{children}</div>
+                    <div ref={registerPage}>
+                        {/* The page's content in a plain block of its own, so a dive can scale or fade it apart from the page's box. */}
+                        <div data-page-content>{children}</div>
+                    </div>
                 </div>
                 <UploadFAB />
                 <SelectionBox boxRef={boxRef} />

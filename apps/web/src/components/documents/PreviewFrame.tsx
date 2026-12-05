@@ -25,7 +25,9 @@ export function PreviewFrame({ header, children }: PreviewFrameProps) {
         <div className="relative flex min-h-full flex-col">
             <div className="flex-1 p-6">
                 <div style={{ visibility: 'hidden' }}>{header}</div>
-                <div ref={preview?.setContent}>{children}</div>
+                <div ref={preview?.setContent}>
+                    <div data-page-content>{children}</div>
+                </div>
             </div>
         </div>
     );

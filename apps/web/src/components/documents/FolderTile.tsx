@@ -51,7 +51,7 @@ function PreviewPicture({ picture, className }: { picture: FolderPreviewPicture;
     const ref = useRef<HTMLDivElement>(null);
 
     return (
-        <div className={cn('relative size-full overflow-hidden bg-muted', className)}>
+        <div data-picture-of={picture.document_id} className={cn('relative size-full overflow-hidden bg-muted', className)}>
             <ImageLoader
                 ref={ref}
                 hash={picture.thumbnail_blurhash ?? ''}
@@ -88,7 +88,7 @@ function TilePictures({ folder, pictures }: { folder: FolderWithChildren; pictur
         );
     }
 
-    if (view === 'loading' || !pictures) return <div className="col-span-2 row-span-2 animate-pulse bg-muted" />;
+    if (view === 'loading' || !pictures) return <div data-tile-loading className="col-span-2 row-span-2 animate-pulse bg-muted" />;
 
     return (
         <>
@@ -130,7 +130,7 @@ export const FolderTile = memo(function FolderTile({ folder, kind, pictures, wat
                 'focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background',
             )}
         >
-            <div className="mb-[7px] grid h-[114px] grid-cols-2 grid-rows-2 gap-0.5 overflow-hidden rounded-[10px] bg-card shadow-sm">
+            <div data-tile-pictures className="mb-[7px] grid h-[114px] grid-cols-2 grid-rows-2 gap-0.5 overflow-hidden rounded-[10px] bg-card shadow-sm">
                 <TilePictures folder={folder} pictures={pictures} />
             </div>
             <div className="flex items-center gap-1.5">
