@@ -1,10 +1,10 @@
 import { FavouriteStar } from '@/components/favourites/StarBadge';
 import { useNavItem } from '@/lib/browse/nav/NavContext';
 import { useDocumentInteraction } from '@/lib/hooks/useDocumentInteraction';
+import { documentHref } from '@/lib/documentHref';
 import { usePrefetchDocument } from '@/lib/hooks/usePrefetchDocument';
 import { cn } from '@/lib/utils';
 import type { Document, ThumbnailSize } from '@reverie/shared';
-import { Link } from '@tanstack/react-router';
 import { memo } from 'react';
 import { DocumentActionsMenu } from './DocumentCard/DocumentActionsMenu';
 import { DocumentThumbnail } from './DocumentCard/DocumentThumbnail';
@@ -37,7 +37,7 @@ export const DocumentTile = memo(function DocumentTile({
     shouldPulse,
     onPulseComplete,
 }: DocumentTileProps) {
-    const prefetchDocument = usePrefetchDocument(document);
+    const { warm, preloadRoute } = usePrefetchDocument(document);
     const interaction = useDocumentInteraction({ document, getOrderedIds });
     const { isSelected, isDragging, isMobile, handleClick, handleDoubleClick, dragRef, dragAttributes, gestureHandlers } = interaction;
     const nav = useNavItem(document.id, isSelected);
@@ -46,7 +46,7 @@ export const DocumentTile = memo(function DocumentTile({
         <DocumentActionsMenu document={document} interaction={interaction}>
             <div
                 ref={dragRef}
-                data-document-card
+                data-document-card={document.id}
                 {...nav}
                 className="relative shrink-0"
                 style={{ width, height, touchAction: isMobile ? 'pan-y' : 'none' }}
@@ -54,15 +54,15 @@ export const DocumentTile = memo(function DocumentTile({
                 {...gestureHandlers}
                 onContextMenu={isMobile ? (e) => e.preventDefault() : undefined}
             >
-                <Link
-                    to="/document/$id"
-                    params={{ id: document.id }}
+                <a
+                    href={documentHref(document.id)}
                     aria-label={document.original_filename}
                     title={document.original_filename}
-                    preload="intent"
                     onClick={handleClick}
                     onDoubleClick={handleDoubleClick}
-                    onMouseEnter={prefetchDocument}
+                    onMouseEnter={warm}
+                    onFocus={preloadRoute}
+                    onTouchStart={preloadRoute}
                     draggable={false}
                     className={cn(
                         'block h-full w-full overflow-hidden rounded-sm transition-opacity',
@@ -72,7 +72,7 @@ export const DocumentTile = memo(function DocumentTile({
                 >
                     <DocumentThumbnail document={document} variant="tile" {...(thumbnailSize ? { size: thumbnailSize } : {})} isCompact={isCompact} />
                     {isSelected && <div className="pointer-events-none absolute inset-0 rounded-sm bg-primary/15" aria-hidden />}
-                </Link>
+                </a>
                 <FavouriteStar
                     type="document"
                     id={document.id}

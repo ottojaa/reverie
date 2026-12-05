@@ -17,6 +17,7 @@ import { useUpload } from '@/lib/upload';
 import type { Document } from '@reverie/shared';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { DocumentMenuHost } from './DocumentCard/DocumentMenuHost';
 import { DocumentGridRow } from './DocumentGridRow';
 
 // Module-scoped so it survives unmount: on a back-navigation remount it seeds the grid's offset, so the router's scroll
@@ -200,34 +201,36 @@ export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScr
     useFetchNearEnd({ lastRowIndex: lastVirtualItemIndex, rowCount, hasNextPage, fetchNextPage });
 
     return (
-        <div ref={gridRef}>
-            <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
-                {virtualItems.map((virtualRow) => {
-                    const row = rows[virtualRow.index];
+        <DocumentMenuHost documents={documents}>
+            <div ref={gridRef}>
+                <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
+                    {virtualItems.map((virtualRow) => {
+                        const row = rows[virtualRow.index];
 
-                    if (!row) return null;
+                        if (!row) return null;
 
-                    const style = { top: virtualRow.start - scrollMargin, height: virtualRow.size, gap: rowGap };
+                        const style = { top: virtualRow.start - scrollMargin, height: virtualRow.size, gap: rowGap };
 
-                    return (
-                        <DocumentGridRow
-                            key={virtualRow.key}
-                            row={row}
-                            layout={layout}
-                            columns={columns}
-                            tileSide={tileSide}
-                            look={look}
-                            zoom={zoom}
-                            cellWidth={cellWidthOf(gridWidth, columns)}
-                            getOrderedIds={getOrderedIds}
-                            pulsingIds={pulsingIds}
-                            onPulseComplete={handlePulseComplete}
-                            switchOrigins={switchOrigins}
-                            style={style}
-                        />
-                    );
-                })}
+                        return (
+                            <DocumentGridRow
+                                key={virtualRow.key}
+                                row={row}
+                                layout={layout}
+                                columns={columns}
+                                tileSide={tileSide}
+                                look={look}
+                                zoom={zoom}
+                                cellWidth={cellWidthOf(gridWidth, columns)}
+                                getOrderedIds={getOrderedIds}
+                                pulsingIds={pulsingIds}
+                                onPulseComplete={handlePulseComplete}
+                                switchOrigins={switchOrigins}
+                                style={style}
+                            />
+                        );
+                    })}
+                </div>
             </div>
-        </div>
+        </DocumentMenuHost>
     );
 }

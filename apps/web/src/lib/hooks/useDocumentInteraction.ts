@@ -1,5 +1,4 @@
 import { downloadDocument } from '@/lib/downloadDocument';
-import { useConfirmedDelete } from '@/lib/hooks/useConfirmedDelete';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { useOpenDocument } from '@/lib/hooks/useOpenDocument';
 import { useLongPress } from '@/lib/hooks/useLongPress';
@@ -19,11 +18,10 @@ interface UseDocumentInteractionOptions {
 
 /**
  * Encapsulates all interaction logic for a document card:
- * selection, navigation, drag, long-press, context-menu delete.
+ * selection, navigation, drag and long-press.
  */
 export function useDocumentInteraction({ document, getOrderedIds }: UseDocumentInteractionOptions) {
     const selection = useSelectionOptional();
-    const deleteWithConfirm = useConfirmedDelete();
     const openDocument = useOpenDocument();
     const isMobile = useIsMobile();
 
@@ -177,10 +175,6 @@ export function useDocumentInteraction({ document, getOrderedIds }: UseDocumentI
         navigateToDocument();
     };
 
-    // --- Delete ---
-
-    const handleDelete = () => deleteWithConfirm(documentIds);
-
     // --- Download ---
 
     const handleDownload = () => downloadDocument(document);
@@ -195,7 +189,6 @@ export function useDocumentInteraction({ document, getOrderedIds }: UseDocumentI
         handleDoubleClick,
         handleKeyDown,
         handleOpen: navigateToDocument,
-        handleDelete,
         handleDownload,
         // Selection-aware target ids: the whole selection when this card is selected, else just this doc
         targetIds: documentIds,

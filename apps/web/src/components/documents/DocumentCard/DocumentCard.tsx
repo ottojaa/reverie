@@ -1,8 +1,8 @@
 import { useNavItem } from '@/lib/browse/nav/NavContext';
 import { useDocumentInteraction } from '@/lib/hooks/useDocumentInteraction';
+import { documentHref } from '@/lib/documentHref';
 import { usePrefetchDocument } from '@/lib/hooks/usePrefetchDocument';
 import type { Document, ThumbnailSize } from '@reverie/shared';
-import { Link } from '@tanstack/react-router';
 
 import { DocumentActionsMenu } from './DocumentActionsMenu';
 import { DocumentCardVisual } from './DocumentCardVisual';
@@ -20,7 +20,7 @@ interface DocumentCardProps {
 }
 
 export function DocumentCard({ document, getOrderedIds, shouldPulse, onPulseComplete, className, look = 'details', thumbnailSize }: DocumentCardProps) {
-    const prefetchDocument = usePrefetchDocument(document);
+    const { warm, preloadRoute } = usePrefetchDocument(document);
     const interaction = useDocumentInteraction({ document, getOrderedIds });
     const { isSelected, isDragging, isMobile, handleClick, handleDoubleClick, dragRef, dragAttributes, gestureHandlers } = interaction;
     const nav = useNavItem(document.id, isSelected);
@@ -29,7 +29,7 @@ export function DocumentCard({ document, getOrderedIds, shouldPulse, onPulseComp
         <DocumentActionsMenu document={document} interaction={interaction}>
             <div
                 ref={dragRef}
-                data-document-card
+                data-document-card={document.id}
                 {...nav}
                 className="relative"
                 style={{ touchAction: isMobile ? 'pan-y' : 'none' }}
@@ -37,13 +37,13 @@ export function DocumentCard({ document, getOrderedIds, shouldPulse, onPulseComp
                 {...gestureHandlers}
                 onContextMenu={isMobile ? (e) => e.preventDefault() : undefined}
             >
-                <Link
-                    to="/document/$id"
-                    params={{ id: document.id }}
-                    preload="intent"
+                <a
+                    href={documentHref(document.id)}
                     onClick={handleClick}
                     onDoubleClick={handleDoubleClick}
-                    onMouseEnter={prefetchDocument}
+                    onMouseEnter={warm}
+                    onFocus={preloadRoute}
+                    onTouchStart={preloadRoute}
                     draggable={false}
                 >
                     <DocumentCardVisual
@@ -56,7 +56,7 @@ export function DocumentCard({ document, getOrderedIds, shouldPulse, onPulseComp
                         look={look}
                         thumbnailSize={thumbnailSize}
                     />
-                </Link>
+                </a>
             </div>
         </DocumentActionsMenu>
     );

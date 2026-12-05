@@ -21,7 +21,7 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('@/lib/api/favourites', async () => (await import('../../testing/favourites')).noFavourites);
 vi.mock('@/lib/hooks/useIsMobile', () => ({ useIsMobile: () => state.isMobile }));
 vi.mock('@/lib/hooks/useConfirmedDelete', () => ({ useConfirmedDelete: () => () => {} }));
-vi.mock('@/lib/hooks/usePrefetchDocument', () => ({ usePrefetchDocument: () => () => {} }));
+vi.mock('@/lib/hooks/usePrefetchDocument', () => ({ usePrefetchDocument: () => ({ warm: () => {}, preloadRoute: () => {} }) }));
 vi.mock('@/lib/selection', () => ({
     useSelectionOptional: () => ({ isSelected: () => false, selectedIds: new Set(), selectOnly: state.selectOnly, toggle: state.toggle }),
 }));
