@@ -825,7 +825,7 @@ describe('an anchored dive with pictures in the air', () => {
         expect(ids).toContain('dive:open:fly-0');
         expect(ids).not.toContain('dive:open:still');
         expect(cell.style.visibility).toBe('hidden');
-        // The card that is gone is still the one it flies to, so it is still hidden if it comes back.
+        // The flight keeps its old target and box until a card is found again; the old card's element stays hidden until the dive ends.
         expect(cardPicture.style.visibility).toBe('hidden');
 
         staged.end();

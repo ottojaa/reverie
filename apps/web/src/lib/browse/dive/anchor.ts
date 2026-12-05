@@ -105,9 +105,13 @@ function toCopy(element: HTMLElement): HTMLElement {
     return copy;
 }
 
-/** The copies of a tile's pictures a dive works with, made once: the stage, the still copy, and one copy per picture (in `clones`). */
+/**
+ * The copies of a tile's pictures a dive works with, made once: the stage, the still copy, and one copy per picture (in
+ * `clones`, with the document each shows in `documents`).
+ */
 export interface Pictures extends ScenePictures {
     clones: HTMLElement[];
+    documents: string[];
 }
 
 export function createPictures(tile: FoundTile): Pictures | null {
@@ -120,7 +124,7 @@ export function createPictures(tile: FoundTile): Pictures | null {
     stage.setAttribute('aria-hidden', 'true');
     stage.dataset.diveStage = '';
 
-    return { stage, still: toCopy(tile.source), clones: tile.cells.map(toCopy) };
+    return { stage, still: toCopy(tile.source), clones: tile.cells.map(toCopy), documents: tile.cells.map((cell) => cell.getAttribute(PICTURE_OF) ?? '') };
 }
 
 /** Lays the stage over the area. */
@@ -147,27 +151,34 @@ function findCard(child: HTMLElement, id: string, area: Rect): HTMLElement | nul
  * document that the new page shows only as a cell of a subfolder's tile (a folder's tile shows its subtree's newest
  * pictures) has no card, so with one of those none fly. One picture with no card on screen (the page has not drawn it,
  * it is scrolled away) and none fly either, unless the pictures already fly: then `last`, the flights as they were,
- * stands in for the missing card (the picture goes on to the box it was flying to).
+ * stands in for whatever is missing now. That is the card (the picture goes on to the box it was flying to) and the
+ * picture's own cell on the tile (the parent is redrawing it: the picture leaves from the box it left from). The pictures
+ * are the clones, made once and found again by the document they show, so the list never gets shorter than what flies.
  */
 export function resolveFlights(pictures: Pictures, tile: FoundTile, child: HTMLElement, area: Rect, last: Flight[] = []): Flight[] {
     const flights: Flight[] = [];
 
-    for (const [index, origin] of tile.cells.entries()) {
-        const target = findCard(child, origin.getAttribute(PICTURE_OF) ?? '', area);
-        const clone = pictures.clones[index];
+    for (const [index, clone] of pictures.clones.entries()) {
+        const id = pictures.documents[index] ?? '';
+        const origin = tile.cells.find((cell) => cell.getAttribute(PICTURE_OF) === id);
         const before = last[index];
-        const from = toRect(origin.getBoundingClientRect());
+        const target = origin ? findCard(child, id, area) : null;
 
-        if (!clone) return [];
-
-        if (target) {
-            flights.push({ clone, origin, target, from, to: toRect(target.getBoundingClientRect()), radius: getComputedStyle(target).borderRadius });
+        if (origin && target) {
+            flights.push({
+                clone,
+                origin,
+                target,
+                from: toRect(origin.getBoundingClientRect()),
+                to: toRect(target.getBoundingClientRect()),
+                radius: getComputedStyle(target).borderRadius,
+            });
             continue;
         }
 
         if (!before) return [];
 
-        flights.push({ ...before, clone, origin, from });
+        flights.push({ ...before, clone, ...(origin ? { origin, from: toRect(origin.getBoundingClientRect()) } : {}) });
     }
 
     return flights;

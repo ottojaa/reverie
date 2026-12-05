@@ -131,6 +131,30 @@ describe('the anchored choices of a dive', () => {
         expect(later.map((flight) => flight.to)).toEqual([first[0]!.to, { left: 260, top: 160, width: 200, height: 150 }, first[2]!.to, first[3]!.to]);
     });
 
+    it("keeps every picture flying when the parent redraws the tile's pictures mid-flight: a missing cell leaves the picture's last box, an empty tile empties nothing", () => {
+        const pages = toPages('in', 4, 4);
+        const resolve = createAnchoring(STYLES['open']!, PRESET_3);
+        const first = resolve(pages, false, false).facts.flights;
+        const cells = Array.from(pages.leaving.querySelectorAll('[data-picture-of]'));
+
+        cells[1]?.remove();
+        cells[3]?.remove();
+
+        const fewer = resolve(pages, false, false).facts.flights;
+
+        expect(fewer).toHaveLength(4);
+        expect(fewer.map((flight) => flight.origin)).toEqual(first.map((flight) => flight.origin));
+        expect(fewer.map((flight) => flight.from)).toEqual(first.map((flight) => flight.from));
+
+        cells[0]?.remove();
+        cells[2]?.remove();
+
+        const none = resolve(pages, false, false).facts.flights;
+
+        expect(none.map((flight) => flight.to)).toEqual(first.map((flight) => flight.to));
+        expect(none.map((flight) => flight.clone)).toEqual(first.map((flight) => flight.clone));
+    });
+
     it('does not start flying pictures that are missing a card when the choice is made: all or nothing, once', () => {
         const pages = toPages('in', 4, 3);
         const resolve = createAnchoring(STYLES['open']!, PRESET_3);
