@@ -30,7 +30,7 @@ export function sanitiseSettings(raw: unknown): DiveSettings {
 
     const named = raw['style'];
 
-    if (named !== undefined && !(typeof named === 'string' && Object.hasOwn(STYLES, named))) return DEFAULT_SETTINGS;
+    if (named !== undefined && !(typeof named === 'string' && Object.keys(STYLES).includes(named))) return DEFAULT_SETTINGS;
 
     const settings: DiveSettings = { ...DEFAULT_SETTINGS };
 

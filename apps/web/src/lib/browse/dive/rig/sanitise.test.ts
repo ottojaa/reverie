@@ -51,7 +51,8 @@ describe('sanitiseSettings', () => {
     });
 
     it('accepts a stored style exactly when the registry has it', () => {
-        for (const name of Object.keys(STYLES)) expect(sanitiseSettings({ style: name, duration: 900 })).toEqual({ ...DEFAULT_SETTINGS, style: name, duration: 900 });
+        for (const name of Object.keys(STYLES))
+            expect(sanitiseSettings({ style: name, duration: 900 })).toEqual({ ...DEFAULT_SETTINGS, style: name, duration: 900 });
 
         // A name the registry gets later is valid at once (the rest of what is stored is kept); nothing else lists the style names.
         STYLES['probe'] = swap;
