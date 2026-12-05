@@ -96,7 +96,8 @@ describe('the menu host', () => {
         await choose('Rename');
 
         expect(byId('rename').textContent).toBe('b');
-    });
+        // The first test of the file loads the menu code, which on a busy machine takes longer than the default 5 s; a timeout here would unmount the page under the tests after it.
+    }, 30_000);
 
     it('acts on the whole selection when the tile is in it, and on the tile alone when it is not', async () => {
         mountPage();

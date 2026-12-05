@@ -34,7 +34,7 @@ export function usePrefetchDocument(document: Document): DocumentWarmers {
         if (isRoutePreloaded) return;
 
         isRoutePreloaded = true;
-        // The router catches and logs a failed preload itself, so there is no rejection to reset the flag on; a failed chunk still loads when the page is opened.
+        // The router catches and logs a failed preload itself, so there is no rejection to reset the flag on.
         void router.preloadRoute({ to: '/document/$id', params: { id } });
     }, [router, id]);
 
