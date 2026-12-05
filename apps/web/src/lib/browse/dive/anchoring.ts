@@ -1,4 +1,4 @@
-import { createPictures, findTile, hasContent, isLoading, resolveFlights, toArea, toView, type Pictures } from './anchor.js';
+import { createPictures, findTile, hasContent, isLoading, resolveFlights, toArea, toView, type FoundTile, type Pictures } from './anchor.js';
 import type { DiveSettings } from './defaults.js';
 import type { Facts } from './build.js';
 import { swap } from './styles/swap.js';
@@ -19,8 +19,8 @@ const SETTLE_LOOKS = 2;
  * every call. Two choices are made the first time the pages allow it and are never taken back:
  * - whether the style can play at all (it needs the folder's tile; with none on screen `swap` plays), and
  * - whether the tile's pictures fly (every one of them has a card on the new page) or fade (not every one does).
- * Pictures that fly keep flying: a later look that finds a card missing or off screen leaves that picture on its way to
- * the box it had.
+ * Pictures that fly keep flying, whatever a later look finds: with the tile, its cells or the cards missing or off
+ * screen, every picture stays on its way, from the box it left to the box it had, and every look returns one flight per picture.
  * A page that is still drawing has no tile or no cards yet, so the choice waits (`pending`) until the page shows its
  * content, or until `force`. A dive that has already moved keeps whatever it is playing: a style changing in the middle
  * of a move would step (`hasMoved`: the dive's clock has left its first frame).
@@ -30,12 +30,18 @@ export function createAnchoring(named: DiveStyle, settings: DiveSettings): (page
     let mode: 'pending' | 'fly' | 'fade' = named.flies?.(settings) ? 'pending' : 'fade';
     let pictures: Pictures | null = null;
     let flying: Flight[] = [];
+    let seen: FoundTile | null = null;
     let looks = 0;
 
     return (pages, hasMoved, force) => {
         const view = toView();
         const area = toArea(pages, view);
-        const tile = findTile(pages, view, area);
+        const found = findTile(pages, view, area);
+
+        if (found) seen = found;
+
+        // Pictures in the air go on without the tile when the page does not show it (not restored yet, scrolled away): its last box, no cells.
+        const tile = found ?? (mode === 'fly' && seen ? { ...seen, cells: [] } : null);
         const parent = pages.way === 'in' ? pages.leaving : pages.arriving;
         const child = pages.way === 'in' ? pages.arriving : pages.leaving;
 

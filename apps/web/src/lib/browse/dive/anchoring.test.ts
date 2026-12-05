@@ -155,6 +155,38 @@ describe('the anchored choices of a dive', () => {
         expect(none.map((flight) => flight.clone)).toEqual(first.map((flight) => flight.clone));
     });
 
+    const TAKEN_APART: Array<[string, (pages: DivePages) => void]> = [
+        ['its cells are gone', (pages) => pages.leaving.querySelectorAll('[data-picture-of]').forEach((cell) => cell.remove())],
+        ['its cards are gone', (pages) => pages.arriving.replaceChildren()],
+        ['its tile is gone (not found, or scrolled off the page)', (pages) => pages.leaving.replaceChildren()],
+        [
+            'everything is gone',
+            (pages) => {
+                pages.leaving.replaceChildren();
+                pages.arriving.replaceChildren();
+            },
+        ],
+    ];
+
+    it.each(TAKEN_APART)('keeps one flight per picture, each as it was, once they fly and the page is taken apart: %s', (_, takeApart) => {
+        const pages = toPages('in', 4, 4);
+        const resolve = createAnchoring(STYLES['open']!, PRESET_3);
+        const first = resolve(pages, false, false);
+
+        expect(first.facts.flights).toHaveLength(4);
+
+        takeApart(pages);
+
+        const later = resolve(pages, true, false);
+
+        expect(later.style).toBe(first.style);
+        expect(later.pending).toBe(false);
+        expect(later.facts.pictures).toBe(first.facts.pictures);
+        expect(later.facts.tile?.picture).toEqual(first.facts.tile?.picture);
+        expect(later.facts.flights).toEqual(first.facts.flights);
+        expect(resolve(pages, true, true).facts.flights).toEqual(first.facts.flights);
+    });
+
     it('does not start flying pictures that are missing a card when the choice is made: all or nothing, once', () => {
         const pages = toPages('in', 4, 3);
         const resolve = createAnchoring(STYLES['open']!, PRESET_3);

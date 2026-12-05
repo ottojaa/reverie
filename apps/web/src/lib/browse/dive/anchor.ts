@@ -146,14 +146,24 @@ function findCard(child: HTMLElement, id: string, area: Rect): HTMLElement | nul
     );
 }
 
+/** The picture's flight from where it is now to where it goes now; either end that the page no longer has is the one `before` had. */
+function toFlight(clone: HTMLElement, origin: HTMLElement | undefined, target: HTMLElement | null, before: Flight | undefined): Flight | null {
+    const start = origin ? { origin, from: toRect(origin.getBoundingClientRect()) } : before && { origin: before.origin, from: before.from };
+    const end = target
+        ? { target, to: toRect(target.getBoundingClientRect()), radius: getComputedStyle(target).borderRadius }
+        : before && { target: before.target, to: before.to, radius: before.radius };
+
+    return start && end ? { clone, ...start, ...end } : null;
+}
+
 /**
  * Every picture of the tile with the file's card that shows the same document on `child`: all of them, or none. A
  * document that the new page shows only as a cell of a subfolder's tile (a folder's tile shows its subtree's newest
  * pictures) has no card, so with one of those none fly. One picture with no card on screen (the page has not drawn it,
- * it is scrolled away) and none fly either, unless the pictures already fly: then `last`, the flights as they were,
- * stands in for whatever is missing now. That is the card (the picture goes on to the box it was flying to) and the
- * picture's own cell on the tile (the parent is redrawing it: the picture leaves from the box it left from). The pictures
- * are the clones, made once and found again by the document they show, so the list never gets shorter than what flies.
+ * it is scrolled away) and none fly either, unless the pictures already fly: `last` is then the flights as they were, and
+ * each picture keeps whichever end the page no longer shows (its cell on the tile when the parent is redrawing it, its
+ * card), so with `last` the list always has one flight per picture, however much of the page is gone. The pictures are
+ * the clones, made once and found again by the document they show.
  */
 export function resolveFlights(pictures: Pictures, tile: FoundTile, child: HTMLElement, area: Rect, last: Flight[] = []): Flight[] {
     const flights: Flight[] = [];
@@ -161,24 +171,11 @@ export function resolveFlights(pictures: Pictures, tile: FoundTile, child: HTMLE
     for (const [index, clone] of pictures.clones.entries()) {
         const id = pictures.documents[index] ?? '';
         const origin = tile.cells.find((cell) => cell.getAttribute(PICTURE_OF) === id);
-        const before = last[index];
-        const target = origin ? findCard(child, id, area) : null;
+        const flight = toFlight(clone, origin, findCard(child, id, area), last[index]);
 
-        if (origin && target) {
-            flights.push({
-                clone,
-                origin,
-                target,
-                from: toRect(origin.getBoundingClientRect()),
-                to: toRect(target.getBoundingClientRect()),
-                radius: getComputedStyle(target).borderRadius,
-            });
-            continue;
-        }
+        if (!flight) return [];
 
-        if (!before) return [];
-
-        flights.push({ ...before, clone, ...(origin ? { origin, from: toRect(origin.getBoundingClientRect()) } : {}) });
+        flights.push(flight);
     }
 
     return flights;
