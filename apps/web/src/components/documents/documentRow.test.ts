@@ -23,7 +23,7 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('@/lib/api/favourites', async () => (await import('../../testing/favourites')).noFavourites);
 vi.mock('@/lib/hooks/useIsMobile', () => ({ useIsMobile: () => state.isMobile }));
 vi.mock('@/lib/hooks/useConfirmedDelete', () => ({ useConfirmedDelete: () => state.deleted }));
-vi.mock('@/lib/hooks/usePrefetchDocument', () => ({ usePrefetchDocument: () => () => {} }));
+vi.mock('@/lib/hooks/usePrefetchDocument', () => ({ usePrefetchDocument: () => ({ warm: () => {}, preloadRoute: () => {} }) }));
 vi.mock('@/components/upload', () => ({ UploadFAB: () => null }));
 vi.mock('./SelectionBanner', () => ({ SelectionBanner: () => null }));
 vi.mock('./DocumentCard/RenameDialog', () => ({ RenameDialog: () => null }));
@@ -51,7 +51,7 @@ const scroller = { current: null };
 
 /** Two rows as the Files view holds them: selectable, and cleared by a click outside a document. */
 function mountRows({ member = false } = {}) {
-    const shared = { orderedIds: ['doc-1', 'doc-2'], columns: '1fr', folderName: undefined, style: {}, member };
+    const shared = { getOrderedIds: () => ['doc-1', 'doc-2'], columns: '1fr', folderName: undefined, style: {}, member };
     const rows = documents.map((document) => createElement(DocumentRow, { key: document.id, document, ...shared }));
     const frame = createElement(BrowseFrame, { documents, header: null, children: rows });
     view = mount(

@@ -24,7 +24,8 @@ interface ImageLoaderProps {
  * If loadEager is set to false, the image will be loaded after it's visible in the viewport (instead of just in the DOM).
  */
 export const ImageLoader: React.FC<ImageLoaderProps> = ({ ref, hash, url, containerStyle, style, borderRadius = 0, loadEager = false }) => {
-    const [loaded, setLoaded] = useState(isCached(url));
+    // Lazy: asking the browser takes an `Image` per call, and only the first render needs the answer.
+    const [loaded, setLoaded] = useState(() => isCached(url));
     const inView = useInView(ref);
 
     useEffect(() => {

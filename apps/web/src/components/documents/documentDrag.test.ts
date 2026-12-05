@@ -21,7 +21,7 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('@/lib/api/favourites', async () => (await import('../../testing/favourites')).noFavourites);
 vi.mock('@/lib/hooks/useIsMobile', () => ({ useIsMobile: () => state.isMobile }));
 vi.mock('@/lib/hooks/useConfirmedDelete', () => ({ useConfirmedDelete: () => () => {} }));
-vi.mock('@/lib/hooks/usePrefetchDocument', () => ({ usePrefetchDocument: () => () => {} }));
+vi.mock('@/lib/hooks/usePrefetchDocument', () => ({ usePrefetchDocument: () => ({ warm: () => {}, preloadRoute: () => {} }) }));
 vi.mock('@/lib/selection', () => ({
     useSelectionOptional: () => ({ isSelected: () => false, selectedIds: new Set(), selectOnly: state.selectOnly, toggle: state.toggle }),
 }));
@@ -40,9 +40,9 @@ function Surface({ children }: { children?: ReactNode }) {
 }
 
 const items: [string, ReactNode][] = [
-    ['row', createElement(DocumentRow, { document: doc, orderedIds: [], columns: '1fr', folderName: undefined, style: {} })],
+    ['row', createElement(DocumentRow, { document: doc, getOrderedIds: () => [], columns: '1fr', folderName: undefined, style: {} })],
     ['card', createElement(DocumentCard, { document: doc })],
-    ['tile', createElement(DocumentTile, { document: doc, orderedIds: [], width: 100, height: 100 })],
+    ['tile', createElement(DocumentTile, { document: doc, getOrderedIds: () => [], width: 100, height: 100 })],
 ];
 
 let view: ReturnType<typeof mount>;

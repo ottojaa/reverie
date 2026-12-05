@@ -1,8 +1,9 @@
 import { FavouriteListResponseSchema, type Favourite, type FavouriteListResponse, type FavouriteType } from '@reverie/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { useCallback, useContext } from 'react';
 import { toast } from 'sonner';
 import { useAuth } from '../auth';
+import { FavouriteKeysContext, type FavouriteKeys } from '../favourites/keys-context.js';
 import { applyFavouriteChange, pickChanges, runLimited, toFavouriteKey, toKeySet, type FavouriteTarget } from '../favourites/cache.js';
 import { apiClient, getApiErrorMessage } from './client';
 
@@ -68,11 +69,16 @@ function selectItems(data: FavouriteListResponse): Favourite[] {
     return data.items;
 }
 
-/** Which items are starred, and whether the list has loaded yet (a badge pops only for a star made after that). */
-export function useFavouriteKeys(): { keys: ReadonlySet<string>; isLoaded: boolean } {
+/** The one query observer behind `FavouriteKeysProvider`: which items are starred, and whether the list has loaded yet. */
+export function useFavouriteKeysQuery(): FavouriteKeys {
     const { data, isSuccess } = useFavouritesQuery(selectKeys);
 
     return { keys: data ?? EMPTY_KEYS, isLoaded: isSuccess };
+}
+
+/** Which items are starred, and whether the list has loaded yet (a badge pops only for a star made after that). */
+export function useFavouriteKeys(): FavouriteKeys {
+    return useContext(FavouriteKeysContext);
 }
 
 export function useIsFavourite(type: FavouriteType, id: string): boolean {

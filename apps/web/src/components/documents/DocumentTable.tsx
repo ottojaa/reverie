@@ -5,7 +5,7 @@ import { useVirtualTable } from '@/lib/hooks/useVirtualTable';
 import { flattenTree } from '@/lib/folders/tree.js';
 import { useSections } from '@/lib/sections';
 import { documentKindOf, type Document } from '@reverie/shared';
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { DocumentRow } from './DocumentRow';
 import { rowHeight, TableShell, tableColumns, type TableDensity } from './TableShell';
 
@@ -45,6 +45,9 @@ export function DocumentTable({
     const { data: sections } = useSections();
     const folderNames = useMemo(() => new Map(flattenTree(sections ?? []).map(({ folder }) => [folder.id, folder.name])), [sections]);
     const orderedIds = useMemo(() => documents.map((d) => d.id), [documents]);
+    const orderedIdsRef = useRef(orderedIds);
+    orderedIdsRef.current = orderedIds;
+    const getOrderedIds = useCallback(() => orderedIdsRef.current, []);
     const columns = tableColumns(showFolder, density);
     const { bodyRef, virtualizer, virtualItems, scrollMargin } = useVirtualTable({
         cacheKey,
@@ -87,7 +90,7 @@ export function DocumentTable({
                     <DocumentRow
                         key={virtualRow.key}
                         document={document}
-                        orderedIds={orderedIds}
+                        getOrderedIds={getOrderedIds}
                         columns={columns}
                         density={density}
                         appear={density === 'compact' && !shownIds.current.has(document.id)}

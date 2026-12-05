@@ -1,5 +1,4 @@
 import { downloadDocument } from '@/lib/downloadDocument';
-import { useConfirmedDelete } from '@/lib/hooks/useConfirmedDelete';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { useOpenDocument } from '@/lib/hooks/useOpenDocument';
 import { useLongPress } from '@/lib/hooks/useLongPress';
@@ -13,16 +12,16 @@ const LONG_PRESS_MS = 450;
 
 interface UseDocumentInteractionOptions {
     document: Document;
-    orderedIds?: string[] | undefined;
+    /** The ids of the page's documents in list order, read when a shift-click needs the range. A getter, so a page loading more documents does not re-render every card. */
+    getOrderedIds?: (() => readonly string[]) | undefined;
 }
 
 /**
  * Encapsulates all interaction logic for a document card:
- * selection, navigation, drag, long-press, context-menu delete.
+ * selection, navigation, drag and long-press.
  */
-export function useDocumentInteraction({ document, orderedIds = [] }: UseDocumentInteractionOptions) {
+export function useDocumentInteraction({ document, getOrderedIds }: UseDocumentInteractionOptions) {
     const selection = useSelectionOptional();
-    const deleteWithConfirm = useConfirmedDelete();
     const openDocument = useOpenDocument();
     const isMobile = useIsMobile();
 
@@ -110,6 +109,8 @@ export function useDocumentInteraction({ document, orderedIds = [] }: UseDocumen
             if (e.shiftKey && selection) {
                 const anchor = selection.anchorId;
 
+                const orderedIds = getOrderedIds?.() ?? [];
+
                 if (anchor != null && orderedIds.length > 0) {
                     selection.selectRange(anchor, document.id, orderedIds);
                 } else {
@@ -174,10 +175,6 @@ export function useDocumentInteraction({ document, orderedIds = [] }: UseDocumen
         navigateToDocument();
     };
 
-    // --- Delete ---
-
-    const handleDelete = () => deleteWithConfirm(documentIds);
-
     // --- Download ---
 
     const handleDownload = () => downloadDocument(document);
@@ -192,7 +189,6 @@ export function useDocumentInteraction({ document, orderedIds = [] }: UseDocumen
         handleDoubleClick,
         handleKeyDown,
         handleOpen: navigateToDocument,
-        handleDelete,
         handleDownload,
         // Selection-aware target ids: the whole selection when this card is selected, else just this doc
         targetIds: documentIds,
