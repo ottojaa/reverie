@@ -128,19 +128,26 @@ export function placeStage(stage: HTMLElement, area: Rect): void {
     Object.assign(stage.style, { left: `${area.left}px`, top: `${area.top}px`, width: `${area.width}px`, height: `${area.height}px` });
 }
 
-/** The card on `child` that shows document `id`, as far as it is on screen under the header. */
+/**
+ * The file's card on `child` that shows document `id`, as far as it is on screen under the header. A cell of a subfolder's
+ * tile is not one: those pictures are fetched after the cards are drawn, so a flight to one would happen or not by
+ * how that race went.
+ */
 function findCard(child: HTMLElement, id: string, area: Rect): HTMLElement | null {
     const cards = Array.from(child.querySelectorAll<HTMLElement>(`[${PICTURE_OF}]`));
 
-    return cards.find((card) => card.getAttribute(PICTURE_OF) === id && isOnScreen(toRect(card.getBoundingClientRect()), area)) ?? null;
+    return (
+        cards.find((card) => card.getAttribute(PICTURE_OF) === id && !card.closest(TILE_PICTURES) && isOnScreen(toRect(card.getBoundingClientRect()), area)) ??
+        null
+    );
 }
 
 /**
- * Every picture of the tile with the card that shows the same document on `child`: all of them, or none. A card is
- * wherever the document's picture is shown on the new page: a file's own card, or a cell of a subfolder's tile (a folder's
- * tile shows its subtree's newest pictures), so a folder of folders flies too. One picture with no such card on screen
- * (the page has not drawn it, it is scrolled away) and none fly, unless the pictures already fly: then `last`, the
- * flights as they were, stands in for the missing card (the picture goes on to the box it was flying to).
+ * Every picture of the tile with the file's card that shows the same document on `child`: all of them, or none. A
+ * document that the new page shows only as a cell of a subfolder's tile (a folder's tile shows its subtree's newest
+ * pictures) has no card, so with one of those none fly. One picture with no card on screen (the page has not drawn it,
+ * it is scrolled away) and none fly either, unless the pictures already fly: then `last`, the flights as they were,
+ * stands in for the missing card (the picture goes on to the box it was flying to).
  */
 export function resolveFlights(pictures: Pictures, tile: FoundTile, child: HTMLElement, area: Rect, last: Flight[] = []): Flight[] {
     const flights: Flight[] = [];

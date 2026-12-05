@@ -833,7 +833,7 @@ describe('an anchored dive with pictures in the air', () => {
         expect(cell.style.visibility).toBe('');
     });
 
-    /** The live page shows the document only as a cell of a subfolder's tile: no card of its own. */
+    /** The live page shows the document only as a cell of a subfolder's tile: no file card of its own. */
     function toPagesWithSubfolder(cells: string[]) {
         const pages = toPagesWithPictures();
         const folder = document.createElement('a');
@@ -859,34 +859,11 @@ describe('an anchored dive with pictures in the air', () => {
         return { ...pages, subCells };
     }
 
-    it("flies a picture to the cell of a subfolder's tile that shows the same document, hidden while it flies and shown at the end", () => {
+    it("flies none of the pictures when one is shown only as a cell of a subfolder's tile, and leaves that cell alone", () => {
         const { parent, live, cell, subCells } = toPagesWithSubfolder(['d1']);
-        const staged = stageDive({ way: 'in', leaving: parent, arriving: live, folderId: 'f1' }, PRESET_3_SETTINGS);
-        const ids = animations.map((animation) => animation.id);
-
-        expect(ids).toContain('dive:open:fly-0');
-        expect(ids).not.toContain('dive:open:still');
-        expect(cell.style.visibility).toBe('hidden');
-        expect(subCells[0]?.style.visibility).toBe('hidden');
-
-        staged.end();
-
-        expect(cell.style.visibility).toBe('');
-        expect(subCells[0]?.style.visibility).toBe('');
-    });
-
-    it('still flies all of the pictures or none when a subfolder shows only some of them', () => {
-        const { parent, live, cell } = toPagesWithSubfolder(['d2']);
         const frames: FrameCallback[] = [];
 
         vi.stubGlobal('requestAnimationFrame', (frame: FrameCallback) => frames.push(frame));
-
-        // The tile has a second picture (d2) that the subfolder shows, but d1 is shown nowhere on the new page.
-        const second = document.createElement('div');
-
-        second.setAttribute('data-picture-of', 'd2');
-        cell.after(second);
-        place(second, 180, 200, 80, 60);
         stageDive({ way: 'in', leaving: parent, arriving: live, folderId: 'f1' }, PRESET_3_SETTINGS);
         frames.splice(0).forEach((frame) => frame(0));
         frames.splice(0).forEach((frame) => frame(300));
@@ -895,6 +872,8 @@ describe('an anchored dive with pictures in the air', () => {
 
         expect(ids.some((id) => id.startsWith('dive:open:fly-'))).toBe(false);
         expect(ids).toContain('dive:open:still');
+        expect(subCells[0]?.style.visibility).toBe('');
+        expect(cell.style.visibility).toBe('');
     });
 
     /** Runs `count` frames 16 ms apart, the way a browser paints while the router mounts the new page. */
