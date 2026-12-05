@@ -45,8 +45,11 @@ export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScr
     const [pulsingIds, setPulsingIds] = useState<Set<string>>(new Set());
     const { columns: columnCount, width: gridWidth } = useColumnCount(gridRef);
 
-    // Memoize orderedIds once for all cards
-    const orderedIds = useMemo(() => documents.map((d) => d.id), [documents]);
+    // The latest ids in list order, for shift-click ranges. Cards get the getter, which never changes, so loading another
+    // page of documents re-renders none of the cards already on screen.
+    const documentsRef = useRef(documents);
+    documentsRef.current = documents;
+    const getOrderedIds = useCallback(() => documentsRef.current.map((d) => d.id), []);
 
     // --- Pulse animation logic ---
 
@@ -216,7 +219,7 @@ export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScr
                             look={look}
                             zoom={zoom}
                             cellWidth={cellWidthOf(gridWidth, columns)}
-                            orderedIds={orderedIds}
+                            getOrderedIds={getOrderedIds}
                             pulsingIds={pulsingIds}
                             onPulseComplete={handlePulseComplete}
                             switchOrigins={switchOrigins}

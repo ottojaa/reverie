@@ -1,3 +1,4 @@
+import { FavouriteKeysProvider } from '@/components/favourites/FavouriteKeysProvider';
 import { Toaster } from '@/components/ui/sonner';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
@@ -25,8 +26,10 @@ root.render(
                 <QueryClientProvider client={getQueryClient()}>
                     <VaultProvider onOpenLockSettings={openLockSettings}>
                         <ConfirmProvider>
-                            <Toaster />
-                            <RouterProvider router={router} />
+                            <FavouriteKeysProvider>
+                                <Toaster />
+                                <RouterProvider router={router} />
+                            </FavouriteKeysProvider>
                         </ConfirmProvider>
                     </VaultProvider>
                 </QueryClientProvider>

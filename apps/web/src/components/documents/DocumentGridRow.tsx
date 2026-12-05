@@ -22,7 +22,7 @@ interface DocumentGridRowProps {
     zoom?: Zoom | undefined;
     /** Width of one card in the Cards layout. */
     cellWidth: number;
-    orderedIds: string[];
+    getOrderedIds: () => readonly string[];
     pulsingIds: Set<string>;
     onPulseComplete: (id: string) => void;
     /** Set while a layout switch is under way: where each picture was, so the cells mounting now glide in from there. */
@@ -69,7 +69,7 @@ export function DocumentGridRow({
     look = 'details',
     zoom,
     cellWidth,
-    orderedIds,
+    getOrderedIds,
     pulsingIds,
     onPulseComplete,
     switchOrigins,
@@ -86,7 +86,7 @@ export function DocumentGridRow({
                         <GridCell key={doc.id} documentId={doc.id} switchOrigins={switchOrigins} style={{ width, height }}>
                             <DocumentTile
                                 document={doc}
-                                orderedIds={orderedIds}
+                                getOrderedIds={getOrderedIds}
                                 width={width}
                                 height={height}
                                 thumbnailSize={zoom?.thumbnail(width)}
@@ -107,7 +107,7 @@ export function DocumentGridRow({
                 <GridCell key={doc.id} documentId={doc.id} switchOrigins={switchOrigins} style={{ flex: `1 1 0%`, minWidth: 0 }}>
                     <DocumentCard
                         document={doc}
-                        orderedIds={orderedIds}
+                        getOrderedIds={getOrderedIds}
                         look={look}
                         thumbnailSize={zoom?.thumbnail(cellWidth)}
                         shouldPulse={pulsingIds.has(doc.id)}

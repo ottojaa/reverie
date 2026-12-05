@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
 interface SelectionContextValue {
     selectedIds: Set<string>;
@@ -15,7 +15,7 @@ interface SelectionContextValue {
     /** Replace selection with a single id and set it as the range anchor */
     selectOnly: (id: string) => void;
     /** Select range from anchor to endId (inclusive) using orderedIds for order */
-    selectRange: (anchorId: string, endId: string, orderedIds: string[]) => void;
+    selectRange: (anchorId: string, endId: string, orderedIds: readonly string[]) => void;
 }
 
 const SelectionContext = createContext<SelectionContextValue | null>(null);
@@ -82,8 +82,9 @@ export function SelectionProvider({ children }: { children: ReactNode }) {
         });
     }, []);
 
+    // Clearing an empty selection changes nothing, so it keeps the same Set: a new one would re-render every tile of the page.
     const clear = useCallback(() => {
-        setSelectedIds(new Set());
+        setSelectedIds((prev) => (prev.size === 0 ? prev : new Set()));
         setAnchorId(null);
     }, []);
 
@@ -98,7 +99,7 @@ export function SelectionProvider({ children }: { children: ReactNode }) {
         setAnchorId(id);
     }, []);
 
-    const selectRange = useCallback((anchor: string, endId: string, orderedIds: string[]) => {
+    const selectRange = useCallback((anchor: string, endId: string, orderedIds: readonly string[]) => {
         const a = orderedIds.indexOf(anchor);
         const b = orderedIds.indexOf(endId);
 
@@ -109,19 +110,11 @@ export function SelectionProvider({ children }: { children: ReactNode }) {
         setSelectedIds(new Set(range));
     }, []);
 
-    const value: SelectionContextValue = {
-        selectedIds,
-        anchorId,
-        isSelected,
-        toggle,
-        select,
-        deselect,
-        clear,
-        selectMany,
-        selectAll,
-        selectOnly,
-        selectRange,
-    };
+    // One value per change of the selection, not per render of the provider: every tile reads it.
+    const value = useMemo<SelectionContextValue>(
+        () => ({ selectedIds, anchorId, isSelected, toggle, select, deselect, clear, selectMany, selectAll, selectOnly, selectRange }),
+        [selectedIds, anchorId, isSelected, toggle, select, deselect, clear, selectMany, selectAll, selectOnly, selectRange],
+    );
 
     return <SelectionContext.Provider value={value}>{children}</SelectionContext.Provider>;
 }

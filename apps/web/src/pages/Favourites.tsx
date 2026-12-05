@@ -14,7 +14,7 @@ import { findFolder } from '@/lib/folders/tree.js';
 import { useSections } from '@/lib/sections';
 import { StepList } from '@/lib/stepping/StepList';
 import type { Document, Favourite } from '@reverie/shared';
-import { useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 
 function toCountText(folders: number, files: number): string | null {
     const parts = [folders > 0 ? `${folders} ${folders === 1 ? 'folder' : 'folders'}` : null, files > 0 ? `${files} ${files === 1 ? 'file' : 'files'}` : null];
@@ -52,19 +52,19 @@ function FolderPills({ folders }: { folders: Favourite[] }) {
     );
 }
 
-function FileCards({ files, documents, orderedIds }: { files: Favourite[]; documents: Document[]; orderedIds: string[] }) {
+function FileCards({ files, documents, getOrderedIds }: { files: Favourite[]; documents: Document[]; getOrderedIds: () => readonly string[] }) {
     if (files.length === 0) return null;
 
     return (
         <section aria-label="Files" className="mt-5">
             <SectionHeading>Files</SectionHeading>
-            <FileGrid files={files} documents={documents} orderedIds={orderedIds} />
+            <FileGrid files={files} documents={documents} getOrderedIds={getOrderedIds} />
         </section>
     );
 }
 
 /** Cards per row for the grid's own width, counted as the library's grids do. */
-function FileGrid({ files, documents, orderedIds }: { files: Favourite[]; documents: Document[]; orderedIds: string[] }) {
+function FileGrid({ files, documents, getOrderedIds }: { files: Favourite[]; documents: Document[]; getOrderedIds: () => readonly string[] }) {
     const gridRef = useRef<HTMLDivElement>(null);
     const { columns } = useColumnCount(gridRef);
 
@@ -76,7 +76,7 @@ function FileGrid({ files, documents, orderedIds }: { files: Favourite[]; docume
                 {files.map((favourite) => (
                     <FavouriteCell key={toFavouriteKey(favourite.type, favourite.id)}>
                         {favourite.document ? (
-                            <DocumentCard document={favourite.document} orderedIds={orderedIds} />
+                            <DocumentCard document={favourite.document} getOrderedIds={getOrderedIds} />
                         ) : (
                             <PrivateDocumentCard favourite={favourite} />
                         )}
@@ -96,6 +96,7 @@ export function FavouritesPage() {
     const files = useMemo(() => items.filter((favourite) => favourite.type === 'document'), [items]);
     const documents = useMemo(() => files.flatMap((favourite): Document[] => (favourite.document ? [favourite.document] : [])), [files]);
     const orderedIds = useMemo(() => documents.map((document) => document.id), [documents]);
+    const getOrderedIds = useCallback(() => orderedIds, [orderedIds]);
     const isEmpty = !isLoading && !error && items.length === 0;
 
     return (
@@ -109,7 +110,7 @@ export function FavouritesPage() {
             {isEmpty && <FavouritesEmptyState />}
             <FolderPills folders={folders} />
             <StepList source={{ kind: 'ids', ids: orderedIds }}>
-                <FileCards files={files} documents={documents} orderedIds={orderedIds} />
+                <FileCards files={files} documents={documents} getOrderedIds={getOrderedIds} />
             </StepList>
         </BrowseFrame>
     );

@@ -12,7 +12,7 @@ import { PulseOverlay } from './DocumentCard/PulseOverlay';
 
 interface DocumentTileProps {
     document: Document;
-    orderedIds: string[];
+    getOrderedIds: () => readonly string[];
     width: number;
     height: number;
     /** The rendition to load; the largest when not given. */
@@ -29,7 +29,7 @@ interface DocumentTileProps {
  */
 export const DocumentTile = memo(function DocumentTile({
     document,
-    orderedIds,
+    getOrderedIds,
     width,
     height,
     thumbnailSize,
@@ -38,7 +38,7 @@ export const DocumentTile = memo(function DocumentTile({
     onPulseComplete,
 }: DocumentTileProps) {
     const prefetchDocument = usePrefetchDocument(document);
-    const interaction = useDocumentInteraction({ document, orderedIds });
+    const interaction = useDocumentInteraction({ document, getOrderedIds });
     const { isSelected, isDragging, isMobile, handleClick, handleDoubleClick, dragRef, dragAttributes, gestureHandlers } = interaction;
     const nav = useNavItem(document.id, isSelected);
 

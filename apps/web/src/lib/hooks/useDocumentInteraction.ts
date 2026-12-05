@@ -13,14 +13,15 @@ const LONG_PRESS_MS = 450;
 
 interface UseDocumentInteractionOptions {
     document: Document;
-    orderedIds?: string[] | undefined;
+    /** The ids of the page's documents in list order, read when a shift-click needs the range. A getter, so a page loading more documents does not re-render every card. */
+    getOrderedIds?: (() => readonly string[]) | undefined;
 }
 
 /**
  * Encapsulates all interaction logic for a document card:
  * selection, navigation, drag, long-press, context-menu delete.
  */
-export function useDocumentInteraction({ document, orderedIds = [] }: UseDocumentInteractionOptions) {
+export function useDocumentInteraction({ document, getOrderedIds }: UseDocumentInteractionOptions) {
     const selection = useSelectionOptional();
     const deleteWithConfirm = useConfirmedDelete();
     const openDocument = useOpenDocument();
@@ -109,6 +110,8 @@ export function useDocumentInteraction({ document, orderedIds = [] }: UseDocumen
 
             if (e.shiftKey && selection) {
                 const anchor = selection.anchorId;
+
+                const orderedIds = getOrderedIds?.() ?? [];
 
                 if (anchor != null && orderedIds.length > 0) {
                     selection.selectRange(anchor, document.id, orderedIds);

@@ -16,7 +16,7 @@ import { ROW_APPEAR_CLASS, type TableDensity } from './TableShell';
 
 interface DocumentRowProps {
     document: Document;
-    orderedIds: string[];
+    getOrderedIds: () => readonly string[];
     /** Grid template shared with the table header, so the columns line up. */
     columns: string;
     /** The folder's name, or null for no Folder column. */
@@ -48,7 +48,7 @@ function RowActions({ background }: { background: string }) {
 /** One row of the Files table. Selects, drags and opens like a card in the grid, with the same actions. */
 export const DocumentRow = memo(function DocumentRow({
     document,
-    orderedIds,
+    getOrderedIds,
     columns,
     folderName,
     style,
@@ -59,7 +59,7 @@ export const DocumentRow = memo(function DocumentRow({
     const isCompact = density === 'compact';
     // Frozen at mount: the list marks the row as seen once it is drawn, and that must not cut the fade short.
     const [fadesIn] = useState(appear);
-    const interaction = useDocumentInteraction({ document, orderedIds });
+    const interaction = useDocumentInteraction({ document, getOrderedIds });
     const { isSelected, isDragging, isMobile, handleClick, handleDoubleClick, handleKeyDown, dragRef, gestureHandlers } = interaction;
     const nav = useNavItem(document.id, isSelected);
     const config = getFileTypeConfig(document.mime_type, document.original_filename);

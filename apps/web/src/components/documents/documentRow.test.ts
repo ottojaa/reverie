@@ -51,7 +51,7 @@ const scroller = { current: null };
 
 /** Two rows as the Files view holds them: selectable, and cleared by a click outside a document. */
 function mountRows({ member = false } = {}) {
-    const shared = { orderedIds: ['doc-1', 'doc-2'], columns: '1fr', folderName: undefined, style: {}, member };
+    const shared = { getOrderedIds: () => ['doc-1', 'doc-2'], columns: '1fr', folderName: undefined, style: {}, member };
     const rows = documents.map((document) => createElement(DocumentRow, { key: document.id, document, ...shared }));
     const frame = createElement(BrowseFrame, { documents, header: null, children: rows });
     view = mount(
