@@ -1,8 +1,6 @@
 import { DEFAULT_SETTINGS, type DiveSettings } from '../defaults.js';
+import { STYLES } from '../styles/index.js';
 import { listControls, type ChoiceControl, type RangeControl } from './controls.js';
-
-/** Every style the tuner has, built here or not: told apart from a name nobody has heard of. */
-const TUNER_STYLES = ['grow', 'zoom', 'swap', 'through', 'open'];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -23,9 +21,8 @@ function toOption(control: ChoiceControl, raw: unknown): string | number | undef
  * Stored settings made whole and safe before anything plays them.
  * - A missing key takes Preset 1's value.
  * - A number is clamped to its control's range; a string where a number belongs takes Preset 1's value.
- * - An option the control does not list takes Preset 1's value, and so does a style that is not registered (the style
- *   control lists only registered ones).
- * - Something that is not an object, or a style nobody has heard of, takes the whole of Preset 1.
+ * - An option the control does not list takes Preset 1's value.
+ * - Something that is not an object, or a style the registry does not have, takes the whole of Preset 1.
  * - Keys no control has are dropped.
  */
 export function sanitiseSettings(raw: unknown): DiveSettings {
@@ -33,7 +30,7 @@ export function sanitiseSettings(raw: unknown): DiveSettings {
 
     const named = raw['style'];
 
-    if (named !== undefined && !(typeof named === 'string' && TUNER_STYLES.includes(named))) return DEFAULT_SETTINGS;
+    if (named !== undefined && !(typeof named === 'string' && Object.hasOwn(STYLES, named))) return DEFAULT_SETTINGS;
 
     const settings: DiveSettings = { ...DEFAULT_SETTINGS };
 

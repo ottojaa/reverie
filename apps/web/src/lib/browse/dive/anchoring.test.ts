@@ -105,8 +105,37 @@ describe('the anchored choices of a dive', () => {
         expect(resolved.facts.flights).toHaveLength(4);
         expect(resolved.pending).toBe(false);
 
-        // A card that goes away later does not turn the decision back.
+        // A card that goes away later does not turn the decision back: its picture goes on to the box it was flying to.
+        const first = resolved.facts.flights[0]!;
+
         pages.arriving.firstElementChild?.remove();
+
+        const later = resolve(pages, false, false).facts.flights;
+
+        expect(later).toHaveLength(4);
+        expect(later[0]?.to).toEqual(first.to);
+        expect(later[0]?.target).toBe(first.target);
+    });
+
+    it('keeps flying a picture whose card is off screen, to its last box, and moves the others to where their cards now are', () => {
+        const pages = toPages('in', 4, 4);
+        const resolve = createAnchoring(STYLES['open']!, PRESET_3);
+        const first = resolve(pages, false, false).facts.flights;
+        const cards = Array.from(pages.arriving.children);
+
+        place(cards[0]!, 5000, 150, 200, 150);
+        place(cards[1]!, 260, 160, 200, 150);
+
+        const later = resolve(pages, false, false).facts.flights;
+
+        expect(later.map((flight) => flight.to)).toEqual([first[0]!.to, { left: 260, top: 160, width: 200, height: 150 }, first[2]!.to, first[3]!.to]);
+    });
+
+    it('does not start flying pictures that are missing a card when the choice is made: all or nothing, once', () => {
+        const pages = toPages('in', 4, 3);
+        const resolve = createAnchoring(STYLES['open']!, PRESET_3);
+
+        expect(resolve(pages, false, true).facts.flights).toEqual([]);
         expect(resolve(pages, false, false).facts.flights).toEqual([]);
     });
 

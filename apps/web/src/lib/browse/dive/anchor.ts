@@ -136,26 +136,31 @@ function findCard(child: HTMLElement, id: string, area: Rect): HTMLElement | nul
 }
 
 /**
- * Every picture of the tile with the card that shows the same document on `child`: all of them, or none. One picture
- * with no card on screen (the file is in a subfolder, the page has not drawn it, it is scrolled away) and none fly.
+ * Every picture of the tile with the card that shows the same document on `child`: all of them, or none. A card is
+ * wherever the document's picture is shown on the new page: a file's own card, or a cell of a subfolder's tile (a folder's
+ * tile shows its subtree's newest pictures), so a folder of folders flies too. One picture with no such card on screen
+ * (the page has not drawn it, it is scrolled away) and none fly, unless the pictures already fly: then `last`, the
+ * flights as they were, stands in for the missing card (the picture goes on to the box it was flying to).
  */
-export function resolveFlights(pictures: Pictures, tile: FoundTile, child: HTMLElement, area: Rect): Flight[] {
+export function resolveFlights(pictures: Pictures, tile: FoundTile, child: HTMLElement, area: Rect, last: Flight[] = []): Flight[] {
     const flights: Flight[] = [];
 
     for (const [index, origin] of tile.cells.entries()) {
         const target = findCard(child, origin.getAttribute(PICTURE_OF) ?? '', area);
         const clone = pictures.clones[index];
+        const before = last[index];
+        const from = toRect(origin.getBoundingClientRect());
 
-        if (!target || !clone) return [];
+        if (!clone) return [];
 
-        flights.push({
-            clone,
-            origin,
-            target,
-            from: toRect(origin.getBoundingClientRect()),
-            to: toRect(target.getBoundingClientRect()),
-            radius: getComputedStyle(target).borderRadius,
-        });
+        if (target) {
+            flights.push({ clone, origin, target, from, to: toRect(target.getBoundingClientRect()), radius: getComputedStyle(target).borderRadius });
+            continue;
+        }
+
+        if (!before) return [];
+
+        flights.push({ ...before, clone, origin, from });
     }
 
     return flights;

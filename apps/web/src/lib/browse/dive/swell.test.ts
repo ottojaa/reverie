@@ -1,8 +1,29 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SWELL, stageSwell } from './swell.js';
 
 describe('stageSwell', () => {
+    beforeEach(() => {
+        vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('moves nothing when reduced motion is on', () => {
+        vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' }));
+
+        const tile = document.createElement('div');
+        const swell = stageSwell(tile);
+
+        swell.to(0.5);
+        swell.to(1);
+        swell.release();
+
+        expect(tile.hasAttribute('style')).toBe(false);
+    });
+
     it('grows the tile with the push, to 1.06 at a full push and no further', () => {
         const tile = document.createElement('div');
         const swell = stageSwell(tile);

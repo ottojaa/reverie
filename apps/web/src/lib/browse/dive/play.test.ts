@@ -104,7 +104,7 @@ afterEach(() => {
 
 describe('stageDive', () => {
     it('builds four animations paused at the first frame, under ids that name the style and the part', () => {
-        stageDive(toPages());
+        stageDive(toPages(), DEFAULT_SETTINGS);
 
         expect(animations.map((animation) => animation.id).sort()).toEqual([
             'dive:swap:child-opacity',
@@ -116,7 +116,7 @@ describe('stageDive', () => {
     });
 
     it('seeks a push to its share of the first 35% of the time, and not past either end', () => {
-        const staged = stageDive(toPages());
+        const staged = stageDive(toPages(), DEFAULT_SETTINGS);
 
         staged.seek(0.5);
         expect(animations.every((animation) => animation.currentTime === FULL_PUSH_MS / 2)).toBe(true);
@@ -129,7 +129,7 @@ describe('stageDive', () => {
     });
 
     it('plays on from where it is and resolves when everything has finished', async () => {
-        const staged = stageDive(toPages());
+        const staged = stageDive(toPages(), DEFAULT_SETTINGS);
 
         staged.seek(0.5);
 
@@ -149,7 +149,7 @@ describe('stageDive', () => {
     });
 
     it('runs back 1.5 times as fast, only what has moved, and resolves when it is back', async () => {
-        const staged = stageDive(toPages());
+        const staged = stageDive(toPages(), DEFAULT_SETTINGS);
 
         staged.seek(0.5);
         animations[1]!.currentTime = 0;
@@ -170,7 +170,7 @@ describe('stageDive', () => {
         vi.useFakeTimers();
 
         try {
-            const staged = stageDive(toPages());
+            const staged = stageDive(toPages(), DEFAULT_SETTINGS);
 
             staged.seek(1);
 
@@ -192,7 +192,7 @@ describe('stageDive', () => {
         vi.useFakeTimers();
 
         try {
-            const staged = stageDive(toPages());
+            const staged = stageDive(toPages(), DEFAULT_SETTINGS);
 
             staged.seek(0.5);
 
@@ -214,7 +214,7 @@ describe('stageDive', () => {
 
     it('restages onto a new page at the same time, still playing', () => {
         const pages = toPages();
-        const staged = stageDive(pages);
+        const staged = stageDive(pages, DEFAULT_SETTINGS);
         const live = document.createElement('div');
 
         staged.seek(0.5);
@@ -237,7 +237,7 @@ describe('stageDive', () => {
     });
 
     it('does not start a dive again that had already reached its end when the live page takes over', () => {
-        const staged = stageDive(toPages());
+        const staged = stageDive(toPages(), DEFAULT_SETTINGS);
 
         staged.play();
         // The dive ran to its end on the preview while the live page was not ready.
@@ -260,7 +260,7 @@ describe('stageDive', () => {
     });
 
     it('restages paused when it was held, and keeps a run back going backwards', () => {
-        const staged = stageDive(toPages());
+        const staged = stageDive(toPages(), DEFAULT_SETTINGS);
 
         staged.seek(0.5);
         staged.restage(document.createElement('div'));
@@ -273,7 +273,7 @@ describe('stageDive', () => {
 
     it('puts everything back when it ends, and does nothing the second time', () => {
         const pages = toPages();
-        const staged = stageDive(pages);
+        const staged = stageDive(pages, DEFAULT_SETTINGS);
 
         expect(pages.leaving.style.transformOrigin).not.toBe('');
 
@@ -293,7 +293,7 @@ describe('stageDive', () => {
     });
 
     it('settles a play and a run back that were waiting when it ends', async () => {
-        const staged = stageDive(toPages());
+        const staged = stageDive(toPages(), DEFAULT_SETTINGS);
         const playing = staged.play();
 
         staged.end();
@@ -301,7 +301,7 @@ describe('stageDive', () => {
         await expect(playing).resolves.toBeUndefined();
     });
 
-    it('uses the default settings when none are given and the ones it is given otherwise', () => {
+    it('plays the settings it is given', () => {
         const staged = stageDive(toPages(), { ...DEFAULT_SETTINGS, followTo: 70 });
 
         staged.seek(1);
@@ -510,7 +510,7 @@ describe('which page is drawn in front', () => {
     it('leaves swap alone: the old page stays over the new one', () => {
         const pages = toPages();
 
-        stageDive(pages);
+        stageDive(pages, DEFAULT_SETTINGS);
 
         expect(pages.arriving.style.zIndex).toBe('');
         expect(pages.arriving.style.position).toBe('');
@@ -805,6 +805,96 @@ describe('an anchored dive with pictures in the air', () => {
         expect(live.hasAttribute('style')).toBe(false);
         expect(parent.outerHTML).toBe(parentBefore);
         expect(document.body.children).toHaveLength(2);
+    });
+
+    it('keeps every picture flying when a rebuild mid-flight finds a card gone: each goes on to its last box, and no still copy comes back at the tile', () => {
+        const { parent, live, cell, cardPicture } = toPagesWithPictures();
+        const settings = toPresetSettings(PRESETS[2]!, 1);
+        const staged = stageDive({ way: 'in', leaving: parent, arriving: live, folderId: 'f1' }, settings);
+
+        staged.seek(0.5);
+
+        const card = live.querySelector('[data-document-card]');
+
+        // The hand-over to the live page timed out before it drew its cards again.
+        card?.remove();
+        staged.restage(live);
+
+        const ids = animations.filter((animation) => animation.cancel.mock.calls.length === 0).map((animation) => animation.id);
+
+        expect(ids).toContain('dive:open:fly-0');
+        expect(ids).not.toContain('dive:open:still');
+        expect(cell.style.visibility).toBe('hidden');
+        // The card that is gone is still the one it flies to, so it is still hidden if it comes back.
+        expect(cardPicture.style.visibility).toBe('hidden');
+
+        staged.end();
+
+        expect(cell.style.visibility).toBe('');
+    });
+
+    /** The live page shows the document only as a cell of a subfolder's tile: no card of its own. */
+    function toPagesWithSubfolder(cells: string[]) {
+        const pages = toPagesWithPictures();
+        const folder = document.createElement('a');
+        const pictures = document.createElement('div');
+        const subCells = cells.map((id) => {
+            const subCell = document.createElement('div');
+
+            subCell.setAttribute('data-picture-of', id);
+            pictures.append(subCell);
+
+            return subCell;
+        });
+
+        pages.live.querySelector('[data-document-card]')?.remove();
+        folder.setAttribute('data-folder-id', 'sub');
+        pictures.setAttribute('data-tile-pictures', '');
+        folder.append(pictures);
+        pages.live.querySelector('[data-page-content]')?.append(folder);
+        place(folder, 400, 300, 200, 220);
+        place(pictures, 400, 300, 200, 150);
+        subCells.forEach((subCell, index) => place(subCell, 400 + index * 100, 300, 100, 150));
+
+        return { ...pages, subCells };
+    }
+
+    it("flies a picture to the cell of a subfolder's tile that shows the same document, hidden while it flies and shown at the end", () => {
+        const { parent, live, cell, subCells } = toPagesWithSubfolder(['d1']);
+        const staged = stageDive({ way: 'in', leaving: parent, arriving: live, folderId: 'f1' }, toPresetSettings(PRESETS[2]!, 1));
+        const ids = animations.map((animation) => animation.id);
+
+        expect(ids).toContain('dive:open:fly-0');
+        expect(ids).not.toContain('dive:open:still');
+        expect(cell.style.visibility).toBe('hidden');
+        expect(subCells[0]?.style.visibility).toBe('hidden');
+
+        staged.end();
+
+        expect(cell.style.visibility).toBe('');
+        expect(subCells[0]?.style.visibility).toBe('');
+    });
+
+    it('still flies all of the pictures or none when a subfolder shows only some of them', () => {
+        const { parent, live, cell } = toPagesWithSubfolder(['d2']);
+        const frames: FrameCallback[] = [];
+
+        vi.stubGlobal('requestAnimationFrame', (frame: FrameCallback) => frames.push(frame));
+
+        // The tile has a second picture (d2) that the subfolder shows, but d1 is shown nowhere on the new page.
+        const second = document.createElement('div');
+
+        second.setAttribute('data-picture-of', 'd2');
+        cell.after(second);
+        place(second, 180, 200, 80, 60);
+        stageDive({ way: 'in', leaving: parent, arriving: live, folderId: 'f1' }, toPresetSettings(PRESETS[2]!, 1));
+        frames.splice(0).forEach((frame) => frame(0));
+        frames.splice(0).forEach((frame) => frame(300));
+
+        const ids = animations.filter((animation) => animation.cancel.mock.calls.length === 0).map((animation) => animation.id);
+
+        expect(ids.some((id) => id.startsWith('dive:open:fly-'))).toBe(false);
+        expect(ids).toContain('dive:open:still');
     });
 
     /** Runs `count` frames 16 ms apart, the way a browser paints while the router mounts the new page. */
