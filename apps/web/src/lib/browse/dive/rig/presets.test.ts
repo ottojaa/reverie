@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS } from '../defaults.js';
+import { PRESET_3_SETTINGS } from '../testPreset.js';
 import { toSettingsLine } from './controls.js';
 import { FIRST_PRESET, PRESETS, isPreset, toPresetSettings } from './presets.js';
 
@@ -16,6 +17,10 @@ const withoutRate = (line: string) =>
     JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(line) as Record<string, unknown>).filter(([key]) => key !== 'rate')));
 
 describe('presets', () => {
+    it("are what the dive's own tests play as Preset 3", () => {
+        expect(PRESET_3_SETTINGS).toEqual(toPresetSettings(PRESETS[2]!, 1));
+    });
+
     it('are three: Preset 1, Preset 2 and Preset 3', () => {
         expect(PRESETS.map((preset) => preset.label)).toEqual(['Preset 1', 'Preset 2', 'Preset 3']);
     });

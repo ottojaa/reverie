@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createAnchoring } from './anchoring.js';
-import { PRESETS, toPresetSettings } from './rig/presets.js';
+import { PRESET_3_SETTINGS } from './testPreset.js';
 import { STYLES } from './styles/index.js';
 import { swap } from './styles/swap.js';
 import type { DivePages } from './styles/style.js';
 
-const PRESET_3 = toPresetSettings(PRESETS[2]!, 1);
+const PRESET_3 = PRESET_3_SETTINGS;
 
 /** Gives `element` a box: jsdom does no layout. */
 function place(element: Element, left: number, top: number, width: number, height: number): void {

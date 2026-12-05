@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from './settings.js';
 import { RUN_BACK_RATE, stageDive } from './play.js';
-import { PRESETS, toPresetSettings } from './rig/presets.js';
+import { PRESET_3_SETTINGS } from './testPreset.js';
 import { STYLES } from './styles/index.js';
 
 /** What `requestAnimationFrame` calls back. */
@@ -341,7 +341,7 @@ describe('a push going up while the page it is going to is still drawing its til
         document.body.append(parent, child);
         place(document.documentElement, 0, 0, 1400, 900);
 
-        const staged = stageDive({ way: 'up', leaving: child, arriving: parent, folderId: 'f1' }, toPresetSettings(PRESETS[2]!, 1));
+        const staged = stageDive({ way: 'up', leaving: child, arriving: parent, folderId: 'f1' }, PRESET_3_SETTINGS);
 
         staged.seek(0.5);
 
@@ -373,7 +373,7 @@ describe('a push going up while the page it is going to is still drawing its til
         document.body.append(parent, child);
         place(document.documentElement, 0, 0, 1400, 900);
 
-        const staged = stageDive({ way: 'up', leaving: child, arriving: parent, folderId: 'f1' }, toPresetSettings(PRESETS[2]!, 1));
+        const staged = stageDive({ way: 'up', leaving: child, arriving: parent, folderId: 'f1' }, PRESET_3_SETTINGS);
 
         staged.seek(0.5);
 
@@ -407,7 +407,7 @@ describe('a push going up while the page it is going to is still drawing its til
     it('moves a dive whose new page is only a stand-in (nothing on screen to wait for) at once', () => {
         const staged = stageDive(
             { way: 'up', leaving: document.createElement('div'), arriving: document.createElement('div'), folderId: 'f1' },
-            toPresetSettings(PRESETS[2]!, 1),
+            PRESET_3_SETTINGS,
         );
 
         staged.seek(0.5);
@@ -687,7 +687,7 @@ describe('where the tile and the cards are looked at', () => {
         place(pictures, 100, 200, 160, 100);
         place(cell, 100, 200, 80, 60);
 
-        const staged = stageDive({ way: 'in', leaving: parent, arriving: document.createElement('div'), folderId: 'f1' }, toPresetSettings(PRESETS[2]!, 1));
+        const staged = stageDive({ way: 'in', leaving: parent, arriving: document.createElement('div'), folderId: 'f1' }, PRESET_3_SETTINGS);
         const live = document.createElement('div');
         const content = document.createElement('div');
 
@@ -785,7 +785,7 @@ describe('an anchored dive with pictures in the air', () => {
 
         const { parent, live, cell, cardPicture } = toPagesWithPictures();
         const parentBefore = parent.outerHTML;
-        const staged = stageDive({ way: 'in', leaving: parent, arriving: live, folderId: 'f1' }, toPresetSettings(PRESETS[2]!, 1));
+        const staged = stageDive({ way: 'in', leaving: parent, arriving: live, folderId: 'f1' }, PRESET_3_SETTINGS);
 
         frames.splice(0).forEach((frame) => frame(0));
 
@@ -809,7 +809,7 @@ describe('an anchored dive with pictures in the air', () => {
 
     it('keeps every picture flying when a rebuild mid-flight finds a card gone: each goes on to its last box, and no still copy comes back at the tile', () => {
         const { parent, live, cell, cardPicture } = toPagesWithPictures();
-        const settings = toPresetSettings(PRESETS[2]!, 1);
+        const settings = PRESET_3_SETTINGS;
         const staged = stageDive({ way: 'in', leaving: parent, arriving: live, folderId: 'f1' }, settings);
 
         staged.seek(0.5);
@@ -861,7 +861,7 @@ describe('an anchored dive with pictures in the air', () => {
 
     it("flies a picture to the cell of a subfolder's tile that shows the same document, hidden while it flies and shown at the end", () => {
         const { parent, live, cell, subCells } = toPagesWithSubfolder(['d1']);
-        const staged = stageDive({ way: 'in', leaving: parent, arriving: live, folderId: 'f1' }, toPresetSettings(PRESETS[2]!, 1));
+        const staged = stageDive({ way: 'in', leaving: parent, arriving: live, folderId: 'f1' }, PRESET_3_SETTINGS);
         const ids = animations.map((animation) => animation.id);
 
         expect(ids).toContain('dive:open:fly-0');
@@ -887,7 +887,7 @@ describe('an anchored dive with pictures in the air', () => {
         second.setAttribute('data-picture-of', 'd2');
         cell.after(second);
         place(second, 180, 200, 80, 60);
-        stageDive({ way: 'in', leaving: parent, arriving: live, folderId: 'f1' }, toPresetSettings(PRESETS[2]!, 1));
+        stageDive({ way: 'in', leaving: parent, arriving: live, folderId: 'f1' }, PRESET_3_SETTINGS);
         frames.splice(0).forEach((frame) => frame(0));
         frames.splice(0).forEach((frame) => frame(300));
 
@@ -910,7 +910,7 @@ describe('an anchored dive with pictures in the air', () => {
         vi.stubGlobal('requestAnimationFrame', (frame: FrameCallback) => frames.push(frame));
 
         const { parent, live } = toPagesWithPictures();
-        const staged = stageDive({ way: 'up', leaving: live, arriving: document.createElement('div'), folderId: 'f1' }, toPresetSettings(PRESETS[2]!, 1));
+        const staged = stageDive({ way: 'up', leaving: live, arriving: document.createElement('div'), folderId: 'f1' }, PRESET_3_SETTINGS);
 
         // A second of frames (well past what a short wait allows) on a stand-in that is not on screen.
         runFrames(frames, 60);
@@ -928,7 +928,7 @@ describe('an anchored dive with pictures in the air', () => {
         vi.stubGlobal('requestAnimationFrame', (frame: FrameCallback) => frames.push(frame));
 
         const { parent, live } = toPagesWithPictures();
-        const staged = stageDive({ way: 'in', leaving: parent, arriving: document.createElement('div'), folderId: 'f1' }, toPresetSettings(PRESETS[2]!, 1));
+        const staged = stageDive({ way: 'in', leaving: parent, arriving: document.createElement('div'), folderId: 'f1' }, PRESET_3_SETTINGS);
 
         runFrames(frames, 60);
         staged.restage(live);
@@ -947,7 +947,7 @@ describe('an anchored dive with pictures in the air', () => {
         // The arriving page is there but has no card for the tile's picture.
         live.querySelector('[data-document-card]')?.remove();
 
-        stageDive({ way: 'in', leaving: parent, arriving: live, folderId: 'f1' }, toPresetSettings(PRESETS[2]!, 1));
+        stageDive({ way: 'in', leaving: parent, arriving: live, folderId: 'f1' }, PRESET_3_SETTINGS);
 
         // 14 frames of a 120 Hz display are not 200 ms yet: it is still looking.
         for (let step = 0; step < 14; step++) frames.splice(0).forEach((frame) => frame(step * 8.3));
