@@ -2,8 +2,8 @@ import { DEFAULT_SETTINGS, type DiveSettings } from './defaults.js';
 
 /**
  * Preset 3 (the clipped opening that grows from the folder, with the pictures flying) as whole settings, for the tests of
- * every style that is anchored to the folder's tile. It lives here, not with the presets in `rig/`, so that the tests
- * stand on their own when the test panel and its module are removed.
+ * every style that is anchored to the folder's tile. It lives beside them, not with the test panel's presets, so that
+ * the tests stand on their own when the test panel and its module are removed.
  */
 export const PRESET_3_SETTINGS: DiveSettings = {
     ...DEFAULT_SETTINGS,
