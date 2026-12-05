@@ -87,6 +87,7 @@ export function DocumentMenuHost({ documents, children }: DocumentMenuHostProps)
         pressedId.current = toTileId(e.target);
 
         // Between the tiles the browser's own menu stays as it was: Radix, which always cancels the event, never hears of it.
+        // The same stop hides the event from any handler above the grid; none listens for it today.
         if (!pressedId.current) e.stopPropagation();
     };
 

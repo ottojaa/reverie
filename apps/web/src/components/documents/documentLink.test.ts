@@ -49,7 +49,7 @@ function mountTile() {
 }
 
 /** Sends the click and says whether the page would have followed the link (nothing cancelled it). */
-async function click(link: HTMLAnchorElement, init: MouseEventInit = {}) {
+async function click(link: HTMLAnchorElement, init: ConstructorParameters<typeof MouseEvent>[1] = {}) {
     const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init });
 
     await act(async () => void link.dispatchEvent(event));
