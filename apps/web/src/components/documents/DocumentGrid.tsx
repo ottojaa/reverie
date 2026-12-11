@@ -6,6 +6,7 @@ import { buildGridRows } from '@/lib/browse/grid-rows';
 import type { SwitchOrigins } from '@/lib/browse/grid-switch';
 import { packJustifiedRows, TILE_GAP, tileColumns, tileSize } from '@/lib/browse/justified-rows';
 import { useOpenById } from '@/lib/browse/nav/useOpenById';
+import { ZOOM_GRID_ATTRIBUTE } from '@/lib/browse/zoom/pinch/grid-attribute';
 import type { Zoom } from '@/lib/browse/zoom/useZoom';
 import { useZoomAnchor } from '@/lib/browse/zoom/useZoomAnchor';
 import { cellWidthOf, GAP_BY_LOOK, rowHeightOf } from '@/lib/browse/zoom/zoom-steps';
@@ -202,7 +203,8 @@ export function DocumentGrid({ documents, fetchNextPage, hasNextPage, restoreScr
 
     return (
         <DocumentMenuHost documents={documents}>
-            <div ref={gridRef}>
+            {/* Marked for a pinch, which hides it while its drawn layouts stand in and waits for its new column count. */}
+            <div ref={gridRef} {...{ [ZOOM_GRID_ATTRIBUTE]: '' }} data-zoom-columns={columns}>
                 <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
                     {virtualItems.map((virtualRow) => {
                         const row = rows[virtualRow.index];

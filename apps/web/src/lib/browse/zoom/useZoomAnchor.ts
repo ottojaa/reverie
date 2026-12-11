@@ -1,7 +1,7 @@
 import type { CardsRow } from '../grid-rows';
 import type { Virtualizer } from '@tanstack/react-virtual';
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import { anchoredScrollTop, takeAnchor } from './zoom-anchor';
+import { anchoredScrollTop, takeAnchor, takeLanding } from './zoom-anchor';
 
 interface ZoomAnchorOptions {
     /** Off (no zoom) means this hook does nothing: search, favourites and the touch pages scroll as they always did. */
@@ -16,7 +16,8 @@ interface ZoomAnchorOptions {
 /**
  * Lands a zoom step without a jump: after the commit in which the step's layout is drawn and before the paint, scrolls so the
  * document the step held still (see zoom-anchor) is where it was on screen. A change of layout nobody asked for, such as a
- * window resize or the router restoring a scroll position, has no record to land and is left alone.
+ * window resize or the router restoring a scroll position, has no record to land and is left alone. A pinch's landing scrolls to
+ * the exact scroll its drawn layout was at.
  */
 export function useZoomAnchor({ isZoomed, stepKey, rows, virtualizer, scrollerRef }: ZoomAnchorOptions): void {
     const previousKey = useRef<string | null>(null);
@@ -36,14 +37,24 @@ export function useZoomAnchor({ isZoomed, stepKey, rows, virtualizer, scrollerRe
         // A record left by a step taken while the grid was not drawn (the loading skeleton) belongs to nothing.
         if (isFirst) {
             takeAnchor();
+            takeLanding();
 
             return;
         }
 
         if (!hasChanged) return;
 
-        const anchor = takeAnchor();
         const scroller = scrollerRef.current;
+        const landing = takeLanding();
+
+        // A pinch's landing knows the exact scroll: its drawn layout is on screen there already.
+        if (landing !== null) {
+            if (scroller) scroller.scrollTop = landing;
+
+            return;
+        }
+
+        const anchor = takeAnchor();
 
         if (!anchor || !scroller) return;
 

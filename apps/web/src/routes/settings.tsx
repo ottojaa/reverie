@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
 import { ApiTokensCard } from '../components/settings/ApiTokensCard';
+import { FolderZoomCard } from '../components/settings/FolderZoomCard';
 import { LockSecretCard } from '../components/settings/LockSecretCard';
 import { TaughtLabelsCard } from '../components/settings/TaughtLabelsCard';
 import { Button } from '../components/ui/button';
@@ -176,6 +177,8 @@ function SettingsPage() {
                 <LockSecretCard />
 
                 <TaughtLabelsCard />
+
+                <FolderZoomCard />
 
                 <ApiTokensCard />
 

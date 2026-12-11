@@ -6,9 +6,10 @@ import { useLocalStorage } from 'usehooks-ts';
 import type { BrowseLayout } from '../browse-layout';
 import { CONTENT_PADDING_X, getColumnCount } from '../column-count';
 import { TILE_GAP } from '../justified-rows';
-import { holdAnchor, readAnchor } from './zoom-anchor';
+import { holdAnchor, holdLanding, readAnchor } from './zoom-anchor';
 import {
     columnsAt,
+    FEWEST_ZOOM_COLUMNS,
     gapOf,
     isZoomColumns,
     justifiedHeightOf,
@@ -26,11 +27,13 @@ export const ZOOM_STORAGE_KEY = 'reverie:browse-zoom:v1';
 const RESIZE_DEBOUNCE_MS = 80;
 
 export interface Zoom {
-    /** Where the slider sits: 0 is furthest out (16 columns), levels - 1 furthest in (1 column). */
+    /** Where the slider sits: 0 is furthest out (16 columns), levels - 1 furthest in (2 columns). */
     readonly level: number;
     readonly levels: number;
     /** Jump to a level, or one step in / out; clamped, remembered. `at` is the point on screen to hold still. */
     go(to: number | 'in' | 'out', at?: { x: number; y: number }): void;
+    /** A pinch's landing: `columns` (a step), remembered, drawn at exactly `scrollTop` and with no step animation. */
+    land(columns: number, scrollTop: number): void;
     readonly columns: number;
     /** Px between cards and between rows. */
     readonly gap: number;
@@ -44,10 +47,15 @@ export interface Zoom {
     thumbnail(cellWidth: number): ThumbnailSize;
 }
 
-/** A stored pick (JSON): a column count that is a step, otherwise nothing, which means "by width". */
+/**
+ * A stored pick (JSON): a column count that is a step, otherwise nothing, which means "by width". One column, a step
+ * that has gone, opens at the fewest there are now.
+ */
 export function parseStoredZoom(stored: string): number | null {
     try {
         const value: unknown = JSON.parse(stored);
+
+        if (value === 1) return FEWEST_ZOOM_COLUMNS;
 
         return isZoomColumns(value) ? value : null;
     } catch {
@@ -115,7 +123,8 @@ export function useZoom(layout: BrowseLayout): Zoom | undefined {
     const isMobile = useIsMobile();
     const [stored, setStored] = useLocalStorage<number | null>(ZOOM_STORAGE_KEY, null, { deserializer: parseStoredZoom });
     const { width, byWidth } = useGridWidth();
-    const columns = stored ?? byWidth;
+    // A window narrow enough for one column by width still gets the fewest the zoom has.
+    const columns = stored ?? Math.max(FEWEST_ZOOM_COLUMNS, byWidth);
     const columnsRef = useRef(columns);
 
     columnsRef.current = columns;
@@ -135,6 +144,16 @@ export function useZoom(layout: BrowseLayout): Zoom | undefined {
         [scrollerRef, setStored],
     );
 
+    const land = useCallback(
+        (to: number, scrollTop: number) => {
+            if (!isZoomColumns(to) || to === columnsRef.current) return;
+
+            holdLanding(scrollTop);
+            setStored(to);
+        },
+        [setStored],
+    );
+
     const isJustified = layout === 'justified';
     const isOn = !isMobile && layout !== 'list';
 
@@ -145,6 +164,7 @@ export function useZoom(layout: BrowseLayout): Zoom | undefined {
             level: levelOf(columns),
             levels: ZOOM_COLUMNS.length,
             go,
+            land,
             columns,
             gap: isJustified ? TILE_GAP : gapOf(columns),
             card: isJustified ? 'picture' : lookOf(columns),
@@ -152,5 +172,5 @@ export function useZoom(layout: BrowseLayout): Zoom | undefined {
             justifiedHeight: justifiedHeightOf(width, columns),
             thumbnail: (cellWidth: number) => thumbnailFor(cellWidth, window.devicePixelRatio || 1),
         };
-    }, [isOn, isJustified, columns, width, go]);
+    }, [isOn, isJustified, columns, width, go, land]);
 }

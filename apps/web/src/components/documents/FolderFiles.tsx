@@ -6,8 +6,8 @@ import type { SwitchOrigins } from '@/lib/browse/grid-switch';
 import type { Document } from '@reverie/shared';
 import type { Zoom } from '@/lib/browse/zoom/useZoom';
 import { usePreview } from '@/lib/browse/dive/preview-context';
-import { usePushTarget } from '@/lib/gestures/push';
-import { useMemo, useRef } from 'react';
+import { PinchCardsBridge, usePinchZoom } from '@/lib/browse/zoom/pinch/usePinchZoom';
+import { useRef } from 'react';
 import { CrossFade } from './CrossFade';
 import { DocumentGrid } from './DocumentGrid';
 import { DocumentRowsSkeleton, DocumentSkeleton } from './DocumentSkeleton';
@@ -29,7 +29,7 @@ interface FolderFilesProps {
     restoreScroll: boolean;
     /** Set while the layout is being switched: where each picture was before. */
     switchOrigins: SwitchOrigins | undefined;
-    /** Columns, gap and card look in Cards and Justified, and what Cmd + scroll and a pinch over the files change. */
+    /** Columns, gap and card look in Cards and Justified; in Cards a pinch or Cmd + scroll over the files zooms it. */
     zoom: Zoom | undefined;
 }
 
@@ -38,21 +38,19 @@ export function FolderFiles(props: FolderFilesProps) {
     const { kind, documents, isLoading, isFolderView } = props;
     const isNothing = !isLoading && documents.length === 0;
     const sectionRef = useRef<HTMLElement>(null);
-    const { zoom } = props;
+    const { zoom, layout } = props;
     // A preview is a picture: a gesture over it is the live page's.
     const isPreview = usePreview() !== null;
-    const pushHandlers = useMemo(
-        () => (zoom && !isPreview ? { onCommit: (push: { direction: 'in' | 'out'; x: number; y: number }) => zoom.go(push.direction, push) } : null),
-        [zoom, isPreview],
-    );
-
-    usePushTarget(sectionRef, pushHandlers);
+    // Cards zoom with the fingers; Justified has no pinch for now, so there the gesture does nothing.
+    const pinchMode = !zoom || isPreview ? null : layout === 'cards' ? 'zoom' : 'off';
+    const pinchCards = usePinchZoom({ sectionRef, mode: pinchMode, zoom, documents });
 
     // With every kind shown, an empty folder says nothing here: its subfolders (or the empty state) are the page.
     if (isNothing && kind === 'all') return null;
 
     return (
         <section ref={sectionRef} aria-label={filesHeading(kind)}>
+            {pinchMode === 'zoom' && <PinchCardsBridge into={pinchCards} />}
             <h2 className="mb-2.5 mt-[26px] text-lg font-semibold">{filesHeading(kind)}</h2>
             <CrossFade id={kind}>
                 {isNothing && kind !== 'all' ? (

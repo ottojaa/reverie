@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useInView } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { Blurhash } from 'react-blurhash';
 
 const isCached = (src: string) => {
@@ -8,6 +8,12 @@ const isCached = (src: string) => {
 
     return img.complete || img.width + img.height > 0;
 };
+
+/**
+ * True where an image is drawn once to HTML and never mounted (a pinch's drawn copy of a card): the picture is put in
+ * at once, as `loadEager` does, so it shows as soon as it arrives instead of waiting for an effect that never runs.
+ */
+export const ImageEagerContext = createContext(false);
 
 interface ImageLoaderProps {
     ref: React.RefObject<HTMLDivElement | null>;
@@ -23,7 +29,8 @@ interface ImageLoaderProps {
  * Show the image's blurhash (if any) before the image is loaded
  * If loadEager is set to false, the image will be loaded after it's visible in the viewport (instead of just in the DOM).
  */
-export const ImageLoader: React.FC<ImageLoaderProps> = ({ ref, hash, url, containerStyle, style, borderRadius = 0, loadEager = false }) => {
+export const ImageLoader: React.FC<ImageLoaderProps> = ({ ref, hash, url, containerStyle, style, borderRadius = 0, loadEager: isEagerByProp = false }) => {
+    const loadEager = useContext(ImageEagerContext) || isEagerByProp;
     // Lazy: asking the browser takes an `Image` per call, and only the first render needs the answer.
     const [loaded, setLoaded] = useState(() => isCached(url));
     const inView = useInView(ref);

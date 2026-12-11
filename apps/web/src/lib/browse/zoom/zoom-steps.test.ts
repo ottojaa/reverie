@@ -3,17 +3,17 @@ import { getColumnCount } from '../column-count.js';
 import { cellWidthOf, columnsAt, gapOf, isZoomColumns, justifiedHeightOf, levelOf, lookOf, rowHeightOf, stepFrom, thumbnailFor } from './zoom-steps.js';
 
 describe('the steps', () => {
-    it('has the ten stops, most columns at level 0', () => {
-        expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(columnsAt)).toEqual([16, 12, 10, 8, 6, 5, 4, 3, 2, 1]);
+    it('has the nine stops, most columns at level 0', () => {
+        expect([0, 1, 2, 3, 4, 5, 6, 7, 8].map(columnsAt)).toEqual([16, 12, 10, 8, 6, 5, 4, 3, 2]);
     });
 
     it('clamps a level past either end', () => {
         expect(columnsAt(-3)).toBe(16);
-        expect(columnsAt(42)).toBe(1);
+        expect(columnsAt(42)).toBe(2);
     });
 
     it('goes level -> columns -> level', () => {
-        for (let level = 0; level < 10; level++) expect(levelOf(columnsAt(level))).toBe(level);
+        for (let level = 0; level < 9; level++) expect(levelOf(columnsAt(level))).toBe(level);
     });
 
     it('steps in and out one stop and stays at the ends', () => {
@@ -21,17 +21,18 @@ describe('the steps', () => {
         expect(stepFrom(6, 'out')).toBe(8);
         expect(stepFrom(16, 'out')).toBe(16);
         expect(stepFrom(12, 'in')).toBe(10);
-        expect(stepFrom(1, 'in')).toBe(1);
+        expect(stepFrom(2, 'in')).toBe(2);
     });
 
     it('treats a stored count that is no step as invalid', () => {
         expect(isZoomColumns(8)).toBe(true);
         expect(isZoomColumns(7)).toBe(false);
+        expect(isZoomColumns(1)).toBe(false);
         expect(isZoomColumns('8')).toBe(false);
     });
 
-    it('has every by-width default as a step, so "by width" is always on the slider', () => {
-        for (const width of [500, 700, 800, 1050, 1136, 1616]) expect(isZoomColumns(getColumnCount(width))).toBe(true);
+    it('has every by-width default from two columns up as a step, so "by width" is always on the slider', () => {
+        for (const width of [700, 800, 1050, 1136, 1616]) expect(isZoomColumns(getColumnCount(width))).toBe(true);
     });
 });
 
