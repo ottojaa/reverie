@@ -23,6 +23,37 @@ interface DocumentTileProps {
     onPulseComplete?: (id: string) => void;
 }
 
+/** The tile's frame around its picture: rounded, clipped, with the selection ring and the drag fade. */
+export function tileFrameClassName(isSelected: boolean, isCompact: boolean, isDragging: boolean): string {
+    return cn(
+        'block h-full w-full overflow-hidden rounded-sm transition-opacity',
+        isSelected && (isCompact ? 'ring-2 ring-inset ring-primary' : 'ring-2 ring-primary ring-offset-2 ring-offset-background'),
+        isDragging && 'cursor-grabbing opacity-50',
+    );
+}
+
+interface TileFaceProps {
+    document: Document;
+    thumbnailSize?: ThumbnailSize | undefined;
+    isCompact: boolean;
+    isSelected: boolean;
+}
+
+/** What the tile's frame holds: the picture and, when selected, its tint. */
+export function DocumentTileFace({ document, thumbnailSize, isCompact, isSelected }: TileFaceProps) {
+    return (
+        <>
+            <DocumentThumbnail document={document} variant="tile" {...(thumbnailSize ? { size: thumbnailSize } : {})} isCompact={isCompact} />
+            {isSelected && <div className="pointer-events-none absolute inset-0 rounded-sm bg-primary/15" aria-hidden />}
+        </>
+    );
+}
+
+/** The tile's star, top right, smaller on a compact tile. */
+export function DocumentTileStar({ documentId, isCompact }: { documentId: string; isCompact: boolean }) {
+    return <FavouriteStar type="document" id={documentId} size="sm" className={cn('absolute z-10', isCompact ? 'top-0.5 right-0.5' : 'top-1.5 right-1.5')} />;
+}
+
 /**
  * A picture with nothing under it, for the Grid and Justified layouts. It selects, drags, opens and has the context
  * menu exactly like a card (same interaction hook and actions menu); a video keeps its duration badge.
@@ -64,21 +95,11 @@ export const DocumentTile = memo(function DocumentTile({
                     onFocus={preloadRoute}
                     onTouchStart={preloadRoute}
                     draggable={false}
-                    className={cn(
-                        'block h-full w-full overflow-hidden rounded-sm transition-opacity',
-                        isSelected && (isCompact ? 'ring-2 ring-inset ring-primary' : 'ring-2 ring-primary ring-offset-2 ring-offset-background'),
-                        isDragging && 'cursor-grabbing opacity-50',
-                    )}
+                    className={tileFrameClassName(isSelected, isCompact, isDragging)}
                 >
-                    <DocumentThumbnail document={document} variant="tile" {...(thumbnailSize ? { size: thumbnailSize } : {})} isCompact={isCompact} />
-                    {isSelected && <div className="pointer-events-none absolute inset-0 rounded-sm bg-primary/15" aria-hidden />}
+                    <DocumentTileFace document={document} thumbnailSize={thumbnailSize} isCompact={isCompact} isSelected={isSelected} />
                 </a>
-                <FavouriteStar
-                    type="document"
-                    id={document.id}
-                    size="sm"
-                    className={cn('absolute z-10', isCompact ? 'top-0.5 right-0.5' : 'top-1.5 right-1.5')}
-                />
+                <DocumentTileStar documentId={document.id} isCompact={isCompact} />
                 {shouldPulse && <PulseOverlay onComplete={() => onPulseComplete?.(document.id)} />}
             </div>
         </DocumentActionsMenu>

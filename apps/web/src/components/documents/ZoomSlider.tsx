@@ -5,7 +5,7 @@ import { Minus, Plus } from 'lucide-react';
 const BUTTON =
     'grid size-7 place-items-center rounded-[7px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40';
 
-/** How many cards fit a row: a small slider with a minus and a plus, right is bigger. The same steps a pinch or Cmd + scroll takes. */
+/** How many cards fit a row: a small slider with a minus and a plus, right is bigger. A pinch or Cmd + scroll zooms between these steps and rests on some of them. */
 export function ZoomSlider({ zoom }: { zoom: Zoom }) {
     const { level, levels, columns } = zoom;
 

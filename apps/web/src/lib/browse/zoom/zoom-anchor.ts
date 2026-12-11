@@ -14,10 +14,15 @@ const CELL_SELECTOR = `[${SWITCH_ID_ATTRIBUTE}]`;
 
 // One record, from the step that made it to the grid that lands it: not state, nothing renders from it.
 let pending: ZoomAnchor | null = null;
+// A pinch's landing instead: the exact scroll its drawn layout was at, and that the step plays no dip of its own.
+let pendingScroll: number | null = null;
+let isQuietStep = false;
 
 /** Records `anchor` for the grid to land, replacing any earlier one; null clears it. */
 export function holdAnchor(anchor: ZoomAnchor | null): void {
     pending = anchor;
+    pendingScroll = null;
+    isQuietStep = false;
 }
 
 /** The held record, which is then gone. */
@@ -26,6 +31,29 @@ export function takeAnchor(): ZoomAnchor | null {
     pending = null;
 
     return anchor;
+}
+
+/** Records a pinch's landing: the grid scrolls to exactly `scrollTop` with the step, which plays no dip. */
+export function holdLanding(scrollTop: number): void {
+    pending = null;
+    pendingScroll = scrollTop;
+    isQuietStep = true;
+}
+
+/** The held landing's scroll, which is then gone. */
+export function takeLanding(): number | null {
+    const scrollTop = pendingScroll;
+    pendingScroll = null;
+
+    return scrollTop;
+}
+
+/** Whether the step being drawn is a pinch's landing (which already looks as it will); asked once per step. */
+export function takeQuietStep(): boolean {
+    const isQuiet = isQuietStep;
+    isQuietStep = false;
+
+    return isQuiet;
 }
 
 /** Where the scroller must be scrolled for the anchored point to sit at the same place on screen in the new geometry. */

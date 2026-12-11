@@ -1,0 +1,85 @@
+/*
+ * A pinch's drawn layouts (pinch-engine.ts). Not in a cascade layer on purpose: these rules override the real card's
+ * Tailwind utilities on the drawn copies only. Nothing here reads a custom property set per frame: one set on a layer
+ * restyles every element of every card in it, which costs a frame at 16 columns.
+ */
+
+/* Over the scroller while a pinch is under way: under the selection bar (z-20) and the upload button (z-30). */
+.pz-overlay {
+    position: fixed;
+    z-index: 15;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+/* A layout drawn once for a pinch and then only moved: cards placed by hand, so it costs nothing to zoom. */
+.pz-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    will-change: transform, opacity;
+}
+
+.pz-backing {
+    position: absolute;
+    left: 0;
+}
+
+/* A row of a drawn layout, moved as one so two layouts' rows meet; its strip of backdrops stretches from the row's top. */
+.pz-row {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 0;
+}
+
+.pz-strip {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 0;
+    transform-origin: top;
+}
+
+.pz-card,
+.pz-back {
+    position: absolute;
+    top: 0;
+}
+
+/* The card under the pointer as its hover draws it (lifted 2 px, slightly larger, the picture a little larger still). */
+.pz-hover {
+    scale: 1.02;
+    translate: 0 -0.125rem;
+}
+
+.pz-card.pz-hover .group-hover\:scale-105 {
+    scale: 1.05;
+}
+
+/* The real card's face without its own background (the backdrop has it), clipped at its sides only: the text lines may
+   run below a card shorter than they are, and fade as they do. Its picture keeps the card's top corners. */
+.pz-face {
+    background: transparent;
+    border-color: transparent;
+    overflow: clip visible;
+    --tw-shadow: 0 0 #0000;
+}
+
+.pz-face > [data-picture-of] {
+    border-top-left-radius: calc(var(--radius-md) - 1px);
+    border-top-right-radius: calc(var(--radius-md) - 1px);
+}
+
+/* Names at reading size: the footer is drawn 1/zoom as large inside a layout that zooms (its transform is set per
+   frame), so on screen it keeps its size at rest and sits right under the picture, at its width at rest. */
+.pz-card [data-card-footer] {
+    transform-origin: 0 0;
+}
+
+/* A blurred backdrop under a badge costs more than the rest of a frame together on hundreds of cards that move; over a
+   picture, under 60% black, it is not missed for the length of a pinch. */
+.pz-layer * {
+    backdrop-filter: none;
+}

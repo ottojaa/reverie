@@ -1,7 +1,10 @@
 import { THUMBNAIL_SIZES, type ThumbnailSize } from '@reverie/shared';
 
-/** Cards per row at each zoom level, furthest out (most columns) first: the slider's ten stops. */
-export const ZOOM_COLUMNS: readonly number[] = [16, 12, 10, 8, 6, 5, 4, 3, 2, 1];
+/** Cards per row at each zoom level, furthest out (most columns) first: the slider's nine stops. */
+export const ZOOM_COLUMNS: readonly number[] = [16, 12, 10, 8, 6, 5, 4, 3, 2];
+
+/** The fewest columns a zoom has; a count below it (one column, from before it went) opens at it. */
+export const FEWEST_ZOOM_COLUMNS = 2;
 
 export type CardLook = 'details' | 'name' | 'picture';
 

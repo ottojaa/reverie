@@ -165,7 +165,7 @@ Format each entry as a short dated bullet:
 
 ## Web tests
 
-- `2026-12-02` — **Run the web tests on Node 22** (the Dockerfile's `node:22`). With Node 25 first on PATH its built-in `localStorage` shadows jsdom's and web tests that touch it (`signOut.test.ts`, `auth.test.ts`, …) fail with `localStorage.clear is not a function`.
+- `2026-12-02` — **Run the web tests on Node 22** (the Dockerfile's `node:22`). With Node 25 first on PATH its built-in `localStorage` shadows jsdom's and web tests that touch it (`signOut.test.ts`, `auth.test.ts`, …) fail with `localStorage.clear is not a function`. Where only Node 25 is installed, `NODE_OPTIONS=--no-experimental-webstorage` switches Node's own storage off and the suite passes.
 
 ## Favourites (web)
 
@@ -178,6 +178,8 @@ Format each entry as a short dated bullet:
 ## Folder zoom (web)
 
 - `2026-12-04` — **Zoom (`lib/browse/zoom/`, `lib/gestures/push.ts`) holds a file still by starting its anchor on a cell whose top is on screen, never on one that is cut by the top edge** (`readAnchor`). A cut cell leaves the view when rows get shorter (fewer-column → more-column steps), so a slider step dropped the held file off screen; a test of `readAnchor` with fake cells covers it. (1) The page header, and so the slider, scrolls with the content, so the slider is only reachable near the top of a long folder; gestures work anywhere over Files. (2) `createPush` commits once at amount ≥ 1 and then locks until 220 ms of quiet: one step per gesture, a long continued push does not step again. (3) The desktop folder page asks for a fixed 100 per page at every step (`FOLDER_PAGE_SIZE`): a page size that followed the step would shrink the list when TanStack refetches the loaded pages. (4) Picture size follows the cell's width × `devicePixelRatio` (384 / 768 / 1440), not the step. (5) Folder tiles on the page are not drop targets in this app; a drag moves documents only onto the sidebar tree rows (`DropZone`), so test "drag to a folder" against the sidebar.
+
+- `2026-12-11` — **The pinch zoom (`lib/browse/zoom/pinch/`) draws each layout once as HTML and then only transforms it; anything that restyles the drawn cards per frame kills it.** (1) Writing a CSS custom property on a container restyles every descendant: on Tailwind cards (utilities read many variables) that was 18–30 ms of style per frame for ~300 cards. Per frame write only `transform`/`opacity` on the element that moves, and only when the value changed. A registered non-inherited `@property` did not help. (2) `backdrop-filter` on the type badges cost about half of what was left; the drawn copies switch it off (`pinch.css`). (3) `renderToStaticMarkup` of ~300 real cards is ~27 ms in the browser: `pinch-warm.ts` renders them in idle time once the page is still, so a pinch's first event only places markup. (4) A page shorter than the window is stretched to it by the content root's `min-h-full`: measure the content unstretched (`contentHeightOf`), never `scrollHeight`, or a layout is placed at a scroll the page cannot reach. (5) Wheel events that start over a subfolder belong to the dive until the fingers rest; the files' pinch ignores them (`isForeignPinch`), or it measures the page mid-dive. (6) The page above the files (heading, folders, "Files" title) is moved by a transform on those elements while a pinch is on (`pinch-heading.ts`); never transform the scroller's content root, which holds the `position: fixed` upload button.
 
 ## Folder dive (web)
 
